@@ -458,8 +458,8 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </section>
 <section id="journal" class="page"><h2>📖 Journal quotidien</h2><div class="card"><form id="formJournal"><label>Enfant</label><select name="enfant" id="enfantJournal" required></select><label>Date</label><input name="date" type="date" id="dateJournal" required>
 <div class="meal-auto" id="repasJournalAuto" aria-live="polite"><p class="muted">Sélectionne un enfant et une date pour afficher ses repas déjà enregistrés.</p></div>
-<label>Plat du répertoire (facultatif)</label><select name="repas" id="repasJournal"></select><p class="muted tiny">Le plat du répertoire est facultatif. Les aliments réellement mangés sont liés automatiquement à partir du module « Menus et repas ».</p><label>Sieste</label><input name="sieste" placeholder="Ex. : 12 h 30 à 14 h"><label>Activités (plusieurs choix possibles)</label><div class="checks" id="choixActivites"></div><label>Humeur</label><select name="humeur"><option>😊 Heureux</option><option>😌 Calme</option><option>😴 Fatigué</option><option>😢 Triste</option><option>😟 Inquiet</option></select><label>Comportements observés</label><div class="checks" id="choixComportements"></div><label>Notes facultatives</label><textarea name="notes"></textarea><label>Visibilité (démonstration)</label><select name="visibilite"><option>Journal de fin de journée</option><option>Notification aux parents — non connectée</option><option>Note interne — démonstration locale</option></select><button class="action">Enregistrer le journal</button> <button type="button" class="action secondary" id="lkPreparerJournal">Préparer le partage parent</button></form></div>
-<div class="card hidden" id="lkPublicationPanel"><h3>Publication du journal au parent</h3><p class="hint">Essai LOGIKIDS : dossier fictif uniquement. Ne pas utiliser de données réelles. Le rapprochement automatique des enfants locaux n’est pas encore installé.</p><p id="lkPublicationEtat" role="status" aria-live="polite"></p><div id="lkPublicationApercu" class="secure-banner"></div><label for="lkPublicationNote">Note destinée exclusivement au parent (facultative)</label><textarea id="lkPublicationNote" maxlength="1000"></textarea><label><input class="inline-check" type="checkbox" id="lkPublicationConfirmation"> Je confirme que les deux dossiers désignent le même enfant fictif et que tout le contenu affiché ainsi que ma note peuvent être partagés.</label><button type="button" class="action" id="lkPublierJournal" disabled>Publier au parent</button> <button type="button" class="action secondary" id="lkAnnulerJournal">Annuler</button></div>
+<label>Plat du répertoire (facultatif)</label><select name="repas" id="repasJournal"></select><p class="muted tiny">Le plat du répertoire est facultatif. Les aliments réellement mangés sont liés automatiquement à partir du module « Menus et repas ».</p><label>Sieste</label><input name="sieste" placeholder="Ex. : 12 h 30 à 14 h"><label>Activités (plusieurs choix possibles)</label><div class="checks" id="choixActivites"></div><label>Humeur</label><select name="humeur"><option>😊 Heureux</option><option>😌 Calme</option><option>😴 Fatigué</option><option>😢 Triste</option><option>😟 Inquiet</option></select><label>Comportements observés</label><div class="checks" id="choixComportements"></div><label>Notes facultatives</label><textarea name="notes"></textarea><label>Visibilité (démonstration)</label><select name="visibilite"><option>Journal de fin de journée</option><option>Notification aux parents — non connectée</option><option>Note interne — démonstration locale</option></select><button class="action">Enregistrer le journal</button> <button type="button" class="action secondary" id="lkPreparerJournal">Publier aux parents</button></form></div>
+<div class="card hidden" id="lkPublicationPanel"><h3>Publication du journal au parent</h3><p class="hint">Essai LOGIKIDS : dossier fictif uniquement. Ne pas utiliser de données réelles. Le rapprochement automatique des enfants locaux n’est pas encore installé.</p><p id="lkPublicationEtat" role="status" aria-live="polite"></p><div id="lkPublicationApercu" class="secure-banner"></div><label for="lkPublicationNote">Note destinée exclusivement au parent (facultative)</label><textarea id="lkPublicationNote" maxlength="1000"></textarea><label><input class="inline-check" type="checkbox" id="lkPublicationConfirmation"> Je confirme que les deux dossiers désignent le même enfant fictif et que tout le contenu affiché ainsi que ma note peuvent être partagés.</label><button type="button" class="action" id="lkPublierJournal" disabled>Confirmer la publication</button> <button type="button" class="action secondary" id="lkAnnulerJournal">Annuler</button></div>
 <div class="card"><h3>Journaux enregistrés</h3><div id="listeJournaux"></div></div></section>
 <section id="menus" class="page">
 <h2>🍎 Menus et repas</h2>
@@ -1959,10 +1959,10 @@ initSecureService();
    preparation={account,localId:String(local.id),localName:clean(local.prenom,100),targetName:clean(target.prenom,100),jour:String(j.date),payload:contents(j)};
    show('Dossier local fictif',preparation.localName);show('Destination sécurisée de test',preparation.targetName+' — '+ENFANT_TEST);show('Date',preparation.jour);
    show('Repas',preparation.payload.repas||'Non renseigné');show('Sieste',preparation.payload.sieste||'Non renseignée');show('Activités',preparation.payload.activites.join(', ')||'Non renseignées');show('Humeur',preparation.payload.humeur||'Non renseignée');
-   statut.textContent='Vérifie que les deux dossiers représentent le même enfant fictif. Les notes locales restent privées. Le moteur est verrouillé jusqu’à son activation dans Supabase.';
+   statut.textContent='Vérifie que les deux dossiers représentent le même enfant fictif. Les notes locales restent privées. Confirme le partage pour publier le journal aux parents autorisés.';
   }catch(e){if(request===sequence&&chatUser?.id===account)statut.textContent='Dossier non vérifié. Aucun envoi possible.';}
  }
- btn.addEventListener('click',()=>{const j=get(form);j.activites=selections('choixActivites');void prepare(j);});
+ btn.addEventListener('click',()=>{const j=get(form);j.activites=selections('choixActivites');if(!form.reportValidity())return;void prepare(j);panel.scrollIntoView({behavior:'smooth',block:'nearest'});});
  form.addEventListener('input',()=>{if(preparation||!panel.classList.contains('hidden'))clear();});
  form.addEventListener('change',()=>{if(preparation||!panel.classList.contains('hidden'))clear();});
  form.addEventListener('submit',()=>clear());
@@ -1971,7 +1971,7 @@ initSecureService();
   for(const item of $('listeJournaux').querySelectorAll('.item')){
    const del=item.querySelector('[data-delete="journaux"]');
    if(!del||item.querySelector('[data-lk-publier]'))continue;
-   const b=document.createElement('button');b.type='button';b.className='action secondary';b.dataset.lkPublier=del.dataset.id;b.textContent='Préparer le partage parent';item.append(b);
+   const b=document.createElement('button');b.type='button';b.className='action secondary';b.dataset.lkPublier=del.dataset.id;b.textContent='Publier aux parents';item.append(b);
   }
  });
  observer.observe($('listeJournaux'),{childList:true,subtree:true});
@@ -1985,7 +1985,6 @@ initSecureService();
   if(busy||!confirmation.checked||!preparation||!staff()||chatUser.id!==preparation.account)return;
   const p=preparation, request=sequence;
   const payload={...p.payload,note_parent:clean($('lkPublicationNote').value,1000)};
-  if(!window.confirm('Publier ou remplacer le journal fictif de '+p.targetName+' du '+p.jour+' ? Les parents autorisés pourront le lire.'))return;
   busy=true;envoyer.disabled=true;statut.textContent='Vérification de la session et envoi…';
   try{
    const auth=await chatTimeout(sb.auth.getUser(),12);
