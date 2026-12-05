@@ -1962,7 +1962,10 @@ function lkToast(message,ok){
     chatTimeout(sb.from('logikids_enfants_secure').select('id,garderie_id,prenom').eq('id',ENFANT_TEST).eq('garderie_id',GARDERIE_TEST).maybeSingle(),12)
    ]);
    if(request!==sequence||chatUser?.id!==account||!staff())return;
-   if(membership.error||child.error||!child.data||!(membership.data||[]).some(m=>['educatrice','responsable'].includes(m.role)))throw Error('Accès non confirmé');
+   if(membership.error)throw Error('Lecture des accès refusée ('+(membership.error.code||'réseau')+')');
+   if(!(membership.data||[]).some(m=>['educatrice','responsable'].includes(m.role)))throw Error('Aucun accès personnel à cette garderie');
+   if(child.error)throw Error('Lecture du dossier refusée ('+(child.error.code||'réseau')+')');
+   if(!child.data)throw Error('Dossier Lucas invisible pour ce compte');
    const target=child.data;
    if(target.id!==ENFANT_TEST||target.garderie_id!==GARDERIE_TEST)throw Error('Dossier inattendu');
    // Le prénom sert de contrôle supplémentaire, jamais de preuve de correspondance.
@@ -1971,7 +1974,7 @@ function lkToast(message,ok){
    show('Dossier local fictif',preparation.localName);show('Destination sécurisée de test',preparation.targetName+' — '+ENFANT_TEST);show('Date',preparation.jour);
    show('Repas',preparation.payload.repas||'Non renseigné');show('Sieste',preparation.payload.sieste||'Non renseignée');show('Activités',preparation.payload.activites.join(', ')||'Non renseignées');show('Humeur',preparation.payload.humeur||'Non renseignée');
    statut.textContent='Dossier fictif vérifié. Publication en cours…'; confirmation.checked=true; envoyer.disabled=false; envoyer.click();
-  }catch(e){if(request===sequence&&chatUser?.id===account){statut.textContent='Dossier non vérifié. Aucun envoi possible.';lkToast('Dossier non vérifié',false);}}
+  }catch(e){if(request===sequence&&chatUser?.id===account){const detail=e instanceof Error?e.message:'Erreur de vérification';statut.textContent=detail+'. Aucun envoi possible.';lkToast(detail,false);}}
  }
  btn.addEventListener('click',()=>{const j=get(form);j.activites=selections('choixActivites');if(!form.reportValidity())return;void prepare(j);panel.scrollIntoView({behavior:'smooth',block:'nearest'});});
  form.addEventListener('input',()=>{if(preparation||!panel.classList.contains('hidden'))clear();});
