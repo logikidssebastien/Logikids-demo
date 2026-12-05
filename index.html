@@ -329,6 +329,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 #daycareSaveStatus[data-result="error"]{color:#9f322b}
 #daycareSaveStatus[data-result="success"]{color:#176441}
 @media(max-width:600px){#daycareHeaderName{max-width:85vw}}
+.lk-journal-badge{display:inline-flex;align-items:center;justify-content:center;background:#c51d32;color:white;border-radius:999px;min-width:22px;height:22px;padding:0 5px;font-size:12px;font-weight:850;margin-left:6px}.lk-journal-badge[hidden]{display:none!important}
 </style></head>
 <body>
 <div class="app-shell">
@@ -1841,7 +1842,10 @@ async function initSecureService(){
 
 // Journaux des parents : lecture exclusivement Supabase + politiques RLS.
 // Aucune conversion automatique des données locales de démonstration.
+let lkJournalSequence=0;
 async function afficherJournalFamilleProtege(){
+ lkJournalNotifications.sync();
+ const request=++lkJournalSequence;
  const etat=$('etatJournalFamille'),liste=$('journauxFamilleProteges');
  if(!etat||!liste)return;
  liste.replaceChildren();
@@ -1854,7 +1858,7 @@ async function afficherJournalFamilleProtege(){
   const result=await chatTimeout(sb.from('logikids_journaux_partages')
    .select('id,jour,contenu_parent,logikids_enfants_secure(prenom)')
    .eq('publie',true).order('jour',{ascending:false}).limit(60),12);
-  if(chatUser?.id!==compte||roleAccess!=='parent')return;
+  if(request!==lkJournalSequence||chatUser?.id!==compte||roleAccess!=='parent')return;
   if(result.error){
    etat.textContent=result.error.code==='42P01'||result.error.code==='PGRST205'
     ?'La base des journaux familiaux n’est pas encore configurée. Aucune donnée n’est affichée.'
@@ -1862,6 +1866,7 @@ async function afficherJournalFamilleProtege(){
    return;
   }
   const journaux=Array.isArray(result.data)?result.data:[];
+  lkJournalNotifications.accept(compte,journaux);
   if(!journaux.length){etat.textContent='Aucun journal publié pour un enfant rattaché à ce compte pour le moment.';return;}
   etat.textContent=`${journaux.length} journal(aux) autorisé(s).`;
   // Le texte est injecté uniquement à travers textContent : aucun HTML de la base.
@@ -1872,7 +1877,7 @@ async function afficherJournalFamilleProtege(){
    bloc.append(titre);
    const v=r.contenu_parent&&typeof r.contenu_parent==='object'?r.contenu_parent:{};
    for(const [etiquette,champ] of [['Repas','repas'],['Activités','activites'],['Sieste','sieste'],['Humeur','humeur'],['Note partagée','note_parent']]){
-    const valeur=v[champ];if(valeur==null||valeur==='')continue;
+    const valeur=v[champ];if(valeur==null||valeur===''||(Array.isArray(valeur)&&!valeur.length))continue;
     const p=document.createElement('p');
     p.textContent=etiquette+' : '+(Array.isArray(valeur)?valeur.join(', '):String(valeur));
     bloc.append(p);
@@ -1880,10 +1885,59 @@ async function afficherJournalFamilleProtege(){
    liste.append(bloc);
   }
  }catch(err){
-  if(chatUser?.id===compte)etat.textContent='La connexion au journal familial est momentanément indisponible. Aucun dossier n’est affiché.';
+  if(request===lkJournalSequence&&chatUser?.id===compte)etat.textContent='La connexion au journal familial est momentanément indisponible. Aucun dossier n’est affiché.';
  }
 }
 $('actualiserJournalFamille').addEventListener('click',()=>void afficherJournalFamilleProtege());
+
+// Notifications du journal : lecture RLS, état de lecture local par compte.
+const lkJournalNotifications=(()=>{
+ let account=null, seen=new Set(), rows=[], busy=false, epoch=0;
+ const key=()=> 'lk-journal-read-v1:'+account;
+ const visible=()=>document.visibilityState==='visible'&&$('journalFamille').classList.contains('active');
+ function paint(){
+  const count=rows.filter(r=>!seen.has(String(r.id))).length;
+  document.querySelectorAll('[data-page="journalFamille"],[data-role-target="journalFamille"]').forEach(b=>{
+   let badge=b.querySelector('.lk-journal-badge');
+   if(!badge){badge=document.createElement('span');badge.className='lk-journal-badge';b.append(badge);}
+   badge.hidden=!account||!count;badge.textContent=count>99?'99+':String(count);badge.setAttribute('aria-label',count+' journaux non lus');
+  });
+ }
+ function sync(){
+  const next=roleAccess==='parent'?chatUser?.id||null:null;
+  if(next===account)return;
+  account=next;epoch++;lkJournalSequence++;rows=[];seen=new Set();busy=false;
+  $('journauxFamilleProteges').replaceChildren();
+  $('etatJournalFamille').textContent='Actualisation des journaux…';
+  if(account){try{seen=new Set(JSON.parse(localStorage.getItem(key())||'[]'));}catch{}}
+  paint();
+ }
+ function accept(id,data){
+  sync();if(id!==account)return;
+  rows=data;
+  if(visible()){
+   rows.forEach(r=>seen.add(String(r.id)));
+   try{localStorage.setItem(key(),JSON.stringify([...seen].slice(-2000)));}catch{}
+  }
+  paint();
+ }
+ async function refresh(){
+  sync();if(!account||!sb||busy||document.visibilityState!=='visible')return;
+  const id=account, token=epoch;busy=true;
+  try{
+   if(visible()){await afficherJournalFamilleProtege();return;}
+   const result=await chatTimeout(sb.from('logikids_journaux_partages').select('id').eq('publie',true).order('jour',{ascending:false}).limit(60),12);
+   if(token!==epoch||id!==chatUser?.id||roleAccess!=='parent'||result.error)return;
+   if(visible()){await afficherJournalFamilleProtege();return;}
+   accept(id,result.data||[]);
+  }catch{}finally{if(token===epoch)busy=false;}
+ }
+ new MutationObserver(()=>{sync();paint();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ document.addEventListener('visibilitychange',()=>void refresh());
+ window.addEventListener('focus',()=>void refresh());
+ setInterval(()=>void refresh(),30000);
+ return {accept,refresh,sync};
+})();
 
 // Le chargement initial a lieu seulement apres toutes les declarations.
 // Il evite l'erreur « Cannot access 'debutSemaine' before initialization ».
