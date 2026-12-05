@@ -1949,7 +1949,7 @@ function lkToast(message,ok){
  async function prepare(j){
   if(busy){lkToast('Publication déjà en cours',false);return;}
   clear(); panel.classList.remove('hidden');
-  if(!staff()){statut.textContent='Connecte-toi avec un compte éducatrice ou direction autorisé.';return;}
+  if(!staff()){statut.textContent='Connecte-toi avec un compte éducatrice ou direction autorisé.';lkToast(statut.textContent,false);return;}
   if(!j?.enfant||!validDate(String(j.date||''))){statut.textContent='Choisis un enfant fictif et une date.';return;}
   if(String(j.visibilite||'').startsWith('Note interne')){statut.textContent='Une note interne ne peut pas être publiée.';return;}
   const local=data.enfants.find(e=>String(e.id)===String(j.enfant));
@@ -1976,7 +1976,7 @@ function lkToast(message,ok){
    statut.textContent='Dossier fictif vérifié. Publication en cours…'; confirmation.checked=true; envoyer.disabled=false; envoyer.click();
   }catch(e){if(request===sequence&&chatUser?.id===account){const detail=e instanceof Error?e.message:'Erreur de vérification';statut.textContent=detail+'. Aucun envoi possible.';lkToast(detail,false);}}
  }
- btn.addEventListener('click',()=>{const j=get(form);j.activites=selections('choixActivites');if(!form.reportValidity())return;void prepare(j);panel.scrollIntoView({behavior:'smooth',block:'nearest'});});
+ btn.addEventListener('click',()=>{const j=get(form);j.activites=selections('choixActivites');if(!form.reportValidity()){lkToast('Choisis un enfant et une date valides',false);return;}void prepare(j);panel.scrollIntoView({behavior:'smooth',block:'nearest'});});
  form.addEventListener('input',()=>{if(preparation||!panel.classList.contains('hidden'))clear();});
  form.addEventListener('change',()=>{if(preparation||!panel.classList.contains('hidden'))clear();});
  form.addEventListener('submit',()=>clear());
@@ -2007,11 +2007,9 @@ function lkToast(message,ok){
    const result=await chatTimeout(sb.rpc('logikids_publier_journal',{p_enfant_id:ENFANT_TEST,p_jour:p.jour,p_contenu:payload}),15);
    if(request!==sequence||chatUser?.id!==p.account)return;
    if(result.error)throw result.error;
-   const check=await chatTimeout(sb.from('logikids_journaux_partages').select('id').eq('enfant_id',ENFANT_TEST).eq('garderie_id',GARDERIE_TEST).eq('jour',p.jour).eq('publie',true).limit(1),12);
-   if(request!==sequence||chatUser?.id!==p.account)return;
-   if(check.error||!check.data?.length)throw Error('Publication non vérifiable');
+   if(typeof result.data!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data))throw Error('Identifiant de publication absent');
    clear();panel.classList.remove('hidden');statut.textContent='Journal fictif publié avec succès.'; lkToast('Journal publié aux parents',true);
-  }catch(e){if(request===sequence&&chatUser?.id===p.account){statut.textContent='Publication non confirmée. '+(e?.code?'Code : '+e.code+'. ':'')+'Vérifie le journal parent avant de réessayer.';lkToast('Publication non confirmée',false);confirmation.checked=false;}}
+  }catch(e){if(request===sequence&&chatUser?.id===p.account){const detail=clean(e?.message||'Réponse inconnue',250);statut.textContent='Publication non confirmée : '+detail+(e?.code?' ('+e.code+')':'')+'. Vérifie le journal parent avant de réessayer.';lkToast('Publication : '+detail,false);confirmation.checked=false;}}
   finally{busy=false;envoyer.disabled=!confirmation.checked||!preparation||!staff();}
  });
 })();
