@@ -374,6 +374,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
     <div id="roleNotice" class="role-note">Version de démonstration : les données locales ne sont pas un portail familial sécurisé. N'utilisez que des informations fictives.</div>
   </div>
 </section>
+<section id="sacSecure" class="page"><h2>🎒 Sac à dos intelligent</h2><div class="card"><p class="hint">Essai sécurisé — dossier fictif Lucas uniquement.</p><form id="lkSacForm" hidden><label>Enfant</label><p>Lucas (test)</p><label>Article</label><select id="lkSacCatalogue"><option value="">Article personnalisé</option></select><input name="article" required maxlength="100" placeholder="Article à apporter"><label>Quantité</label><input name="quantite" type="number" min="1" max="999" value="1" required><label>À apporter le</label><input name="date" type="date" required><label>Précisions</label><input name="note" maxlength="150"><button class="action" type="submit">Envoyer aux parents</button></form><button class="action secondary" type="button" id="lkSacRefresh">Actualiser</button><p id="lkSacStatus" role="status" aria-live="polite"></p><div id="lkSacRows"></div></div></section>
 <section id="journalFamille" class="page" aria-label="Journal familial sécurisé">
   <h2>📖 Journal de mon enfant</h2>
   <div class="card">
@@ -546,6 +547,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
     </form>
     <div id="sacGestionPersonnalises" aria-live="polite"></div>
   </details>
+  <button type="button" class="action" data-go="sacSecure">Ouvrir le sac à dos sécurisé (Lucas)</button>
   <form id="formSac">
     <label for="sacEnfant">Enfant fictif</label><select id="sacEnfant" name="enfant" class="selectEnfantObligatoire" required></select>
     <label for="sacArticle">Article à apporter</label><input id="sacArticle" name="article" required maxlength="100" placeholder="Ex. : Vêtements de rechange">
@@ -760,7 +762,7 @@ $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
  return `<button class="key" type="button" data-page="${id}" aria-current="${id==='accueil'?'page':'false'}">${pictogramme}<span class="nav-label">${label}</span></button>`;
 }).join('');
-function ouvrir(id){if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();window.scrollTo({top:0,behavior:'smooth'})}
+function ouvrir(id){if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();window.scrollTo({top:0,behavior:'smooth'})}
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)ouvrir(b.dataset.page)});
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
@@ -807,16 +809,16 @@ const rolePages={
   verification:['roleAccueil','compte'],
   inconnu:['roleAccueil','compte'],
   superadmin:['roleAccueil','compte'],
-  responsable:['roleAccueil','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte'],
-  educatrice:['roleAccueil','accueil','enfants','presences','journal','menus','calendrier','contact','compte'],
-  parent:['roleAccueil','compte','journalFamille']
+  responsable:['roleAccueil','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte','sacSecure'],
+  educatrice:['roleAccueil','accueil','enfants','presences','journal','menus','calendrier','contact','compte','sacSecure'],
+  parent:['roleAccueil','compte','journalFamille','sacSecure']
 };
 function roleAccessPermits(id){return roleAccess==='demo'?id!=='roleAccueil':(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
   superadmin:[['🏢','Garderies clientes','Liste et gestion des établissements : interface en préparation.',null],['💳','Abonnements','Suivi des forfaits et de la facturation : interface en préparation.',null],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
-  responsable:[['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['💰','Administration','Comptabilité, facturation et inscriptions de démonstration.','facturation']],
-  educatrice:[['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences','Voir les présences de démonstration.','presences'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
-  parent:[['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos et rappels','Données de l’enfant non encore synchronisées avec votre compte.',null]],
+  responsable:[['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['💰','Administration','Comptabilité, facturation et inscriptions de démonstration.','facturation']],
+  educatrice:[['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences','Voir les présences de démonstration.','presences'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
+  parent:[['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos et rappels','Consulter les demandes autorisées.','sacSecure']],
   inconnu:[['🔐','Compte sécurisé','Vérifiez auprès de la garderie que votre compte est autorisé.','compte']],
   verification:[['⏳','Vérification en cours','Connexion à Supabase et lecture des autorisations.','compte']]
 };
@@ -1954,6 +1956,23 @@ for(const [nom,operation] of [
  try{operation()}
  catch(erreur){console.error('LOGIKIDS — erreur d’affichage dans '+nom,erreur)}
 }
+
+const lkSac=(()=>{
+ const child='93d6dc51-f4b0-4455-b425-9631e7f1c160', daycare='87165a28-58b3-40c6-b9cd-c8f968fe6a31';
+ const form=$('lkSacForm'), status=$('lkSacStatus'), list=$('lkSacRows'), button=form.querySelector('button');
+ const staff=()=>['responsable','educatrice'].includes(roleAccess), allowed=()=>!!sb&&!!chatUser?.id&&(staff()||roleAccess==='parent');
+ let seq=0,busy=false,account=null;
+ for(const item of catalogueSac()){const o=document.createElement('option');o.value=item.nom;o.textContent=item.icone+' '+item.nom;$('lkSacCatalogue').append(o);}
+ $('lkSacCatalogue').addEventListener('change',()=>{form.elements.article.value=$('lkSacCatalogue').value;});
+ form.elements.date.value=today();
+ async function refresh(){const token=++seq,id=chatUser?.id,role=roleAccess;form.hidden=!allowed()||!staff();list.replaceChildren();if(!allowed()){status.textContent='Connexion autorisée requise.';return;}status.textContent='Chargement…';try{const r=await chatTimeout(sb.from('logikids_sac_demandes').select('id,article,quantite,note,statut,cree_le').eq('enfant_id',child).eq('garderie_id',daycare).order('cree_le',{ascending:false}),12);if(token!==seq||id!==chatUser?.id||role!==roleAccess)return;if(r.error)throw r.error;status.textContent=r.data.length+' demande(s) autorisée(s).';for(const row of r.data){const el=document.createElement('div');el.className='item';const h=document.createElement('strong');h.textContent=row.quantite+' × '+row.article;el.append(h);const p=document.createElement('p');p.textContent='Statut : '+(row.statut==='envoye'?'Envoyé':row.statut);el.append(p);if(row.note){const n=document.createElement('p');n.textContent=row.note;el.append(n);}list.append(el);}}catch(e){if(token===seq)status.textContent='Lecture impossible : '+(e.message||'connexion');}}
+ form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!allowed()||!staff())return;const id=chatUser.id,v=get(form),q=Number(v.quantite);if(!v.article.trim()||!Number.isInteger(q)||q<1||q>999)return;busy=true;button.disabled=true;try{const a=await chatTimeout(sb.auth.getUser(),12);if(a.error||a.data?.user?.id!==id||chatUser?.id!==id||!staff())throw Error('Session modifiée');const r=await chatTimeout(sb.from('logikids_sac_demandes').insert({enfant_id:child,garderie_id:daycare,article:v.article.trim(),quantite:q,note:'À apporter le '+v.date+(v.note?' — '+v.note:''),statut:'envoye',cree_par:id}).select('id').single(),15);if(r.error||!r.data?.id)throw r.error||Error('Enregistrement non confirmé');if(chatUser?.id!==id)return;form.reset();form.elements.date.value=today();lkToast('Demande enregistrée et disponible aux parents autorisés',true);await refresh();}catch(e){if(chatUser?.id===id)lkToast('Envoi non confirmé : '+(e.message||'connexion')+'. Actualisez avant de réessayer.',false);}finally{busy=false;button.disabled=false;}});
+ $('lkSacRefresh').addEventListener('click',refresh);
+ new MutationObserver(()=>{const next=roleAccess+':'+(chatUser?.id||'');if(next!==account){account=next;seq++;list.replaceChildren();form.reset();form.elements.date.value=today();form.hidden=true;if($('sacSecure').classList.contains('active'))void refresh();}}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ setInterval(()=>{if($('sacSecure').classList.contains('active')&&document.visibilityState==='visible'&&!busy)void refresh();},30000);
+ return {refresh};
+})();
+
 // La messagerie securisee et Supabase s'initialisent apres les autres modules.
 initSecureService();
 
