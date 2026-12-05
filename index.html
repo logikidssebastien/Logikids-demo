@@ -329,9 +329,8 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 #daycareSaveStatus[data-result="error"]{color:#9f322b}
 #daycareSaveStatus[data-result="success"]{color:#176441}
 @media(max-width:600px){#daycareHeaderName{max-width:85vw}}
-#lkToast{position:fixed;right:20px;bottom:20px;z-index:9999;max-width:calc(100vw - 40px);padding:15px 20px;border-radius:12px;background:#145139;color:white;box-shadow:0 5px 20px #0004;font-weight:750}#lkToast[data-error="true"]{background:#8e2929}
 </style></head>
-<body><div id="lkToast" role="status" aria-live="polite" hidden></div>
+<body>
 <div class="app-shell">
 <header class="topbar" aria-label="En-tête LOGIKIDS">
   <div class="masthead-brand">
@@ -460,7 +459,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <section id="journal" class="page"><h2>📖 Journal quotidien</h2><div class="card"><form id="formJournal"><label>Enfant</label><select name="enfant" id="enfantJournal" required></select><label>Date</label><input name="date" type="date" id="dateJournal" required>
 <div class="meal-auto" id="repasJournalAuto" aria-live="polite"><p class="muted">Sélectionne un enfant et une date pour afficher ses repas déjà enregistrés.</p></div>
 <label>Plat du répertoire (facultatif)</label><select name="repas" id="repasJournal"></select><p class="muted tiny">Le plat du répertoire est facultatif. Les aliments réellement mangés sont liés automatiquement à partir du module « Menus et repas ».</p><label>Sieste</label><input name="sieste" placeholder="Ex. : 12 h 30 à 14 h"><label>Activités (plusieurs choix possibles)</label><div class="checks" id="choixActivites"></div><label>Humeur</label><select name="humeur"><option>😊 Heureux</option><option>😌 Calme</option><option>😴 Fatigué</option><option>😢 Triste</option><option>😟 Inquiet</option></select><label>Comportements observés</label><div class="checks" id="choixComportements"></div><label>Notes facultatives</label><textarea name="notes"></textarea><label>Visibilité (démonstration)</label><select name="visibilite"><option>Journal de fin de journée</option><option>Notification aux parents — non connectée</option><option>Note interne — démonstration locale</option></select><button class="action">Enregistrer le journal</button> <button type="button" class="action secondary" id="lkPreparerJournal">Publier aux parents</button></form></div>
-<div class="card hidden" id="lkPublicationPanel"><h3>Publication du journal au parent</h3><p class="hint">Essai LOGIKIDS : dossier fictif uniquement. Ne pas utiliser de données réelles. Le rapprochement automatique des enfants locaux n’est pas encore installé.</p><p id="lkPublicationEtat" role="status" aria-live="polite"></p><div id="lkPublicationApercu" class="secure-banner"></div><label for="lkPublicationNote">Note destinée exclusivement au parent (facultative)</label><textarea id="lkPublicationNote" maxlength="1000"></textarea><label><input class="inline-check" type="checkbox" id="lkPublicationConfirmation"> Je confirme que les deux dossiers désignent le même enfant fictif et que tout le contenu affiché ainsi que ma note peuvent être partagés.</label><button type="button" class="action" id="lkPublierJournal" disabled>Confirmer la publication</button> <button type="button" class="action secondary" id="lkAnnulerJournal">Annuler</button></div>
+<div class="card hidden" id="lkPublicationPanel"><h3>Publication du journal au parent</h3><p class="hint">Essai LOGIKIDS : dossier fictif uniquement. Ne pas utiliser de données réelles. Le rapprochement automatique des enfants locaux n’est pas encore installé.</p><p id="lkPublicationEtat" role="status" aria-live="polite"></p><div id="lkPublicationApercu" class="secure-banner"></div><div hidden><label for="lkPublicationNote">Note destinée exclusivement au parent (facultative)</label><textarea id="lkPublicationNote" maxlength="1000"></textarea><label><input class="inline-check" type="checkbox" id="lkPublicationConfirmation"> Je confirme que les deux dossiers désignent le même enfant fictif et que tout le contenu affiché ainsi que ma note peuvent être partagés.</label><button type="button" class="action" id="lkPublierJournal" disabled>Confirmer la publication</button> <button type="button" class="action secondary" id="lkAnnulerJournal">Annuler</button></div></div>
 <div class="card"><h3>Journaux enregistrés</h3><div id="listeJournaux"></div></div></section>
 <section id="menus" class="page">
 <h2>🍎 Menus et repas</h2>
@@ -583,14 +582,14 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="card" id="authCard"><h3>Connexion à LOGIKIDS</h3>
 <p class="muted">Les comptes doivent être approuvés et reliés à une garderie avant de pouvoir échanger des messages. Aucune information concernant un véritable enfant ne doit être saisie dans les modules de démonstration.</p>
 <div class="auth-buttons"><button type="button" class="action secondary" id="showLogin">Se connecter</button><button type="button" class="action secondary" id="showSignup">Créer un compte</button></div>
-<form id="authForm"><div id="fullNameWrap" class="hidden"><label>Nom complet</label><input name="fullName" maxlength="100" autocomplete="name"></div>
+<form id="authForm" onsubmit="return false"><div id="fullNameWrap" class="hidden"><label>Nom complet</label><input name="fullName" maxlength="100" autocomplete="name"></div>
 <div id="signupDaycareWrap" class="hidden"><label for="signupDaycareName">Nom de votre garderie (si vous créez une garderie)</label><input id="signupDaycareName" name="daycareName" maxlength="100" placeholder="Ex. : Garderie Faveur Grâce" autocomplete="organization"><p class="muted tiny">Facultatif pour les parents et le personnel. Le nom saisi personnalise l'affichage; il n'accorde aucun rôle ni accès aux dossiers de la garderie.</p></div>
 <label for="authEmail">Courriel</label><input id="authEmail" type="email" name="email" autocomplete="email" required maxlength="255">
 <div id="passwordWrap"><label for="authPassword" id="authPasswordLabel">Mot de passe</label>
 <div class="auth-password-field"><input id="authPassword" type="password" name="password" autocomplete="current-password" minlength="6" required><button id="authTogglePassword" class="auth-eye-btn" type="button" aria-label="Afficher le mot de passe" aria-pressed="false" title="Afficher le mot de passe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.7-6 10-6 10 6 10 6-3.7 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 21 21 3"/></svg></button></div>
 <div class="auth-forgot-row" id="forgotPasswordRow"><button id="showReset" class="auth-forgot-btn" type="button">Mot de passe oublié ?</button></div></div>
 <p class="muted auth-reset-description hidden" id="resetHelp">Inscris ton adresse courriel, puis clique sur « Envoyer le lien de réinitialisation ». Le lien sera envoyé dans cette boîte courriel si le compte existe. Tu pourras ensuite choisir un nouveau mot de passe.</p>
-<button class="action" type="submit" id="authSubmit">Se connecter</button></form>
+<button class="action" type="submit" id="authSubmit">Se connecter</button><label><input type="checkbox" id="lkRememberEmail" class="inline-check"> Mémoriser mon adresse courriel sur cet appareil</label></form>
 </div>
 <div class="card hidden" id="signedCard"><h3>👤 Mon compte</h3><p id="signedIdentity"></p>
 <div class="signed-role-line"><span class="signed-role-label">Mon rôle :</span><span id="signedRoleValue" class="signed-role-pill" data-status="pending" role="status" aria-live="polite">Vérification en cours…</span></div>
@@ -946,7 +945,7 @@ lister('listeDepenses',data.depenses,d=>`<div class="item"><button type="button"
 lister('listeAttente',data.attente,a=>`<div class="item"><button type="button" class="delete-btn" data-delete="attente" data-id="${safe(a.id)}">🗑️ Supprimer</button> ${safe(a.nom)} — <strong>${safe(a.statut)}</strong><p>${safe(a.notes)}</p></div>`);afficherPortail();afficherPresences();}
 function afficherAbsences(){lister('listeAbsences',absences.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))),a=>`<div class="item"><div class="item-head"><strong>🏠 ${safe(nomEnfant(a.enfant))} — ${safe(a.date)}</strong><button type="button" class="delete-btn" data-delete-absence="${safe(a.id)}">🗑️ Supprimer</button></div><p>Motif : ${safe(a.motif||'Non précisé')}</p>${a.notes?`<p class="notes">${safe(a.notes)}</p>`:''}<small class="muted">Enregistré uniquement dans ce navigateur</small></div>`)}
 $('formAbsence').addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget,v=get(f);if(!data.enfants.some(x=>String(x.id)===String(v.enfant)))return alert('Choisissez un enfant fictif.');if(!v.date)return;absences.push({id:uid(),...v,notes:(v.notes||'').trim()});if(persist(absenceCle,absences)){afficherAbsences();f.reset();$('dateAbsence').value=today();alert('Absence enregistrée dans la démonstration. Aucun avis n’a été envoyé.')}});
-function brancher(id,collection,transform){$(id).addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget,v=get(f),obj=transform?transform(v):v;if(!obj)return;data[collection].push({id:uid(),...obj});if(save()){f.reset();if(id==='formJournal'){$('dateJournal').value=today();lkToast('Journal enregistré sur cet appareil.');}}})}
+function brancher(id,collection,transform){$(id).addEventListener('submit',e=>{e.preventDefault();const f=e.currentTarget,v=get(f),obj=transform?transform(v):v;if(!obj)return;data[collection].push({id:uid(),...obj});if(save()){f.reset();if(id==='formJournal'){$('dateJournal').value=today();lkToast('Journal enregistré avec succès (local)',true)}}else if(id==='formJournal')lkToast('Enregistrement impossible',false)})}
 brancher('formEnfant','enfants',v=>({prenom:v.prenom.trim(),age:Number(v.age)}));brancher('formMenu','menus');brancher('formJournal','journaux',v=>({...v,activites:selections('choixActivites'),comportements:selections('choixComportements')}));brancher('formEvenement','evenements');brancher('formDepense','depenses',v=>({...v,montant:Number(v.montant)}));brancher('formAttente','attente');
 // Alimentation suivie de facon locale dans le prototype (pas de transfert Supabase).
 const categoriesAlimentaires = [
@@ -1485,8 +1484,6 @@ const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_5AX_OJdMBM58UQLR0VdNwA_FoFFyxN-
 const hasSupabaseConfig = /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(SUPABASE_URL) && /^(sb_publishable_|eyJ)/.test(SUPABASE_PUBLISHABLE_KEY);
 let sb=null, chatUser=null, activeThread=null, myThreads=[],chatRealtime=null, secureRoles=[], authMode='login';
 const chatStatus=(txt,kind='warning')=>{ $('chatStatus').textContent=txt;$('chatStatus').className='secure-banner '+kind; };
-let lkToastTimer;
-function lkToast(message,error=false){const el=document.getElementById('lkToast');el.textContent=(error?'⚠ ':'✓ ')+message;el.dataset.error=String(error);el.hidden=false;clearTimeout(lkToastTimer);lkToastTimer=setTimeout(()=>{el.hidden=true;},5000);}
 const authStatus=(txt,kind='warning')=>{ $('authNotice').textContent=txt;$('authNotice').className='secure-banner '+kind;$('contactAuthStatus').textContent=txt;$('contactAuthStatus').className='secure-banner '+kind; };
 // Le même écran sert aux 4 rôles ; le rôle est attribué côté Supabase, jamais choisi ici.
 function authPasswordVisibility(inputId,buttonId){
@@ -1574,6 +1571,10 @@ updateAccountMenu();
    }finally{$('daycareNameSave').disabled=false;}
  });
  const authError=e=>{const m=String(e?.message||'Une erreur est survenue.');return /invalid login credentials/i.test(m)?'Courriel ou mot de passe incorrect.':/email not confirmed/i.test(m)?'Vérifie ton courriel et confirme ton inscription.':/email rate limit/i.test(m)?'Trop de demandes : réessaie plus tard.':m;};
+function lkRestoreEmail(){try{const email=localStorage.getItem('lkRememberEmail');$('lkRememberEmail').checked=!!email;if(email)$('authEmail').value=email;}catch(_){}}
+lkRestoreEmail();
+$('lkRememberEmail').addEventListener('change',()=>{if(!$('lkRememberEmail').checked){try{localStorage.removeItem('lkRememberEmail');}catch(_){}}});
+$('authForm').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input')&&!$('authSubmit').disabled){e.preventDefault();$('authForm').requestSubmit($('authSubmit'));}});
 $('authForm').addEventListener('submit',async e=>{
  e.preventDefault();if($('authSubmit').disabled)return;if(!sb)return authStatus('Connexion non activée. Il faut d’abord configurer le projet Supabase.');
  const f=e.currentTarget,v=get(f),email=String(v.email||'').trim().toLowerCase(),password=String(v.password||'');
@@ -1592,7 +1593,7 @@ $('authForm').addEventListener('submit',async e=>{
     r=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
     if(!r.error)authStatus('Si le courriel correspond à un compte, tu recevras un lien de réinitialisation.','good');
   }else{
-    r=await sb.auth.signInWithPassword({email,password});if(!r.error){ f.reset();await refreshAuthUI();lkToast("Connexion réussie."); }
+    r=await sb.auth.signInWithPassword({email,password});if(!r.error){try{if($('lkRememberEmail').checked)localStorage.setItem('lkRememberEmail',email);else localStorage.removeItem('lkRememberEmail');}catch(_){} f.reset();lkRestoreEmail();await refreshAuthUI(); }
   }
   if(r.error)authStatus(authError(r.error));
  }catch(err){authStatus('Impossible de joindre le service. Vérifie la connexion internet.');}
@@ -1799,9 +1800,9 @@ $('sendRealMessage').addEventListener('submit',async e=>{
   const {error}=await chatTimeout(sb.from('chat_messages').insert({conversation_id:id,sender_id:senderId,content}));
   if(error)throw error;
   // Le texte est vidé seulement après confirmation réelle de l'enregistrement.
-  form.reset();chatStatus('Message envoyé.','good');lkToast('Message envoyé.');
+  form.reset();chatStatus('Message envoyé.','good');lkToast('Message envoyé avec succès',true);
   if(activeThread===id)await loadThreadMessages(true);
- }catch(err){lkToast('Envoi non confirmé.',true);chatStatus('Envoi non confirmé. Le texte est conservé : vérifie la connexion avant de réessayer.');}
+ }catch(err){chatStatus('Envoi non confirmé. Le texte est conservé : vérifie la connexion avant de réessayer.');lkToast('Envoi non confirmé',false);}
  finally{$('sendRealButton').disabled=false;}
 });
 async function initSecureService(){
@@ -1912,6 +1913,12 @@ initSecureService();
     if(moduleBtn)moduleBtn.click();
   });
 })();
+function lkToast(message,ok){
+ let t=document.getElementById('lkToast');
+ if(!t){t=document.createElement('div');t.id='lkToast';t.setAttribute('role','status');t.setAttribute('aria-live','polite');document.body.append(t);}
+ Object.assign(t.style,{position:'fixed',top:'20px',right:'20px',maxWidth:'calc(100vw - 40px)',padding:'16px 22px',borderRadius:'12px',background:ok?'#17633c':'#9b2525',color:'#fff',fontWeight:'700',zIndex:'2147483647',boxShadow:'0 4px 18px #0004',display:'block'});
+ t.textContent=(ok?'✓ ':'⚠ ')+message;clearTimeout(lkToast.timer);lkToast.timer=setTimeout(()=>{t.style.display='none';},5500);
+}
 // LOGIKIDS — publication du journal, essai avec dossier fictif uniquement.
 (function(){
  const ENFANT_TEST='93d6dc51-f4b0-4455-b425-9631e7f1c160';
@@ -1940,6 +1947,7 @@ initSecureService();
  // Les notes locales, les notes alimentaires et les comportements ne sont jamais copiés.
  // Les identifiants locaux ne sont pas des UUID : le rapprochement manuel est limité au dossier fictif testé.
  async function prepare(j){
+  if(busy){lkToast('Publication déjà en cours',false);return;}
   clear(); panel.classList.remove('hidden');
   if(!staff()){statut.textContent='Connecte-toi avec un compte éducatrice ou direction autorisé.';return;}
   if(!j?.enfant||!validDate(String(j.date||''))){statut.textContent='Choisis un enfant fictif et une date.';return;}
@@ -1958,12 +1966,12 @@ initSecureService();
    const target=child.data;
    if(target.id!==ENFANT_TEST||target.garderie_id!==GARDERIE_TEST)throw Error('Dossier inattendu');
    // Le prénom sert de contrôle supplémentaire, jamais de preuve de correspondance.
-   if(clean(local.prenom,100).toLocaleLowerCase('fr-CA')!==clean(target.prenom,100).toLocaleLowerCase('fr-CA')){statut.textContent='Le dossier local ne correspond pas au dossier fictif de test. Aucun envoi.';return;}
+   if(clean(local.prenom,100).toLocaleLowerCase('fr-CA')!==clean(target.prenom,100).toLocaleLowerCase('fr-CA')){statut.textContent='Le dossier local ne correspond pas au dossier fictif de test. Aucun envoi.';lkToast(statut.textContent,false);return;}
    preparation={account,localId:String(local.id),localName:clean(local.prenom,100),targetName:clean(target.prenom,100),jour:String(j.date),payload:contents(j)};
    show('Dossier local fictif',preparation.localName);show('Destination sécurisée de test',preparation.targetName+' — '+ENFANT_TEST);show('Date',preparation.jour);
    show('Repas',preparation.payload.repas||'Non renseigné');show('Sieste',preparation.payload.sieste||'Non renseignée');show('Activités',preparation.payload.activites.join(', ')||'Non renseignées');show('Humeur',preparation.payload.humeur||'Non renseignée');
-   statut.textContent='Vérifie que les deux dossiers représentent le même enfant fictif. Les notes locales restent privées. Confirme le partage pour publier le journal aux parents autorisés.';
-  }catch(e){if(request===sequence&&chatUser?.id===account)statut.textContent='Dossier non vérifié. Aucun envoi possible.';}
+   statut.textContent='Dossier fictif vérifié. Publication en cours…'; confirmation.checked=true; envoyer.disabled=false; envoyer.click();
+  }catch(e){if(request===sequence&&chatUser?.id===account){statut.textContent='Dossier non vérifié. Aucun envoi possible.';lkToast('Dossier non vérifié',false);}}
  }
  btn.addEventListener('click',()=>{const j=get(form);j.activites=selections('choixActivites');if(!form.reportValidity())return;void prepare(j);panel.scrollIntoView({behavior:'smooth',block:'nearest'});});
  form.addEventListener('input',()=>{if(preparation||!panel.classList.contains('hidden'))clear();});
@@ -1983,7 +1991,8 @@ initSecureService();
  $('lkPublicationNote').addEventListener('input',()=>{confirmation.checked=false;envoyer.disabled=true;});
  $('lkAnnulerJournal').addEventListener('click',()=>clear());
  // Toute transition de rôle ou de compte invalide les informations préparées.
- const roleObserver=new MutationObserver(()=>{clear();});roleObserver.observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ let lastRole=roleAccess,lastAccount=chatUser?.id;
+ const roleObserver=new MutationObserver(()=>{const account=chatUser?.id;if(lastRole!==roleAccess||lastAccount!==account){lastRole=roleAccess;lastAccount=account;clear();}});roleObserver.observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
  envoyer.addEventListener('click',async()=>{
   if(busy||!confirmation.checked||!preparation||!staff()||chatUser.id!==preparation.account)return;
   const p=preparation, request=sequence;
@@ -1994,9 +2003,12 @@ initSecureService();
    if(request!==sequence||auth.error||auth.data?.user?.id!==p.account||chatUser?.id!==p.account||!staff())throw Error('Session modifiée');
    const result=await chatTimeout(sb.rpc('logikids_publier_journal',{p_enfant_id:ENFANT_TEST,p_jour:p.jour,p_contenu:payload}),15);
    if(request!==sequence||chatUser?.id!==p.account)return;
-   if(result.error||!result.data)throw Error('Publication non confirmée');
-   clear();panel.classList.remove('hidden');statut.textContent='Journal fictif publié. Vérifie le résultat avec le compte parent autorisé.';lkToast('Journal publié aux parents autorisés.');
-  }catch(e){if(request===sequence&&chatUser?.id===p.account){lkToast('Publication non confirmée.',true);statut.textContent='Publication non confirmée. Vérifie les droits et le journal parent avant de réessayer. Aucune nouvelle tentative automatique.';confirmation.checked=false;}}
+   if(result.error)throw result.error;
+   const check=await chatTimeout(sb.from('logikids_journaux_partages').select('id').eq('enfant_id',ENFANT_TEST).eq('garderie_id',GARDERIE_TEST).eq('jour',p.jour).eq('publie',true).limit(1),12);
+   if(request!==sequence||chatUser?.id!==p.account)return;
+   if(check.error||!check.data?.length)throw Error('Publication non vérifiable');
+   clear();panel.classList.remove('hidden');statut.textContent='Journal fictif publié avec succès.'; lkToast('Journal publié aux parents',true);
+  }catch(e){if(request===sequence&&chatUser?.id===p.account){statut.textContent='Publication non confirmée. '+(e?.code?'Code : '+e.code+'. ':'')+'Vérifie le journal parent avant de réessayer.';lkToast('Publication non confirmée',false);confirmation.checked=false;}}
   finally{busy=false;envoyer.disabled=!confirmation.checked||!preparation||!staff();}
  });
 })();
