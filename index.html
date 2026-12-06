@@ -1777,7 +1777,7 @@ async function loadThreadMessages(silent=false){
    const nearBottom=panel.scrollHeight-panel.scrollTop-panel.clientHeight<85;
    const threadChanged=lastMessageThread!==threadId;
    panel.innerHTML=messages.length?messages.map(m=>`<div class="chat-msg ${m.sender_id===userId?'mine':''}"><div class="chat-meta">${m.sender_id===userId?'Moi':'Correspondant'} · ${safe(new Date(m.created_at).toLocaleString('fr-CA'))}</div><div class="notes">${safe(m.content)}</div></div>`).join(''):'<p class="muted">Aucun message dans cette conversation.</p>';
-   messages.forEach((m,i)=>{if(m.sender_id!==userId)lkConfirmRead(panel.children[i],'messagerie',m.id,userId);});
+   messages.forEach((m,i)=>{if(m.sender_id!==userId)lkConfirmRead(panel.children[i],'messagerie',m.id,userId);lkPersonalArchive(panel.children[i],'messagerie',m.id,userId);});
    if(nearBottom||threadChanged)panel.scrollTop=panel.scrollHeight;
    lastMessageSignature=signature;lastMessageThread=threadId;
   }
@@ -1897,6 +1897,7 @@ async function afficherJournalFamilleProtege(){
    }
    liste.append(bloc);
    lkConfirmRead(bloc,'journaux',r.id,compte);
+   lkPersonalArchive(bloc,'journaux',r.id,compte);
   }
  }catch(err){
   if(request===lkJournalSequence&&chatUser?.id===compte)etat.textContent='La connexion au journal familial est momentanément indisponible. Aucun dossier n’est affiché.';
@@ -1977,7 +1978,7 @@ const lkSac=(()=>{
  for(const item of catalogueSac()){const o=document.createElement('option');o.value=item.nom;o.textContent=item.icone+' '+item.nom;$('lkSacCatalogue').append(o);}
  $('lkSacCatalogue').addEventListener('change',()=>{form.elements.article.value=$('lkSacCatalogue').value;});
  form.elements.date.value=today();
- async function refresh(){const token=++seq,id=chatUser?.id,role=roleAccess;form.hidden=!allowed()||!staff();list.replaceChildren();if(!allowed()){status.textContent='Connexion autorisée requise.';return;}status.textContent='Chargement…';try{const r=await chatTimeout(sb.from('logikids_sac_demandes').select('id,article,quantite,note,statut,cree_le,cree_par').eq('enfant_id',child).eq('garderie_id',daycare).order('cree_le',{ascending:false}),12);if(token!==seq||id!==chatUser?.id||role!==roleAccess)return;if(r.error)throw r.error;status.textContent=r.data.length+' demande(s) autorisée(s).';for(const row of r.data){const el=document.createElement('div');el.className='item';const h=document.createElement('strong');h.textContent=row.quantite+' × '+row.article;el.append(h);const p=document.createElement('p');p.textContent='Statut : '+(row.statut==='envoye'?'Envoyé':row.statut);el.append(p);if(row.note){const n=document.createElement('p');n.textContent=row.note;el.append(n);}list.append(el);if(row.cree_par!==id)lkConfirmRead(el,'sac',row.id,id);}badgeAccept(id,r.data||[]);}catch(e){if(token===seq)status.textContent='Lecture impossible : '+(e.message||'connexion');}}
+ async function refresh(){const token=++seq,id=chatUser?.id,role=roleAccess;form.hidden=!allowed()||!staff();list.replaceChildren();if(!allowed()){status.textContent='Connexion autorisée requise.';return;}status.textContent='Chargement…';try{const r=await chatTimeout(sb.from('logikids_sac_demandes').select('id,article,quantite,note,statut,cree_le,cree_par').eq('enfant_id',child).eq('garderie_id',daycare).order('cree_le',{ascending:false}),12);if(token!==seq||id!==chatUser?.id||role!==roleAccess)return;if(r.error)throw r.error;status.textContent=r.data.length+' demande(s) autorisée(s).';for(const row of r.data){const el=document.createElement('div');el.className='item';const h=document.createElement('strong');h.textContent=row.quantite+' × '+row.article;el.append(h);const p=document.createElement('p');p.textContent='Statut : '+(row.statut==='envoye'?'Envoyé':row.statut);el.append(p);if(row.note){const n=document.createElement('p');n.textContent=row.note;el.append(n);}list.append(el);if(row.cree_par!==id)lkConfirmRead(el,'sac',row.id,id);lkPersonalArchive(el,'sac',row.id,id);}badgeAccept(id,r.data||[]);}catch(e){if(token===seq)status.textContent='Lecture impossible : '+(e.message||'connexion');}}
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!allowed()||!staff())return;const id=chatUser.id,v=get(form),q=Number(v.quantite);if(!v.article.trim()||!Number.isInteger(q)||q<1||q>999)return;busy=true;button.disabled=true;try{const a=await chatTimeout(sb.auth.getUser(),12);if(a.error||a.data?.user?.id!==id||chatUser?.id!==id||!staff())throw Error('Session modifiée');const r=await chatTimeout(sb.from('logikids_sac_demandes').insert({enfant_id:child,garderie_id:daycare,article:v.article.trim(),quantite:q,note:'À apporter le '+v.date+(v.note?' — '+v.note:''),statut:'envoye',cree_par:id}).select('id').single(),15);if(r.error||!r.data?.id)throw r.error||Error('Enregistrement non confirmé');if(chatUser?.id!==id)return;form.reset();form.elements.date.value=today();lkToast('Demande enregistrée et disponible aux parents autorisés',true);await refresh();}catch(e){if(chatUser?.id===id)lkToast('Envoi non confirmé : '+(e.message||'connexion')+'. Actualisez avant de réessayer.',false);}finally{busy=false;button.disabled=false;}});
  $('lkSacRefresh').addEventListener('click',refresh);
  new MutationObserver(()=>{const next=roleAccess+':'+(chatUser?.id||'');if(next!==account){account=next;seq++;list.replaceChildren();form.reset();form.elements.date.value=today();form.hidden=true;if($('sacSecure').classList.contains('active'))void refresh();}}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
@@ -1992,6 +1993,21 @@ const lkSac=(()=>{
  return {refresh};
 })();
 
+
+function lkPersonalArchive(container,module,eventId,userId){
+ const current=()=>chatUser?.id===userId&&container.isConnected;
+ const content=document.createElement('div');while(container.firstChild)content.append(container.firstChild);container.append(content);
+ const summary=document.createElement('button');summary.type='button';summary.className='action secondary';summary.textContent='📁 Élément archivé — afficher';summary.style.display='none';container.append(summary);
+ const controls=document.createElement('div');controls.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:8px';container.append(controls);
+ const make=(label)=>{const b=document.createElement('button');b.type='button';b.className='action secondary';b.textContent=label;controls.append(b);return b;};
+ const archive=make('📁 Archiver'), restore=make('Restaurer'), remove=make('🗑 Supprimer de mon espace');
+ let state=null,busy=true,expanded=false;
+ function paint(){container.style.display=state==='masque'?'none':'';content.style.display=state==='archive'&&!expanded?'none':'';summary.style.display=state==='archive'?'':'none';summary.textContent=expanded?'📁 Replier l’archive':'📁 Élément archivé — afficher';archive.style.display=state==='archive'?'none':'';restore.style.display=state==='archive'?'':'none';for(const b of [archive,restore,remove])b.disabled=busy;}
+ summary.onclick=()=>{expanded=!expanded;paint();};
+ async function change(next){if(busy||!current())return;if(next==='masque'&&!confirm('Supprimer de votre espace uniquement ? Le document original et la preuve de consultation seront conservés.'))return;busy=true;paint();try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==userId||!current())return;const q=sb.from('logikids_archives_personnelles');const r=next===null?await q.delete().eq('utilisateur_id',userId).eq('module',module).eq('evenement_id',String(eventId)):await q.upsert({utilisateur_id:userId,module,evenement_id:String(eventId),statut:next,modifie_le:new Date().toISOString()},{onConflict:'utilisateur_id,module,evenement_id'});if(!current())return;if(r.error)throw r.error;state=next;expanded=false;lkToast(next==='archive'?'Élément archivé':next==='masque'?'Élément retiré de votre espace':'Élément restauré',true);}catch{if(current())lkToast('Modification non enregistrée',false);}finally{busy=false;if(current())paint();}}
+ archive.onclick=()=>void change('archive');restore.onclick=()=>void change(null);remove.onclick=()=>void change('masque');paint();content.style.display='none';
+ (async()=>{try{const r=await sb.from('logikids_archives_personnelles').select('statut').eq('utilisateur_id',userId).eq('module',module).eq('evenement_id',String(eventId)).maybeSingle();if(!current())return;if(r.error)throw r.error;state=r.data?.statut||null;busy=false;paint();}catch{if(current()){controls.textContent='Archives personnelles indisponibles. Actualisez la page.';}}})();
+}
 
 // Confirmation explicite, persistante et individuelle (RLS Supabase).
 function lkConfirmRead(container,module,eventId,userId){
