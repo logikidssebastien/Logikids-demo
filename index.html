@@ -374,8 +374,8 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
     <div id="roleNotice" class="role-note">Version de démonstration : les données locales ne sont pas un portail familial sécurisé. N'utilisez que des informations fictives.</div>
   </div>
 </section>
-<section id="sacSecure" class="page"><button type="button" class="action secondary" data-go="roleAccueil" style="margin-bottom:12px">← Retour</button><h2>🎒 Sac à dos intelligent</h2><div class="card"><p class="hint">Essai sécurisé — dossier fictif Lucas uniquement.</p><form id="lkSacForm" hidden><label>Enfant</label><p>Lucas (test)</p><label>Article</label><select id="lkSacCatalogue"><option value="">Article personnalisé</option></select><input name="article" required maxlength="100" placeholder="Article à apporter"><label>Quantité</label><input name="quantite" type="number" min="1" max="999" value="1" required><label>À apporter le</label><input name="date" type="date" required><label>Précisions</label><input name="note" maxlength="150"><button class="action" type="submit">Envoyer aux parents</button></form><button class="action secondary" type="button" id="lkSacRefresh">Actualiser</button><p id="lkSacStatus" role="status" aria-live="polite"></p><div id="lkSacRows"></div></div></section>
-<section id="journalFamille" class="page" aria-label="Journal familial sécurisé"><button type="button" class="action secondary" data-go="roleAccueil" style="margin-bottom:12px">← Retour</button>
+<section id="sacSecure" class="page"><h2>🎒 Sac à dos intelligent</h2><div class="card"><p class="hint">Essai sécurisé — dossier fictif Lucas uniquement.</p><form id="lkSacForm" hidden><label>Enfant</label><p>Lucas (test)</p><label>Article</label><select id="lkSacCatalogue"><option value="">Article personnalisé</option></select><input name="article" required maxlength="100" placeholder="Article à apporter"><label>Quantité</label><input name="quantite" type="number" min="1" max="999" value="1" required><label>À apporter le</label><input name="date" type="date" required><label>Précisions</label><input name="note" maxlength="150"><button class="action" type="submit">Envoyer aux parents</button></form><button class="action secondary" type="button" id="lkSacRefresh">Actualiser</button><p id="lkSacStatus" role="status" aria-live="polite"></p><div id="lkSacRows"></div></div></section>
+<section id="journalFamille" class="page" aria-label="Journal familial sécurisé">
   <h2>📖 Journal de mon enfant</h2>
   <div class="card">
     <p class="secure-banner warning"><strong>Espace parent protégé en préparation.</strong> Seuls les journaux publiés pour un enfant officiellement rattaché à votre compte peuvent apparaître ici. Les données fictives enregistrées dans le navigateur ne sont jamais utilisées dans cet espace.</p>
@@ -2094,4 +2094,42 @@ function lkToast(message,ok){
  });
 })();
 
+
+// Navigation universelle : historique interne, isolé par compte et rôle.
+(function(){
+ const stack=[]; let previous=null, context=null, returning=false;
+ const active=()=>document.querySelector('.page.active');
+ const home=()=>roleAccess==='demo'?'accueil':'roleAccueil';
+ function sync(){
+   const key=roleAccess+':'+(roleAccessUser||'');
+   const page=active();
+   if(key!==context){stack.length=0;previous=null;context=key;}
+   if(page&&page.id!==previous){
+     if(previous&&!returning&&roleAccessPermits(previous))stack.push(previous);
+     previous=page.id;
+   }
+   document.querySelectorAll('.page[id], .module-parent[id]').forEach(section=>{
+     const nested=section.classList.contains('module-parent');
+     const needed=nested||section.id!==home();
+     let button=section.querySelector(':scope > .lk-universal-back');
+     if(!needed){if(button)button.remove();return;}
+     if(!button){
+       button=document.createElement('button');button.type='button';
+       button.className='action secondary lk-universal-back';
+       button.style.marginBottom='12px';button.textContent='← Retour';
+       button.addEventListener('click',()=>{
+         if(nested){section.classList.remove('active');document.getElementById('apercuParents')?.scrollIntoView({block:'start'});return;}
+         sync();let target;
+         while(stack.length){const candidate=stack.pop();if(candidate!==active()?.id&&document.getElementById(candidate)&&roleAccessPermits(candidate)){target=candidate;break;}}
+         returning=true;try{ouvrir(target||home());}finally{previous=active()?.id||null;returning=false;}
+       });
+       section.prepend(button);
+     }
+   });
+ }
+ const original=ouvrir;
+ ouvrir=function(id){sync();const result=original(id);sync();return result;};
+ sync();
+ new MutationObserver(sync).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-access-role']});
+})();
 </script></body></html>
