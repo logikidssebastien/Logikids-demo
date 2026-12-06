@@ -1777,6 +1777,7 @@ async function loadThreadMessages(silent=false){
    const nearBottom=panel.scrollHeight-panel.scrollTop-panel.clientHeight<85;
    const threadChanged=lastMessageThread!==threadId;
    panel.innerHTML=messages.length?messages.map(m=>`<div class="chat-msg ${m.sender_id===userId?'mine':''}"><div class="chat-meta">${m.sender_id===userId?'Moi':'Correspondant'} · ${safe(new Date(m.created_at).toLocaleString('fr-CA'))}</div><div class="notes">${safe(m.content)}</div></div>`).join(''):'<p class="muted">Aucun message dans cette conversation.</p>';
+   messages.forEach((m,i)=>{if(m.sender_id!==userId)lkConfirmRead(panel.children[i],'messagerie',m.id,userId);});
    if(nearBottom||threadChanged)panel.scrollTop=panel.scrollHeight;
    lastMessageSignature=signature;lastMessageThread=threadId;
   }
@@ -1895,6 +1896,7 @@ async function afficherJournalFamilleProtege(){
     bloc.append(p);
    }
    liste.append(bloc);
+   lkConfirmRead(bloc,'journaux',r.id,compte);
   }
  }catch(err){
   if(request===lkJournalSequence&&chatUser?.id===compte)etat.textContent='La connexion au journal familial est momentanément indisponible. Aucun dossier n’est affiché.';
@@ -1975,7 +1977,7 @@ const lkSac=(()=>{
  for(const item of catalogueSac()){const o=document.createElement('option');o.value=item.nom;o.textContent=item.icone+' '+item.nom;$('lkSacCatalogue').append(o);}
  $('lkSacCatalogue').addEventListener('change',()=>{form.elements.article.value=$('lkSacCatalogue').value;});
  form.elements.date.value=today();
- async function refresh(){const token=++seq,id=chatUser?.id,role=roleAccess;form.hidden=!allowed()||!staff();list.replaceChildren();if(!allowed()){status.textContent='Connexion autorisée requise.';return;}status.textContent='Chargement…';try{const r=await chatTimeout(sb.from('logikids_sac_demandes').select('id,article,quantite,note,statut,cree_le').eq('enfant_id',child).eq('garderie_id',daycare).order('cree_le',{ascending:false}),12);if(token!==seq||id!==chatUser?.id||role!==roleAccess)return;if(r.error)throw r.error;status.textContent=r.data.length+' demande(s) autorisée(s).';for(const row of r.data){const el=document.createElement('div');el.className='item';const h=document.createElement('strong');h.textContent=row.quantite+' × '+row.article;el.append(h);const p=document.createElement('p');p.textContent='Statut : '+(row.statut==='envoye'?'Envoyé':row.statut);el.append(p);if(row.note){const n=document.createElement('p');n.textContent=row.note;el.append(n);}list.append(el);}badgeAccept(id,r.data||[]);}catch(e){if(token===seq)status.textContent='Lecture impossible : '+(e.message||'connexion');}}
+ async function refresh(){const token=++seq,id=chatUser?.id,role=roleAccess;form.hidden=!allowed()||!staff();list.replaceChildren();if(!allowed()){status.textContent='Connexion autorisée requise.';return;}status.textContent='Chargement…';try{const r=await chatTimeout(sb.from('logikids_sac_demandes').select('id,article,quantite,note,statut,cree_le,cree_par').eq('enfant_id',child).eq('garderie_id',daycare).order('cree_le',{ascending:false}),12);if(token!==seq||id!==chatUser?.id||role!==roleAccess)return;if(r.error)throw r.error;status.textContent=r.data.length+' demande(s) autorisée(s).';for(const row of r.data){const el=document.createElement('div');el.className='item';const h=document.createElement('strong');h.textContent=row.quantite+' × '+row.article;el.append(h);const p=document.createElement('p');p.textContent='Statut : '+(row.statut==='envoye'?'Envoyé':row.statut);el.append(p);if(row.note){const n=document.createElement('p');n.textContent=row.note;el.append(n);}list.append(el);if(row.cree_par!==id)lkConfirmRead(el,'sac',row.id,id);}badgeAccept(id,r.data||[]);}catch(e){if(token===seq)status.textContent='Lecture impossible : '+(e.message||'connexion');}}
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy||!allowed()||!staff())return;const id=chatUser.id,v=get(form),q=Number(v.quantite);if(!v.article.trim()||!Number.isInteger(q)||q<1||q>999)return;busy=true;button.disabled=true;try{const a=await chatTimeout(sb.auth.getUser(),12);if(a.error||a.data?.user?.id!==id||chatUser?.id!==id||!staff())throw Error('Session modifiée');const r=await chatTimeout(sb.from('logikids_sac_demandes').insert({enfant_id:child,garderie_id:daycare,article:v.article.trim(),quantite:q,note:'À apporter le '+v.date+(v.note?' — '+v.note:''),statut:'envoye',cree_par:id}).select('id').single(),15);if(r.error||!r.data?.id)throw r.error||Error('Enregistrement non confirmé');if(chatUser?.id!==id)return;form.reset();form.elements.date.value=today();lkToast('Demande enregistrée et disponible aux parents autorisés',true);await refresh();}catch(e){if(chatUser?.id===id)lkToast('Envoi non confirmé : '+(e.message||'connexion')+'. Actualisez avant de réessayer.',false);}finally{busy=false;button.disabled=false;}});
  $('lkSacRefresh').addEventListener('click',refresh);
  new MutationObserver(()=>{const next=roleAccess+':'+(chatUser?.id||'');if(next!==account){account=next;seq++;list.replaceChildren();form.reset();form.elements.date.value=today();form.hidden=true;if($('sacSecure').classList.contains('active'))void refresh();}}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
@@ -1989,6 +1991,19 @@ const lkSac=(()=>{
  document.addEventListener('visibilitychange',()=>void badgeRefresh());window.addEventListener('focus',()=>void badgeRefresh());setInterval(()=>void badgeRefresh(),30000);
  return {refresh};
 })();
+
+
+// Confirmation explicite, persistante et individuelle (RLS Supabase).
+function lkConfirmRead(container,module,eventId,userId){
+ if(!container||!eventId||!userId)return;
+ const button=document.createElement('button');button.type='button';button.className='action secondary';button.textContent='Confirmer la consultation';
+ const status=document.createElement('span');status.setAttribute('role','status');container.append(button,status);
+ const current=()=>chatUser?.id===userId&&container.isConnected;
+ const done=()=>{button.hidden=true;status.textContent='✓ Consultation confirmée';};
+ button.disabled=true;
+ (async()=>{try{const r=await sb.from('logikids_notifications_lues').select('evenement_id').eq('utilisateur_id',userId).eq('module',module).eq('evenement_id',eventId).maybeSingle();if(!current())return;if(r.error)throw r.error;if(r.data)done();}catch{if(current())status.textContent=' État de lecture indisponible.';}finally{if(current())button.disabled=false;}})();
+ button.onclick=async()=>{if(!current()||document.hidden)return;button.disabled=true;try{const r=await sb.from('logikids_notifications_lues').insert({module,evenement_id:eventId});if(!current())return;if(r.error&&r.error.code!=='23505')throw r.error;done();lkToast('Consultation enregistrée',true);}catch{if(current())lkToast('Consultation non enregistrée',false);}finally{if(current())button.disabled=false;}};
+}
 
 // La messagerie securisee et Supabase s'initialisent apres les autres modules.
 initSecureService();
@@ -2181,25 +2196,5 @@ const lkAbsenceBadge=(()=>{
  function heading(t){const h=document.createElement('h3');h.textContent=t;panel.append(h);}
  async function refresh(){sync();if(!key||!sb||busy||document.visibilityState!=='visible')return;const n=seq,k=key;busy=true;try{const [a,l,c,m]=await Promise.all([sb.from('logikids_absences_secure').select('id,jour,cree_par,enfant_id,periode,motif').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id').eq('module','absences').eq('utilisateur_id',chatUser.id),sb.from('logikids_enfants_secure').select('id,prenom'),sb.from('logikids_notifications_masquees').select('evenement_id').eq('module','absences').eq('utilisateur_id',chatUser.id)]);if(n!==seq||k!==context())return;if(a.error||l.error||c.error||m.error)throw Error('Notifications indisponibles');const seen=new Set(l.data.map(x=>String(x.evenement_id)));const masked=new Set(m.data.map(x=>String(x.evenement_id)));const all=a.data.filter(x=>x.cree_par!==chatUser.id);const pending=all.filter(x=>!seen.has(String(x.id)));count=pending.length;paint();panel.replaceChildren();heading('Nouvelles notifications');if(!pending.length)panel.append('Aucune nouvelle notification.');function row(x,read){const d=document.createElement('div');d.className='item';if(read)d.dataset.absenceArchive=String(x.id);const t=document.createElement('p');t.textContent=(c.data.find(y=>y.id===x.enfant_id)?.prenom||'Enfant')+' — '+x.jour+' — '+x.periode;d.append(t);const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent=read?'Consulter':'Ouvrir la notification';detail.append(summary);const body=document.createElement('p');body.textContent=x.motif;detail.append(body);d.append(detail);if(!read){const btn=document.createElement('button');btn.className='action';btn.textContent='Marquer comme consultée';btn.hidden=true;detail.addEventListener('toggle',()=>{btn.hidden=!detail.open;});btn.onclick=async()=>{if(k!==context()||!detail.open)return;btn.disabled=true;const r=await sb.from('logikids_notifications_lues').insert({module:'absences',evenement_id:x.id});if(k!==context())return;if(r.error&&r.error.code!=='23505'){btn.disabled=false;lkToast('Consultation non enregistrée',false);return;}await refresh();};d.append(btn);}else{const del=document.createElement('button');del.type='button';del.className='action';del.textContent='🗑️ Supprimer';del.setAttribute('aria-label','Masquer cette notification archivée');del.onclick=async()=>{if(k!==context()||!confirm('Supprimer cette notification de vos archives personnelles ? La preuve de lecture sera conservée.'))return;del.disabled=true;try{const r=await sb.from('logikids_notifications_masquees').insert({module:'absences',evenement_id:x.id});if(k!==context())return;if(r.error&&r.error.code!=='23505')throw r.error;hiddenNow.add(String(x.id));d.remove();panel.querySelectorAll('[data-absence-archive]').forEach(el=>{if(el.dataset.absenceArchive===String(x.id))el.remove();});if(!panel.querySelector('[data-absence-archive]')){const empty=document.createElement('p');empty.textContent='Aucune notification archivée.';panel.append(empty);}lkToast('Notification supprimée de vos archives',true);}catch(e){if(k===context()){del.disabled=false;lkToast('Suppression impossible',false);}}};d.append(del);}panel.append(d);}pending.forEach(x=>row(x,false));heading('Archives des notifications');const archived=all.filter(x=>seen.has(String(x.id))&&!masked.has(String(x.id))&&!hiddenNow.has(String(x.id)));archived.forEach(x=>row(x,true));if(!archived.length)panel.append('Aucune notification archivée.');}catch(e){if(k===context()){panel.replaceChildren();panel.append('Notifications indisponibles.');}}finally{if(n===seq)busy=false;}}
  new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(()=>{if(!$('presenceSecure').classList.contains('active'))void refresh();},15000);setTimeout(refresh,0);return {refresh};
-})();
-
-// Registre des consultations : accès contrôlé côté serveur par RPC.
-(()=>{
- const section=$('presenceSecure');
- const box=document.createElement('div');box.className='card';box.hidden=true;
- const h=document.createElement('h3');h.textContent='Registre des consultations — Direction';box.append(h);
- const btn=document.createElement('button');btn.type='button';btn.className='action secondary';btn.textContent='Afficher / actualiser le registre';box.append(btn);
- const result=document.createElement('div');result.setAttribute('role','status');box.append(result);section.append(box);
- const context=()=>roleAccess==='responsable'&&chatUser?.id?chatUser.id:'';
- let last='',seq=0;
- function sync(){const k=context();if(k!==last){last=k;seq++;result.replaceChildren();btn.disabled=false;}box.hidden=!k;}
- btn.onclick=async()=>{sync();const k=context();if(!k||!sb)return;const n=++seq;btn.disabled=true;result.textContent='Chargement…';try{
- const [r,a,c]=await Promise.all([sb.rpc('logikids_registre_lectures'),sb.from('logikids_absences_secure').select('id,enfant_id,jour,periode'),sb.from('logikids_enfants_secure').select('id,prenom')]);
- if(n!==seq||k!==context())return;if(r.error||a.error||c.error)throw Error('Registre indisponible');result.replaceChildren();
- if(!r.data?.length){result.textContent='Aucune consultation enregistrée.';return;}
- const abs=new Map(a.data.map(x=>[x.id,x]));const kids=new Map(c.data.map(x=>[x.id,x.prenom]));
- for(const x of r.data){const d=document.createElement('div');d.className='item';const event=abs.get(x.evenement_id);const title=document.createElement('strong');title.textContent=x.nom+' — '+({parent:'Parent',educatrice:'Éducatrice',responsable:'Direction'}[x.role]||x.role);d.append(title);const info=document.createElement('p');info.textContent='Absence : '+(event?((kids.get(event.enfant_id)||'Enfant')+' — '+event.jour+' — '+event.periode):x.evenement_id);d.append(info);const date=document.createElement('p');date.textContent='Consultation confirmée : '+(x.lu_le?new Date(x.lu_le).toLocaleString('fr-CA',{timeZone:'America/Toronto'}):'Date non renseignée');d.append(date);result.append(d);}
- }catch(e){if(n===seq&&k===context())result.textContent='Impossible de charger le registre. Réessayez.';}finally{if(n===seq)btn.disabled=false;}};
- new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});window.addEventListener('focus',sync);sync();
 })();
 </script></body></html>
