@@ -414,7 +414,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="dashboard-presence-card card"><div class="section-lead"><div><h3>🟢 Présences aujourd’hui</h3><p class="muted">La garderie confirme les arrivées et les départs. Les parents pourront consulter leur enfant après activation des comptes sécurisés.</p></div><button type="button" class="action" data-go="presences">Gérer les présences</button></div><div id="presenceDashboard"></div></div>
 </section>
 <section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card"><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants</h3><div id="listeEnfants"></div></div></section>
-<section id="presences" class="page"><h2>🟢🔴 Suivi des présences</h2>
+<section id="presenceSecure" class="page"><h2>🟢 Présences et absences</h2><div class="card"><p class="hint">Module sécurisé en essai — utilisez uniquement des dossiers fictifs.</p><label for="lkPDate">Date</label><input id="lkPDate" type="date"><button type="button" class="action secondary" id="lkPRefresh">Actualiser</button><p id="lkPStatus" role="status"></p><div id="lkPRows"></div></div></section><section id="presences" class="page"><h2>🟢🔴 Suivi des présences</h2>
 <div class="hint"><strong>Démonstration locale, sans comptes sécurisés :</strong> les arrivées et départs sont enregistrés uniquement dans ce navigateur. Le statut ne se transmet pas encore aux familles sur un autre appareil. N'utilisez pas ce suivi pour surveiller de vrais enfants avant la mise en service sécurisée.</div>
 <div class="card"><h3>Présences — <span id="presenceDate"></span></h3><div class="presence-summaries" id="presenceSummary"></div><p class="muted">🟢 Présent = arrivé à la garderie · 🔴 Parti = départ confirmé · ⚪ Non arrivé = aucune arrivée confirmée ou statut corrigé par la garderie.</p><div id="presenceStaffList"></div></div>
 <div class="card"><h3>📋 Demandes de correction des parents</h3><p class="muted">Le parent peut demander une correction. Seule la garderie applique le changement de statut dans ce prototype.</p><div id="presenceRequestsStaff"></div></div>
@@ -737,7 +737,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </script>
 <script>
 'use strict';
-const sections=[['roleAccueil','🛡️','Mon espace'],['accueil','🏠','Tableau de bord'],['enfants','👶','Enfants'],['presences','🟢','Présences'],['facturation','🧾','Facturation'],['journal','📖','Journal quotidien'],['journalFamille','📖','Journal de mon enfant'],['sacSecure','🎒','Sac à dos intelligent'],['menus','🍎','Menus et repas'],['parents','👨‍👩‍👧','Parents'],['calendrier','📅','Calendrier'],['depenses','💰','Comptabilité'],['inscriptions','📝','Inscriptions'],['parametres','⚙️','Paramètres'],['contact','💬','Contacts'],['compte','🔐','Compte sécurisé']];
+const sections=[['roleAccueil','🛡️','Mon espace'],['accueil','🏠','Tableau de bord'],['enfants','👶','Enfants'],['presences','🟢','Présences'],['presenceSecure','🟢','Présences et absences'],['facturation','🧾','Facturation'],['journal','📖','Journal quotidien'],['journalFamille','📖','Journal de mon enfant'],['sacSecure','🎒','Sac à dos intelligent'],['menus','🍎','Menus et repas'],['parents','👨‍👩‍👧','Parents'],['calendrier','📅','Calendrier'],['depenses','💰','Comptabilité'],['inscriptions','📝','Inscriptions'],['parametres','⚙️','Paramètres'],['contact','💬','Contacts'],['compte','🔐','Compte sécurisé']];
 const cle='logikids_demo_v2',absenceCle='logikids_absences_demo_v1',contactCle='logikids_contact_demo_v1',messCle='logikids_messages_demo_v1',portailCle='logikids_portail_demo_v1',presenceCle='logikids_presences_demo_v1';
 const base=()=>({enfants:[],menus:[],journaux:[],evenements:[],depenses:[],attente:[],alimentation:[]});
 const $=id=>document.getElementById(id),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=n=>new Intl.NumberFormat('fr-CA',{style:'currency',currency:'CAD'}).format(Number(n)||0),uid=()=>String(Date.now())+Math.random().toString(36).slice(2,7),get=f=>Object.fromEntries(new FormData(f)),today=()=>new Date().toLocaleDateString('en-CA');
@@ -763,7 +763,7 @@ $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
  return `<button class="key" type="button" data-page="${id}" aria-current="${id==='accueil'?'page':'false'}">${pictogramme}<span class="nav-label">${label}</span></button>`;
 }).join('');
-function ouvrir(id){if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();window.scrollTo({top:0,behavior:'smooth'})}
+function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();window.scrollTo({top:0,behavior:'smooth'})}
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)ouvrir(b.dataset.page)});
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
@@ -810,16 +810,16 @@ const rolePages={
   verification:['roleAccueil','compte'],
   inconnu:['roleAccueil','compte'],
   superadmin:['roleAccueil','compte'],
-  responsable:['roleAccueil','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte','sacSecure'],
-  educatrice:['roleAccueil','accueil','enfants','presences','journal','menus','calendrier','contact','compte','sacSecure'],
-  parent:['roleAccueil','compte','journalFamille','sacSecure']
+  responsable:['roleAccueil','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte','sacSecure','presenceSecure'],
+  educatrice:['roleAccueil','accueil','enfants','presences','journal','menus','calendrier','contact','compte','sacSecure','presenceSecure'],
+  parent:['roleAccueil','compte','journalFamille','sacSecure','presenceSecure']
 };
-function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
+function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
   superadmin:[['🏢','Garderies clientes','Liste et gestion des établissements : interface en préparation.',null],['💳','Abonnements','Suivi des forfaits et de la facturation : interface en préparation.',null],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
-  responsable:[['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['💰','Administration','Comptabilité, facturation et inscriptions de démonstration.','facturation']],
-  educatrice:[['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences','Voir les présences de démonstration.','presences'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
-  parent:[['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos et rappels','Consulter les demandes autorisées.','sacSecure']],
+  responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['💰','Administration','Comptabilité, facturation et inscriptions de démonstration.','facturation']],
+  educatrice:[['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
+  parent:[['🟢','Présences et absences','Consulter et déclarer une absence.','presenceSecure'],['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos intelligent','Consulter les demandes autorisées.','sacSecure']],
   inconnu:[['🔐','Compte sécurisé','Vérifiez auprès de la garderie que votre compte est autorisé.','compte']],
   verification:[['⏳','Vérification en cours','Connexion à Supabase et lecture des autorisations.','compte']]
 };
@@ -858,7 +858,16 @@ function roleAccessUpdate(role, detail=''){
   $('roleExplanation').textContent=(explanations[role]||'')+(detail?' '+detail:'');
   const cartes=roleCards[role]||[];
   $('roleCards').innerHTML=cartes.map(([icone,titre,description,page])=>`<div class="role-card"><h3>${icone} ${titre}</h3><p>${description}</p>${page?`<button type="button" class="role-link" data-role-target="${page}">Ouvrir</button>`:''}</div>`).join('');
-  document.querySelectorAll('#menu .key').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.page);});
+  document.querySelectorAll('#menu .key').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.page)||(b.dataset.page==='presences'&&roleAccess!=='demo');});
+  // Les raccourcis de l'espace personnel suivent le même ordre et les mêmes libellés.
+  const nav=$('menu');
+  const keys=[...nav.querySelectorAll('.key')];
+  const ordered=cartes.filter(c=>c[3]).map(c=>c[3]);
+  const priority=['roleAccueil',...new Set(ordered)];
+  for(const b of keys){const entry=cartes.find(c=>c[3]===b.dataset.page);const label=b.querySelector('.nav-label');if(label)label.textContent=entry?entry[1]:(sections.find(c=>c[0]===b.dataset.page)?.[2]||label.textContent);}
+  for(const id of priority){const b=keys.find(k=>k.dataset.page===id);if(b)nav.append(b);}
+  for(const b of keys){if(!priority.includes(b.dataset.page))nav.append(b);}
+
   document.querySelectorAll('.dashboard-tile[data-go]').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.go);});
   document.querySelectorAll('.masthead-icon[data-go]').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.go);});
   $('roleNotice').textContent=role==='superadmin'?'Accès de gestion générale en préparation. Ce tableau de bord ne permet pas encore d’administrer les abonnements. Aucune donnée privée des familles n’est présentée.':
@@ -2132,5 +2141,23 @@ function lkToast(message,ok){
  ouvrir=function(id){sync();const result=original(id);sync();return result;};
  sync();
  new MutationObserver(sync).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','data-access-role']});
+})();
+
+const lkPresence=(()=>{
+ const date=$('lkPDate'),rows=$('lkPRows'),status=$('lkPStatus');date.value=today();let epoch=0,busy=false;
+ const staff=()=>['responsable','educatrice'].includes(roleAccess),allowed=()=>!!sb&&!!chatUser?.id&&(staff()||roleAccess==='parent');
+ const context=()=>chatUser?.id+':'+roleAccess;
+ const fmt=v=>v?new Date(v).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit',timeZone:'America/Toronto'}):'—';
+ async function refresh(){const n=++epoch,ctx=context(),day=date.value;rows.replaceChildren();if(!allowed()||!day){status.textContent='Connexion et date requises.';return;}status.textContent='Chargement…';try{
+ const results=await Promise.all([sb.from('logikids_enfants_secure').select('id,garderie_id,prenom'),sb.from('logikids_presences_secure').select('id,enfant_id,arrivee,depart,duree_minutes').eq('jour',day),sb.from('logikids_absences_secure').select('id,enfant_id,periode,motif').eq('jour',day)]);if(n!==epoch||ctx!==context())return;for(const r of results)if(r.error)throw r.error;
+ const [children,presences,absences]=results.map(r=>r.data||[]);status.textContent=children.length+' enfant(s) autorisé(s).';
+ for(const child of children){const p=presences.find(x=>x.enfant_id===child.id),a=absences.filter(x=>x.enfant_id===child.id);const card=document.createElement('div');card.className='item';card.innerHTML=`<h3>${safe(child.prenom)}</h3><p>${p?.depart?'⚪ Parti':p?.arrivee?'🟢 Présent':a.length?'🔴 Absence déclarée':'⚪ En attente'} — Arrivée : ${fmt(p?.arrivee)} — Départ : ${fmt(p?.depart)}${p?.duree_minutes!=null?' — '+Math.floor(p.duree_minutes/60)+' h '+p.duree_minutes%60+' min':''}</p>`;for(const x of a){const line=document.createElement('p');line.textContent='Absence ('+x.periode+') : '+x.motif;card.append(line);}
+ function button(label,fn){const b=document.createElement('button');b.type='button';b.className='action';b.textContent=label;b.addEventListener('click',()=>write(fn,ctx,day));card.append(b);}
+ const payload={enfant_id:child.id,garderie_id:child.garderie_id,jour:day};
+ if(staff()&&day===today()){if(!p)button('Arrivée maintenant',()=>sb.from('logikids_presences_secure').insert({...payload,arrivee:new Date().toISOString()}).select('id').single());else if(p.arrivee&&!p.depart)button('Départ maintenant',()=>sb.from('logikids_presences_secure').update({depart:new Date().toISOString()}).eq('id',p.id).is('depart',null).select('id').single());}
+ const form=document.createElement('form');form.innerHTML='<label>Période</label><select name="periode"><option value="journee">Journée</option><option value="am">Avant-midi</option><option value="pm">Après-midi</option></select><label>Motif</label><input name="motif" required maxlength="500"><button class="action secondary" type="submit">Déclarer une absence</button>';form.addEventListener('submit',e=>{e.preventDefault();const v=get(form);if(!v.motif.trim())return;void write(()=>sb.from('logikids_absences_secure').insert({...payload,periode:v.periode,motif:v.motif.trim()}).select('id').single(),ctx,day);});card.append(form);rows.append(card);}
+ }catch(e){if(n===epoch&&ctx===context())status.textContent='Lecture impossible : '+(e.message||'connexion');}}
+ async function write(fn,ctx,day){if(busy||!allowed()||ctx!==context()||day!==date.value)return;busy=true;try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==chatUser?.id||ctx!==context())throw Error('Session modifiée');const r=await fn();if(r.error||!r.data?.id)throw r.error||Error('Enregistrement non confirmé');if(ctx===context()){lkToast('Enregistrement confirmé',true);await refresh();}}catch(e){if(ctx===context())lkToast('Enregistrement non confirmé : '+(e.message||'connexion'),false);}finally{busy=false;}}
+ date.addEventListener('change',refresh);$('lkPRefresh').addEventListener('click',refresh);let last=context();new MutationObserver(()=>{if(last!==context()){last=context();epoch++;rows.replaceChildren();status.textContent='';if($('presenceSecure').classList.contains('active'))void refresh();}}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});return {refresh};
 })();
 </script></body></html>
