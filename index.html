@@ -768,6 +768,8 @@ $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-pag
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
 let roleAccess='demo', roleAccessRequest=0, roleAccessUser=null;
+let verifiedDaycareNames=[];
+let daycareLookupFailed=false;
 let daycareNameDisplay=''; // Profil de connexion; jamais une preuve d'autorisation.
 function normalizeDaycareName(v){return String(v||'').replace(/\s+/g,' ').trim().slice(0,100);}
 function updateDaycareNameUI(){
@@ -778,6 +780,9 @@ function updateDaycareNameUI(){
   if(role==='demo'){
     label.textContent='🏠 Garderie : Faveur Grâce';
     context.textContent='Mode démonstration : Faveur Grâce est un exemple, pas un rattachement confirmé.';
+  }else if(['responsable','educatrice','parent'].includes(role)&&verifiedDaycareNames.length){
+    label.textContent='🏠 Garderie : '+verifiedDaycareNames.join(' / ');
+    context.textContent='Rattachement confirmé par Supabase.';
   }else if(role==='responsable'){
     label.textContent='🏠 Garderie : '+(nom||'Faveur Grâce (démo)');
     context.textContent=nom
@@ -790,7 +795,7 @@ function updateDaycareNameUI(){
     label.textContent='🏠 Garderie : vérification…';
     context.textContent='Vérification des autorisations et du rattachement à la garderie…';
   }else{
-    label.textContent='🏠 Garderie : à rattacher';
+    label.textContent=daycareLookupFailed?'🏠 Garderie : vérification indisponible':'🏠 Garderie : à rattacher';
     context.textContent='Le rattachement de ce compte à sa garderie reste à configurer et à vérifier côté serveur.';
   }
   const pane=$('daycareNameSettings');
@@ -877,19 +882,23 @@ function roleAccessUpdate(role, detail=''){
 }
 $('roleCards').addEventListener('click',e=>{const b=e.target.closest('[data-role-target]');if(b)ouvrir(b.dataset.roleTarget);});
 async function roleAccessResolve(user){
-  if(!user?.id){roleAccessUser=null;roleAccessRequest++;roleAccessUpdate('demo');return;}
+  if(!user?.id){verifiedDaycareNames=[];daycareLookupFailed=false;roleAccessUser=null;roleAccessRequest++;roleAccessUpdate('demo');return;}
   if(!sb)return;
   const request=++roleAccessRequest;
-  if(roleAccessUser!==user.id){roleAccessUser=user.id;roleAccessUpdate('verification');}
+  if(roleAccessUser!==user.id){verifiedDaycareNames=[];daycareLookupFailed=false;roleAccessUser=user.id;roleAccessUpdate('verification');}
   try{
     // La fonction SQL ne retourne que le droit de l'utilisateur connecté.
     // Sans cette fonction, le super-administrateur n'est PAS présumé.
-    const [superResult, membresResult, legacyResult]=await Promise.all([
+    const [superResult, membresResult, legacyResult, daycareResult]=await Promise.all([
       chatTimeout(sb.rpc('logikids_est_super_admin'),10),
-      chatTimeout(sb.from('membres_garderie').select('role').eq('utilisateur_id',user.id),10),
-      chatTimeout(sb.from('daycare_memberships').select('role').eq('user_id',user.id).eq('active',true),10)
+      chatTimeout(sb.from('membres_garderie').select('role,garderie_id').eq('utilisateur_id',user.id),10),
+      chatTimeout(sb.from('daycare_memberships').select('role').eq('user_id',user.id).eq('active',true),10),
+      chatTimeout(sb.from('garderies').select('id,nom'),10).catch(()=>({error:true}))
     ]);
     if(request!==roleAccessRequest||chatUser?.id!==user.id)return;
+    daycareLookupFailed=!!(daycareResult?.error||membresResult?.error);
+    const ids=new Set((membresResult?.error?[]:membresResult.data||[]).map(x=>x.garderie_id));
+    verifiedDaycareNames=[...new Set((daycareResult?.error?[]:daycareResult.data||[]).filter(x=>ids.has(x.id)).map(x=>normalizeDaycareName(x.nom)).filter(Boolean))];
     if(!superResult?.error&&superResult.data===true){roleAccessUpdate('superadmin');return;}
     const lesRoles=[...(membresResult?.error?[]:(membresResult.data||[])),...(legacyResult?.error?[]:(legacyResult.data||[]))].map(x=>String(x.role||'').toLowerCase());
     if(lesRoles.includes('responsable'))roleAccessUpdate('responsable');
@@ -1649,6 +1658,7 @@ async function refreshAuthUI(){
   const user=error?null:data?.user||null;
   const previousId=chatUser?.id||null;
    chatUser=user;
+   if(previousId!==user?.id){verifiedDaycareNames=[];daycareLookupFailed=false;}
    daycareNameDisplay=user?normalizeDaycareName(user.user_metadata?.daycare_name):'';
    updateDaycareNameUI();
    if(user)void roleAccessResolve(user);
