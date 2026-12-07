@@ -811,14 +811,14 @@ const rolePages={
   inconnu:['roleAccueil','compte'],
   superadmin:['roleAccueil','compte'],
   responsable:['roleAccueil','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte','sacSecure','presenceSecure'],
-  educatrice:['roleAccueil','accueil','enfants','presences','journal','menus','calendrier','contact','compte','sacSecure','presenceSecure'],
+  educatrice:['roleAccueil','accueil','enfants','presences','facturation','journal','menus','calendrier','contact','compte','sacSecure','presenceSecure'],
   parent:['roleAccueil','compte','journalFamille','sacSecure','presenceSecure','facturation']
 };
 function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
   superadmin:[['🏢','Garderies clientes','Liste et gestion des établissements : interface en préparation.',null],['💳','Abonnements','Suivi des forfaits et de la facturation : interface en préparation.',null],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
   responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['🧾','Facturation','Ententes, heures, parent payeur et factures.','facturation']],
-  educatrice:[['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
+  educatrice:[['🧾','Factures autorisées','Consulter uniquement les factures autorisées.','facturation'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
   parent:[['🧾','Mes factures','Consulter les factures qui vous sont destinées.','facturation'],['🟢','Présences et absences','Consulter et déclarer une absence.','presenceSecure'],['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos intelligent','Consulter les demandes autorisées.','sacSecure']],
   inconnu:[['🔐','Compte sécurisé','Vérifiez auprès de la garderie que votre compte est autorisé.','compte']],
   verification:[['⏳','Vérification en cours','Connexion à Supabase et lecture des autorisations.','compte']]
@@ -2257,26 +2257,38 @@ let previous='';new MutationObserver(()=>{const next=ctx();if(next!==previous){p
 
 const lkInvoices=(()=>{
  const page=$('facturation'), panel=document.createElement('div');panel.className='card';panel.hidden=true;page.querySelector('#lkBillStatus').closest('.card').after(panel);
- const ctx=()=>sb&&chatUser?.id&&page.classList.contains('active')&&['responsable','parent'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
+ const ctx=()=>sb&&chatUser?.id&&page.classList.contains('active')&&['responsable','educatrice','parent'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
  let seq=0; const labels={brouillon:'Brouillon',validee:'Validée',transmise:'Transmise',payee:'Payée',annulee:'Annulée'};
  function el(tag,t,root=panel){const e=document.createElement(tag);e.textContent=t;root.append(e);return e;}
  function button(t,fn,root=panel){const b=el('button',t,root);b.type='button';b.className='action';b.onclick=fn;return b;}
  async function refresh(){const k=ctx(),n=++seq;panel.replaceChildren();panel.hidden=!k;if(!k)return;const dir=roleAccess==='responsable';el('h3',dir?'Factures sécurisées':'Mes factures');el('p','Prototype — données fictives uniquement.');button('Actualiser',refresh);const status=el('p','Chargement…');const current=()=>k===ctx()&&n===seq;
  try{const [f,c]=await Promise.all([sb.from('logikids_factures').select('*').order('numero',{ascending:false}),sb.from('logikids_enfants_secure').select('id,garderie_id,prenom')]);if(!current())return;if(f.error||c.error)throw f.error||c.error;const children=c.data||[];const name=id=>children.find(x=>x.id===id)?.prenom||'Enfant';
  if(dir){el('h3','Parent responsable du paiement');const [l,p]=await Promise.all([sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true),sb.from('logikids_parent_payeur').select('*')]);if(!current())return;if(l.error||p.error){el('p','Désignation indisponible : '+(l.error||p.error).message);}else{const links=l.data||[], ids=[...new Set(links.map(x=>x.parent_id))];let names=new Map();if(ids.length){const r=await sb.from('profiles').select('id,full_name').in('id',ids);if(!current())return;if(!r.error)names=new Map(r.data.map(x=>[x.id,x.full_name]));}for(const child of children){const row=el('div','',panel);row.className='item';el('strong',child.prenom,row);const sel=el('select','',row);sel.add(new Option('Choisir le parent payeur',''));for(const link of links.filter(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)){sel.add(new Option(names.get(link.parent_id)||'Parent — '+link.parent_id,link.parent_id));}sel.value=(p.data||[]).find(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)?.parent_id||'';button('Enregistrer le parent payeur',async()=>{if(!current()||!sel.value||!confirm('Désigner ce parent comme responsable du paiement ?'))return;const r=await sb.rpc('logikids_designer_payeur',{p_enfant_id:child.id,p_garderie_id:child.garderie_id,p_parent_id:sel.value});if(!current())return;lkToast(r.error?r.error.message:'Parent payeur enregistré',!r.error);if(!r.error)void refresh();},row);}}}
- const invoices=f.data||[], active=invoices.filter(x=>!x.archive_le), archived=invoices.filter(x=>x.archive_le);
+ const userId=chatUser.id;
+ const personal=await sb.from('logikids_factures_personnelles').select('facture_id,emplacement').eq('utilisateur_id',userId);if(!current())return;if(personal.error)throw personal.error;
+ const places=new Map(personal.data.map(x=>[x.facture_id,x.emplacement]));
+ const location=x=>places.get(x.id)||(x.archive_le?'archive':'active');
+ const invoices=f.data||[], active=invoices.filter(x=>location(x)==='active'), archived=invoices.filter(x=>location(x)==='archive'), trash=invoices.filter(x=>location(x)==='corbeille');
  status.textContent=invoices.length+' facture(s) accessible(s).';
  const activePanel=el('div','',panel);el('h3','Factures actives ('+active.length+')',activePanel);
- const archivePanel=el('details','',panel);el('summary','Archives ('+archived.length+')',archivePanel);
- for(const inv of [...active,...archived]){
- const row=el('div','',inv.archive_le?archivePanel:activePanel);row.className='item';
+ const archivePanel=el('details','',panel);el('summary','Archives personnelles ('+archived.length+')',archivePanel);
+ const trashPanel=el('details','',panel);el('summary','Corbeille personnelle ('+trash.length+')',trashPanel);
+ for(const inv of [...active,...archived,...trash]){
+ const loc=location(inv);const row=el('div','',loc==='corbeille'?trashPanel:loc==='archive'?archivePanel:activePanel);row.className='item';
  const total=Number(inv.montant), paid=inv.statut==='payee'?total:Number(inv.montant_paye??0), balance=Number(inv.solde_restant??(total-paid));
  const label=inv.statut==='transmise'&&paid>0?'Partiellement payée':(labels[inv.statut]||inv.statut);
- el('strong','Facture '+inv.numero+' — '+name(inv.enfant_id),row);
- el('p',inv.periode_debut+' au '+inv.periode_fin+' | '+label,row);
- el('p','Montant total : '+money(total),row);el('p','Montant payé : '+money(paid),row);el('p','Solde restant : '+money(balance),row);
- el('p','Échéance : '+(inv.date_echeance||'Non définie'),row);
- const history=el('div','',row);el('strong','Historique des paiements',history);
+ const head=el('div','',row);head.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';el('strong','Facture '+inv.numero+' — '+name(inv.enfant_id),head);
+ const details=el('details','',row);details.open=true;el('summary','Détails et paiements',details);
+ const icon=(symbol,title,fn)=>{const btn=button(symbol,fn,head);btn.title=title;btn.setAttribute('aria-label',title);btn.style.cssText='padding:6px 9px;min-width:36px';return btn;};
+ icon('👁','Consulter',()=>{details.open=!details.open;});
+ const move=(dest,title,symbol)=>{const btn=icon(symbol,title,async()=>{if(!current()||btn.disabled||!confirm(title+' ?'))return;btn.disabled=true;try{const r=await sb.from('logikids_factures_personnelles').upsert({utilisateur_id:userId,facture_id:inv.id,emplacement:dest,modifie_le:new Date().toISOString()},{onConflict:'utilisateur_id,facture_id'});if(r.error)throw r.error;if(current()){lkToast('Facture déplacée dans votre espace personnel',true);void refresh();}}catch(e){if(current()){btn.disabled=false;lkToast(e.message,false);}}});};
+ if(loc==='active')move('archive','Archiver dans mon espace','📁');else move('active','Restaurer dans mon espace','↩');
+ if(loc!=='corbeille')move('corbeille','Mettre dans ma corbeille personnelle','🗑');
+
+ el('p',inv.periode_debut+' au '+inv.periode_fin+' | '+label,details);
+ el('p','Montant total : '+money(total),details);el('p','Montant payé : '+money(paid),details);el('p','Solde restant : '+money(balance),details);
+ el('p','Échéance : '+(inv.date_echeance||'Non définie'),details);
+ const history=el('div','',details);el('strong','Historique des paiements',history);
  const info=el('p','Chargement…',history);
  try{
  const entries=[];for(let offset=0;;offset+=200){const r=await sb.from('logikids_paiements').select('id,montant,mode_paiement,date_paiement').eq('facture_id',inv.id).order('date_paiement').order('id').range(offset,offset+199);if(!current())return;if(r.error)throw r.error;entries.push(...r.data);if(r.data.length<200)break;}
@@ -2288,8 +2300,8 @@ const lkInvoices=(()=>{
 
  if(dir){
  const invoiceAction=(label,rpc,args,message)=>{const b=button(label,async()=>{if(!current()||b.disabled||!confirm(message))return;b.disabled=true;try{const r=await sb.rpc(rpc,args);if(r.error)throw r.error;if(current()){lkToast('Facture mise à jour',true);void refresh();}}catch(e){if(current()){b.disabled=false;lkToast(e.message,false);}}},row);return b;};
- if(inv.archive_le){invoiceAction('↩ Restaurer','logikids_archiver_facture',{p_facture_id:inv.id,p_archiver:false},'Restaurer cette facture ?');}
- else if(['payee','annulee'].includes(inv.statut)){invoiceAction('📁 Archiver','logikids_archiver_facture',{p_facture_id:inv.id,p_archiver:true},'Archiver cette facture ?');}
+ if(inv.archive_le){invoiceAction('↩ Restaurer au dossier comptable','logikids_archiver_facture',{p_facture_id:inv.id,p_archiver:false},'Restaurer cette facture ?');}
+ else if(['payee','annulee'].includes(inv.statut)){invoiceAction('📁 Archiver au dossier comptable','logikids_archiver_facture',{p_facture_id:inv.id,p_archiver:true},'Archiver cette facture ?');}
  else if(inv.statut==='brouillon'&&paid===0){invoiceAction('🗑 Supprimer le brouillon','logikids_supprimer_brouillon',{p_facture_id:inv.id},'Supprimer définitivement ce brouillon ?');}
  const action={brouillon:['Valider','logikids_valider_facture'],validee:['Transmettre','logikids_transmettre_facture']}[inv.statut];
  if(action){const b=button(action[0],async()=>{if(!current()||!confirm(action[0]+' cette facture ?'))return;b.disabled=true;const r=await sb.rpc(action[1],{p_facture_id:inv.id});if(!current())return;lkToast(r.error?r.error.message:'Facture mise à jour',!r.error);if(r.error)b.disabled=false;else void refresh();},row);}
