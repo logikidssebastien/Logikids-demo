@@ -2278,7 +2278,22 @@ const lkInvoices=(()=>{
  const total=Number(inv.montant), paid=inv.statut==='payee'?total:Number(inv.montant_paye??0), balance=Number(inv.solde_restant??(total-paid));
  const label=inv.statut==='transmise'&&paid>0?'Partiellement payée':(labels[inv.statut]||inv.statut);
  const head=el('div','',row);head.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';el('strong','Facture '+inv.numero+' — '+name(inv.enfant_id),head);
- const details=el('details','',row);details.open=true;el('summary','Détails et paiements',details);
+ const isParent=roleAccess==='parent';
+ const details=el('details','',row);details.open=!isParent;el('summary','Détails et paiements',details);
+ const receipt=el('div','',row);row.insertBefore(receipt,details);
+ const fmtReceipt=t=>new Date(t).toLocaleString('fr-CA',{timeZone:'America/Toronto'});
+ async function showReceipt(){
+ if(!current())return;
+ if(!inv.transmis_le){receipt.textContent='Facture non transmise';return;}
+ try{const r=await sb.from('logikids_factures_consultations').select('parent_id,premiere_consultation,derniere_consultation,nombre_consultations').eq('facture_id',inv.id);if(!current())return;if(r.error)throw r.error;
+ const entries=r.data||[];let names=new Map();if(dir&&entries.length){const q=await sb.from('profiles').select('id,full_name').in('id',entries.map(x=>x.parent_id));if(!current())return;if(!q.error)names=new Map(q.data.map(x=>[x.id,x.full_name]));}
+ receipt.replaceChildren();if(!entries.length){receipt.textContent='Non consultée — aucune consultation enregistrée';return;}
+ for(const e of entries){const who=isParent?'vous':(names.get(e.parent_id)||'Parent — '+e.parent_id);const line=el('p','✓✓ Consultée par '+who,receipt);line.style.color='#2563eb';el('p','Première consultation : '+fmtReceipt(e.premiere_consultation),receipt);el('p','Dernière consultation : '+fmtReceipt(e.derniere_consultation)+' — '+e.nombre_consultations+' ouverture(s)',receipt);}
+ }catch(e){if(current())receipt.textContent='Statut de consultation indisponible : '+e.message;}}
+ if(dir||isParent){receipt.textContent='Vérification de la consultation…';void showReceipt();}else receipt.remove();
+ let recording=false;
+ async function recordOpening(){if(!isParent||!current()||!details.open||recording||!inv.transmis_le||!['transmise','payee'].includes(inv.statut))return;recording=true;try{const r=await sb.rpc('lk_consulter_facture',{p_facture_id:inv.id});if(r.error)throw r.error;if(current()){await showReceipt();if(current())lkToast('Consultation enregistrée',true);}}catch(e){if(current())lkToast('Consultation non enregistrée : '+e.message,false);}finally{recording=false;}}
+ details.addEventListener('toggle',()=>{if(details.open)void recordOpening();});
  const icon=(symbol,title,fn)=>{const btn=button(symbol,fn,head);btn.title=title;btn.setAttribute('aria-label',title);btn.style.cssText='padding:6px 9px;min-width:36px';return btn;};
  icon('👁','Consulter',()=>{details.open=!details.open;});
  const move=(dest,title,symbol)=>{const btn=icon(symbol,title,async()=>{if(!current()||btn.disabled||!confirm(title+' ?'))return;btn.disabled=true;try{const r=await sb.from('logikids_factures_personnelles').upsert({utilisateur_id:userId,facture_id:inv.id,emplacement:dest,modifie_le:new Date().toISOString()},{onConflict:'utilisateur_id,facture_id'});if(r.error)throw r.error;if(current()){lkToast('Facture déplacée dans votre espace personnel',true);void refresh();}}catch(e){if(current()){btn.disabled=false;lkToast(e.message,false);}}});};
