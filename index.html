@@ -2264,16 +2264,33 @@ const lkInvoices=(()=>{
  async function refresh(){const k=ctx(),n=++seq;panel.replaceChildren();panel.hidden=!k;if(!k)return;const dir=roleAccess==='responsable';el('h3',dir?'Factures sécurisées':'Mes factures');el('p','Prototype — données fictives uniquement.');button('Actualiser',refresh);const status=el('p','Chargement…');const current=()=>k===ctx()&&n===seq;
  try{const [f,c]=await Promise.all([sb.from('logikids_factures').select('*').order('numero',{ascending:false}),sb.from('logikids_enfants_secure').select('id,garderie_id,prenom')]);if(!current())return;if(f.error||c.error)throw f.error||c.error;const children=c.data||[];const name=id=>children.find(x=>x.id===id)?.prenom||'Enfant';
  if(dir){el('h3','Parent responsable du paiement');const [l,p]=await Promise.all([sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true),sb.from('logikids_parent_payeur').select('*')]);if(!current())return;if(l.error||p.error){el('p','Désignation indisponible : '+(l.error||p.error).message);}else{const links=l.data||[], ids=[...new Set(links.map(x=>x.parent_id))];let names=new Map();if(ids.length){const r=await sb.from('profiles').select('id,full_name').in('id',ids);if(!current())return;if(!r.error)names=new Map(r.data.map(x=>[x.id,x.full_name]));}for(const child of children){const row=el('div','',panel);row.className='item';el('strong',child.prenom,row);const sel=el('select','',row);sel.add(new Option('Choisir le parent payeur',''));for(const link of links.filter(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)){sel.add(new Option(names.get(link.parent_id)||'Parent — '+link.parent_id,link.parent_id));}sel.value=(p.data||[]).find(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)?.parent_id||'';button('Enregistrer le parent payeur',async()=>{if(!current()||!sel.value||!confirm('Désigner ce parent comme responsable du paiement ?'))return;const r=await sb.rpc('logikids_designer_payeur',{p_enfant_id:child.id,p_garderie_id:child.garderie_id,p_parent_id:sel.value});if(!current())return;lkToast(r.error?r.error.message:'Parent payeur enregistré',!r.error);if(!r.error)void refresh();},row);}}}
- status.textContent=(f.data||[]).length+' facture(s) accessible(s).';
- for(const inv of f.data||[]){
- const row=el('div','',panel);row.className='item';
+ const invoices=f.data||[], active=invoices.filter(x=>!x.archive_le), archived=invoices.filter(x=>x.archive_le);
+ status.textContent=invoices.length+' facture(s) accessible(s).';
+ const activePanel=el('div','',panel);el('h3','Factures actives ('+active.length+')',activePanel);
+ const archivePanel=el('details','',panel);el('summary','Archives ('+archived.length+')',archivePanel);
+ for(const inv of [...active,...archived]){
+ const row=el('div','',inv.archive_le?archivePanel:activePanel);row.className='item';
  const total=Number(inv.montant), paid=inv.statut==='payee'?total:Number(inv.montant_paye??0), balance=Number(inv.solde_restant??(total-paid));
  const label=inv.statut==='transmise'&&paid>0?'Partiellement payée':(labels[inv.statut]||inv.statut);
  el('strong','Facture '+inv.numero+' — '+name(inv.enfant_id),row);
  el('p',inv.periode_debut+' au '+inv.periode_fin+' | '+label,row);
  el('p','Montant total : '+money(total),row);el('p','Montant payé : '+money(paid),row);el('p','Solde restant : '+money(balance),row);
  el('p','Échéance : '+(inv.date_echeance||'Non définie'),row);
+ const history=el('div','',row);el('strong','Historique des paiements',history);
+ const info=el('p','Chargement…',history);
+ try{
+ const entries=[];for(let offset=0;;offset+=200){const r=await sb.from('logikids_paiements').select('id,montant,mode_paiement,date_paiement').eq('facture_id',inv.id).order('date_paiement').order('id').range(offset,offset+199);if(!current())return;if(r.error)throw r.error;entries.push(...r.data);if(r.data.length<200)break;}
+ const modes={interac:'Virement Interac',carte:'Carte',prelevement:'Prélèvement',comptant:'Comptant',cheque:'Chèque',autre:'Autre'};
+ info.textContent=entries.length?entries.length+' versement(s) enregistré(s).':'Aucun versement détaillé accessible.';
+ for(const entry of entries){const date=entry.date_paiement?new Date(entry.date_paiement):null;const when=date&&Number.isFinite(date.getTime())?date.toLocaleString('fr-CA',{timeZone:'America/Toronto'}):'Date non disponible';el('p',when+' — '+money(Number(entry.montant))+' — '+(modes[entry.mode_paiement]||entry.mode_paiement||'Mode non indiqué'),history);}
+ const recorded=entries.reduce((sum,e)=>sum+Number(e.montant),0);if(Math.abs(recorded-paid)>0.005)el('p','Attention : le total des versements accessibles ne correspond pas au montant payé. Historique incomplet.',history);
+ }catch(e){if(!current())return;info.textContent='Historique indisponible : '+e.message;}
+
  if(dir){
+ const invoiceAction=(label,rpc,args,message)=>{const b=button(label,async()=>{if(!current()||b.disabled||!confirm(message))return;b.disabled=true;try{const r=await sb.rpc(rpc,args);if(r.error)throw r.error;if(current()){lkToast('Facture mise à jour',true);void refresh();}}catch(e){if(current()){b.disabled=false;lkToast(e.message,false);}}},row);return b;};
+ if(inv.archive_le){invoiceAction('↩ Restaurer','logikids_archiver_facture',{p_facture_id:inv.id,p_archiver:false},'Restaurer cette facture ?');}
+ else if(['payee','annulee'].includes(inv.statut)){invoiceAction('📁 Archiver','logikids_archiver_facture',{p_facture_id:inv.id,p_archiver:true},'Archiver cette facture ?');}
+ else if(inv.statut==='brouillon'&&paid===0){invoiceAction('🗑 Supprimer le brouillon','logikids_supprimer_brouillon',{p_facture_id:inv.id},'Supprimer définitivement ce brouillon ?');}
  const action={brouillon:['Valider','logikids_valider_facture'],validee:['Transmettre','logikids_transmettre_facture']}[inv.statut];
  if(action){const b=button(action[0],async()=>{if(!current()||!confirm(action[0]+' cette facture ?'))return;b.disabled=true;const r=await sb.rpc(action[1],{p_facture_id:inv.id});if(!current())return;lkToast(r.error?r.error.message:'Facture mise à jour',!r.error);if(r.error)b.disabled=false;else void refresh();},row);}
  if(inv.statut==='transmise'&&balance>0){
