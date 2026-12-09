@@ -2283,8 +2283,11 @@ const lkInvoices=(()=>{
  const activePanel=el('div','',panel);el('h3','Factures actives ('+active.length+')',activePanel);
  const archivePanel=el('details','',panel);el('summary','Archives personnelles ('+archived.length+')',archivePanel);
  const trashPanel=el('details','',panel);el('summary','Corbeille personnelle ('+trash.length+')',trashPanel);
+ const pagedGroups=[[active,activePanel],[archived,archivePanel],[trash,trashPanel]];
+ const pageRows=new Map();
+ for(const [items,root] of pagedGroups){const controls=el('div','',root);let pg=0;const count=Math.max(1,Math.ceil(items.length/10));const prev=button('← Précédent',()=>{if(pg>0){pg--;update();}},controls);const indicator=el('span','',controls);const next=button('Suivant →',()=>{if(pg+1<count){pg++;update();}},controls);function update(){indicator.textContent=' Page '+(pg+1)+' / '+count+' ';prev.disabled=pg===0;next.disabled=pg+1>=count;items.forEach((item,i)=>{const r=pageRows.get(item.id);if(r)r.style.display=Math.floor(i/10)===pg?'':'none';});}controls.hidden=count===1;update();items.forEach((item,i)=>pageRows.set(item.id,{initial:i>=10}));}
  for(const inv of [...active,...archived,...trash]){
- const loc=location(inv);const row=el('div','',loc==='corbeille'?trashPanel:loc==='archive'?archivePanel:activePanel);row.className='item';
+ const loc=location(inv);const row=el('div','',loc==='corbeille'?trashPanel:loc==='archive'?archivePanel:activePanel);row.className='item';if(pageRows.get(inv.id)?.initial)row.style.display='none';pageRows.set(inv.id,row);
  const total=Number(inv.montant), paid=inv.statut==='payee'?total:Number(inv.montant_paye??0), balance=Number(inv.solde_restant??(total-paid));
  const label=inv.statut==='transmise'&&paid>0?'Partiellement payée':(labels[inv.statut]||inv.statut);
  const head=el('div','',row);head.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';el('strong','Facture '+inv.numero+' — '+name(inv.enfant_id),head);
@@ -2335,7 +2338,14 @@ const lkInvoices=(()=>{
  }catch(e){frame.remove();lkToast('Impression indisponible : '+e.message,false);}
  },ligne);b.style.cssText='margin:0;padding:6px 10px';}
  }
- const recorded=entries.reduce((sum,e)=>sum+Number(e.montant),0);if(Math.abs(recorded-paid)>0.005)el('p','Attention : le total des versements accessibles ne correspond pas au montant payé. Historique incomplet.',history);
+ const recorded=entries.reduce((sum,e)=>sum+Number(e.montant),0);
+ let regularised=0;
+ if(dir){
+ const rr=await sb.from('logikids_regularisations').select('montant,motif,date_regularisation').eq('facture_id',inv.id).maybeSingle();if(!current())return;if(rr.error)throw rr.error;
+ if(rr.data){regularised=Number(rr.data.montant);el('p','Régularisation comptable : '+money(regularised)+' — '+rr.data.motif,history);el('p','Enregistrée le '+fmtReceipt(rr.data.date_regularisation)+' — date et mode du paiement original inconnus. Aucun nouveau paiement.',history);}
+ else if(Number(inv.montant_paye??0)-recorded>0.005){const b=button('Régulariser un ancien paiement',async()=>{if(!current()||b.disabled)return;const motif=prompt('Motif de la régularisation (date et mode originaux inconnus)');if(!motif?.trim()||!confirm('Régulariser cet écart sans enregistrer de nouveau paiement ?'))return;b.disabled=true;try{const r=await sb.rpc('logikids_regulariser_paiement',{p_facture_id:inv.id,p_motif:motif.trim()});if(r.error)throw r.error;if(current()){lkToast('Régularisation enregistrée',true);void refresh();}}catch(e){if(current()){b.disabled=false;lkToast(e.message,false);}}},history);}
+ }
+ if(Math.abs(recorded+regularised-paid)>0.005)el('p','Attention : le total des versements accessibles ne correspond pas au montant payé. Historique incomplet.',history);
  }catch(e){if(!current())return;info.textContent='Historique indisponible : '+e.message;}
 
  if(dir){
