@@ -2284,10 +2284,10 @@ const lkInvoices=(()=>{
  const archivePanel=el('details','',panel);el('summary','Archives personnelles ('+archived.length+')',archivePanel);
  const trashPanel=el('details','',panel);el('summary','Corbeille personnelle ('+trash.length+')',trashPanel);
  const pagedGroups=[[active,activePanel],[archived,archivePanel],[trash,trashPanel]];
- const pageRows=new Map();
- for(const [items,root] of pagedGroups){const controls=el('div','',root);let pg=0;const count=Math.max(1,Math.ceil(items.length/10));const prev=button('← Précédent',()=>{if(pg>0){pg--;update();}},controls);const indicator=el('span','',controls);const next=button('Suivant →',()=>{if(pg+1<count){pg++;update();}},controls);function update(){indicator.textContent=' Page '+(pg+1)+' / '+count+' ';prev.disabled=pg===0;next.disabled=pg+1>=count;items.forEach((item,i)=>{const r=pageRows.get(item.id);if(r)r.style.display=Math.floor(i/10)===pg?'':'none';});}controls.hidden=count===1;update();items.forEach((item,i)=>pageRows.set(item.id,{initial:i>=10}));}
+ const pageRows=new Map(); const invoicePagers=new Map();
+ for(const [items,root] of pagedGroups){const controls=el('div','',root);controls.className='lk-pager';invoicePagers.set(root,controls);let pg=0;const count=Math.max(1,Math.ceil(items.length/10));const prev=button('‹',()=>{if(pg>0){pg--;update();}},controls);const indicator=el('span','',controls);const next=button('›',()=>{if(pg+1<count){pg++;update();}},controls);function update(){indicator.textContent=String(pg+1);indicator.title='Page '+(pg+1)+' sur '+count+' · '+items.length+' éléments';prev.disabled=pg===0;next.disabled=pg+1>=count;items.forEach((item,i)=>{const r=pageRows.get(item.id);if(r)r.style.display=Math.floor(i/10)===pg?'':'none';});}controls.hidden=false;update();items.forEach((item,i)=>pageRows.set(item.id,{initial:i>=10}));}
  for(const inv of [...active,...archived,...trash]){
- const loc=location(inv);const row=el('div','',loc==='corbeille'?trashPanel:loc==='archive'?archivePanel:activePanel);row.className='item';if(pageRows.get(inv.id)?.initial)row.style.display='none';pageRows.set(inv.id,row);
+ const loc=location(inv);const row=el('div','',loc==='corbeille'?trashPanel:loc==='archive'?archivePanel:activePanel);row.className='item';if(pageRows.get(inv.id)?.initial)row.style.display='none';pageRows.set(inv.id,row);const groupRoot=row.parentElement;groupRoot.append(invoicePagers.get(groupRoot));
  const total=Number(inv.montant), paid=inv.statut==='payee'?total:Number(inv.montant_paye??0), balance=Number(inv.solde_restant??(total-paid));
  const label=inv.statut==='transmise'&&paid>0?'Partiellement payée':(labels[inv.statut]||inv.statut);
  const head=el('div','',row);head.style.cssText='display:flex;align-items:center;gap:8px;flex-wrap:wrap';el('strong','Facture '+inv.numero+' — '+name(inv.enfant_id),head);
@@ -2373,7 +2373,7 @@ const lkInvoices=(()=>{
  const states=new WeakMap();
  const marker='lk-page-off';
  const style=document.createElement('style');
- style.textContent='.lk-page-off{display:none!important}.lk-pager{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:12px 0}.lk-pager button{padding:7px 12px}.lk-pager button:disabled{opacity:.45}';document.head.append(style);
+ style.textContent='.lk-page-off{display:none!important}.lk-pager{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:12px 0}.lk-pager button{padding:7px 12px}.lk-pager button:disabled{opacity:.45}.lk-pager span{background:#17365d;color:white;border-radius:8px;padding:8px 14px;font-weight:bold}';document.head.append(style);
  function update(root){
   if(!root||!root.isConnected)return;
   let st=states.get(root);
@@ -2381,9 +2381,9 @@ const lkInvoices=(()=>{
   const items=[...root.children].filter(e=>e.matches('.item,.message,.presence-row,.request-pending,.request-done,.billing-record,.chat-thread,.chat-msg,li,tr')&&e.style.display!=='none'&&!e.hidden);
   const pages=Math.max(1,Math.ceil(items.length/10));st.page=Math.min(st.page,pages-1);
   for(const e of root.children){const i=items.indexOf(e);e.classList.toggle(marker,i>=0&&(i<st.page*10||i>=(st.page+1)*10));}
-  if(pages===1){st.nav?.remove();st.nav=null;return;}
-  if(!st.nav||!st.nav.isConnected){const nav=document.createElement('div');nav.className='lk-pager';const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');prev.type=next.type='button';prev.className=next.className='action secondary';prev.textContent='← Précédent';next.textContent='Suivant →';label.setAttribute('aria-live','polite');nav.append(prev,label,next);root.after(nav);st.nav=nav;st.prev=prev;st.next=next;st.label=label;prev.onclick=()=>{st.page=Math.max(0,st.page-1);update(root);};next.onclick=()=>{st.page++;update(root);};}
-  st.prev.disabled=st.page===0;st.next.disabled=st.page>=pages-1;const text='Page '+(st.page+1)+' / '+pages+' · '+items.length+' éléments';if(st.label.textContent!==text)st.label.textContent=text;
+  
+  if(!st.nav||!st.nav.isConnected){const nav=document.createElement('div');nav.className='lk-pager';const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');prev.type=next.type='button';prev.className=next.className='action secondary';prev.textContent='‹';next.textContent='›';label.setAttribute('aria-live','polite');nav.append(prev,label,next);root.after(nav);st.nav=nav;st.prev=prev;st.next=next;st.label=label;prev.onclick=()=>{st.page=Math.max(0,st.page-1);update(root);};next.onclick=()=>{st.page++;update(root);};}
+  st.prev.disabled=st.page===0;st.next.disabled=st.page>=pages-1;const text=String(st.page+1);st.label.title='Page '+(st.page+1)+' sur '+pages+' · '+items.length+' éléments';if(st.label.textContent!==text)st.label.textContent=text;
  }
  function scan(){for(const id of ids)update(document.getElementById(id));for(const root of document.querySelectorAll('#presenceHistoryStaff ol'))update(root);}
  let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;scan();});};
