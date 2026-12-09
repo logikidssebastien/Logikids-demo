@@ -2366,4 +2366,29 @@ const lkInvoices=(()=>{
  }catch(e){if(current())status.textContent='Lecture impossible : '+e.message;}}
  new MutationObserver(()=>{void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});new MutationObserver(()=>{if(page.classList.contains('active'))void refresh();else{seq++;panel.hidden=true;panel.replaceChildren();}}).observe(page,{attributes:true,attributeFilter:['class']});return {refresh};})();
 
+
+/* Pagination visuelle des listes existantes : aucune modification des droits ou données. */
+(()=>{
+ const ids=['listeEnfants', 'listeMenus', 'listeEvenements', 'listeDepenses', 'listeAttente', 'listeAbsences', 'listeMessages', 'listeParentsContact', 'humeursParent', 'photosParent', 'documentsParent', 'calendrierParent', 'victoiresParent', 'activitesParent', 'listeJournaux', 'journauxParent', 'listeAlimentEnfant', 'sacParent', 'paiementsParent', 'presenceStaffList', 'presenceRequestsStaff', 'presenceParentRequests', 'billingInvoices', 'parentBillingInvoices', 'threadList', 'chatMessages', 'journauxFamilleProteges', 'lkSacRows', 'lkPRows', 'lkBillList'];
+ const states=new WeakMap();
+ const marker='lk-page-off';
+ const style=document.createElement('style');
+ style.textContent='.lk-page-off{display:none!important}.lk-pager{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;margin:12px 0}.lk-pager button{padding:7px 12px}.lk-pager button:disabled{opacity:.45}';document.head.append(style);
+ function update(root){
+  if(!root||!root.isConnected)return;
+  let st=states.get(root);
+  if(!st){st={page:0,nav:null};states.set(root,st);}
+  const items=[...root.children].filter(e=>e.matches('.item,.message,.presence-row,.request-pending,.request-done,.billing-record,.chat-thread,.chat-msg,li,tr')&&e.style.display!=='none'&&!e.hidden);
+  const pages=Math.max(1,Math.ceil(items.length/10));st.page=Math.min(st.page,pages-1);
+  for(const e of root.children){const i=items.indexOf(e);e.classList.toggle(marker,i>=0&&(i<st.page*10||i>=(st.page+1)*10));}
+  if(pages===1){st.nav?.remove();st.nav=null;return;}
+  if(!st.nav||!st.nav.isConnected){const nav=document.createElement('div');nav.className='lk-pager';const prev=document.createElement('button'),next=document.createElement('button'),label=document.createElement('span');prev.type=next.type='button';prev.className=next.className='action secondary';prev.textContent='← Précédent';next.textContent='Suivant →';label.setAttribute('aria-live','polite');nav.append(prev,label,next);root.after(nav);st.nav=nav;st.prev=prev;st.next=next;st.label=label;prev.onclick=()=>{st.page=Math.max(0,st.page-1);update(root);};next.onclick=()=>{st.page++;update(root);};}
+  st.prev.disabled=st.page===0;st.next.disabled=st.page>=pages-1;const text='Page '+(st.page+1)+' / '+pages+' · '+items.length+' éléments';if(st.label.textContent!==text)st.label.textContent=text;
+ }
+ function scan(){for(const id of ids)update(document.getElementById(id));for(const root of document.querySelectorAll('#presenceHistoryStaff ol'))update(root);}
+ let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;scan();});};
+ new MutationObserver(records=>{if(records.some(r=>!r.target.closest?.('.lk-pager')))schedule();}).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['style','hidden']});
+ scan();
+})();
+
 </script></body></html>
