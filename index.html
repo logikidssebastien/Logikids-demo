@@ -2319,7 +2319,22 @@ const lkInvoices=(()=>{
  const entries=[];for(let offset=0;;offset+=200){const r=await sb.from('logikids_paiements').select('id,montant,mode_paiement,date_paiement').eq('facture_id',inv.id).order('date_paiement').order('id').range(offset,offset+199);if(!current())return;if(r.error)throw r.error;entries.push(...r.data);if(r.data.length<200)break;}
  const modes={interac:'Virement Interac',carte:'Carte',prelevement:'Prélèvement',comptant:'Comptant',cheque:'Chèque',autre:'Autre'};
  info.textContent=entries.length?entries.length+' versement(s) enregistré(s).':'Aucun versement détaillé accessible.';
- for(const entry of entries){const date=entry.date_paiement?new Date(entry.date_paiement):null;const when=date&&Number.isFinite(date.getTime())?date.toLocaleString('fr-CA',{timeZone:'America/Toronto'}):'Date non disponible';el('p',when+' — '+money(Number(entry.montant))+' — '+(modes[entry.mode_paiement]||entry.mode_paiement||'Mode non indiqué'),history);}
+ for(const entry of entries){
+ const date=entry.date_paiement?new Date(entry.date_paiement):null;
+ const when=date&&Number.isFinite(date.getTime())?date.toLocaleString('fr-CA',{timeZone:'America/Toronto'}):'Date non disponible';
+ const mode=modes[entry.mode_paiement]||entry.mode_paiement||'Mode non indiqué';
+ const ligne=el('div','',history);ligne.className='row-controls';
+ el('p',when+' — '+money(Number(entry.montant))+' — '+mode,ligne);
+ if(dir||isParent){const b=button('📄 Reçu PDF',()=>{
+ if(!current())return;
+ const frame=document.createElement('iframe');frame.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';frame.title='Impression du reçu';document.body.append(frame);
+ try{const doc=frame.contentDocument;doc.title='LOGIKIDS - Reçu de paiement';doc.documentElement.lang='fr-CA';doc.body.style.cssText='font-family:Arial,sans-serif;padding:35px;color:#10294e';
+ const add=(tag,t)=>{const e=doc.createElement(tag);e.textContent=t;doc.body.append(e);};
+ add('h1','LOGIKIDS');add('h2','Reçu de paiement');add('p','PROTOTYPE — DOCUMENT NON OFFICIEL');add('hr','');add('p','Facture : '+inv.numero);add('p','Enfant : '+name(inv.enfant_id));add('p','Date du versement : '+when);add('p','Mode de paiement : '+mode);add('h2','Montant reçu : '+money(Number(entry.montant)));add('p','Référence du versement : '+entry.id);add('hr','');
+ frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
+ }catch(e){frame.remove();lkToast('Impression indisponible : '+e.message,false);}
+ },ligne);b.style.cssText='margin:0;padding:6px 10px';}
+ }
  const recorded=entries.reduce((sum,e)=>sum+Number(e.montant),0);if(Math.abs(recorded-paid)>0.005)el('p','Attention : le total des versements accessibles ne correspond pas au montant payé. Historique incomplet.',history);
  }catch(e){if(!current())return;info.textContent='Historique indisponible : '+e.message;}
 
