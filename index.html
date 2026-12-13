@@ -2409,4 +2409,19 @@ const oldRender=afficherAlimentation;afficherAlimentation=function(){if(roleAcce
 setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refresh();
 })();
 
+
+// Centre de notifications : lecture par compte, sans modifier les confirmations des repas.
+(()=>{
+ const anchor=document.createElement('div');anchor.className='account-menu-anchor';
+ const bell=document.createElement('button');bell.type='button';bell.className='masthead-icon';bell.textContent='🔔';bell.style.position='relative';bell.setAttribute('aria-label','Notifications');bell.setAttribute('aria-expanded','false');
+ const badge=document.createElement('span');badge.className='lk-journal-badge';badge.style.cssText='position:absolute;top:-7px;right:-7px;margin:0';badge.hidden=true;bell.append(badge);
+ const panel=document.createElement('div');panel.className='account-dropdown';panel.hidden=true;panel.style.cssText='width:320px;max-height:65vh;overflow:auto';anchor.append(bell,panel);document.querySelector('.masthead-actions').prepend(anchor);
+ let key='',epoch=0,busy=false,rows=[],reads=[],error=false;
+ const ctx=()=>sb&&chatUser?.id&&roleAccess==='parent'?chatUser.id+':'+roleAccess:'';
+ function sync(){const k=ctx();if(k!==key){key=k;epoch++;busy=false;rows=[];reads=[];error=false;panel.hidden=true;bell.setAttribute('aria-expanded','false');panel.replaceChildren();badge.hidden=true;}anchor.hidden=!k;}
+ function paint(){const pending=rows.filter(r=>!reads.some(x=>x.evenement_id===r.evenement_id&&x.confirme_le));badge.hidden=error||!pending.length;badge.textContent=pending.length>99?'99+':String(pending.length);bell.setAttribute('aria-label',error?'Notifications indisponibles':`Notifications : ${pending.length} repas à confirmer`);if(panel.hidden)return;panel.replaceChildren();const h=document.createElement('h3');h.textContent='Notifications';panel.append(h);const p=document.createElement('p');p.textContent=error?'Actualisation impossible. Réessayez.':roleAccess!=='parent'?'Aucune notification de repas destinée à ce rôle.':pending.length?`${pending.length} repas à confirmer`:'Aucun repas à confirmer.';panel.append(p);if(roleAccess==='parent'&&!error){for(const r of rows){const b=document.createElement('button');b.type='button';b.className='account-option';b.textContent=(pending.includes(r)?'🔴 ':'✓ ')+'Repas — '+r.jour+' — '+r.repas;b.onclick=()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('journalFamille');};panel.append(b);}}}
+ async function refresh(){sync();if(!key||busy||document.hidden)return;const k=key,n=epoch,id=chatUser.id;busy=true;try{if(roleAccess==='parent'){const [a,b]=await Promise.all([sb.from('logikids_repas_secure').select('evenement_id,jour,repas').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id,confirme_le').eq('module','repas').eq('utilisateur_id',id)]);if(n!==epoch||k!==ctx())return;if(a.error||b.error)throw Error('Lecture impossible');rows=a.data||[];reads=b.data||[];}error=false;paint();}catch{if(n===epoch&&k===ctx()){error=true;paint();}}finally{if(n===epoch)busy=false;}}
+ bell.onclick=()=>{panel.hidden=!panel.hidden;bell.setAttribute('aria-expanded',String(!panel.hidden));paint();void refresh();};document.addEventListener('click',e=>{if(!anchor.contains(e.target)){panel.hidden=true;bell.setAttribute('aria-expanded','false');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;bell.setAttribute('aria-expanded','false');bell.focus();}});new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,5000);sync();void refresh();
+})();
+
 </script></body></html>
