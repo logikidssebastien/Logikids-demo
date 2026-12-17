@@ -357,6 +357,20 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 #lkPlaceRequestPanel textarea{display:block;width:100%;min-height:84px;resize:vertical}
 #lkPlaceRequestPanel .lk-request-comment{white-space:pre-wrap;overflow-wrap:anywhere}
 </style>
+<style>
+#lkChildSecure[hidden],#lkChildLocal[hidden],#lkChildSecureNav[hidden]{display:none!important}
+.lk-child-tools,.lk-child-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.lk-child-nav{justify-content:center}
+.lk-child-table-scroll{overflow-x:auto}
+.lk-child-table{width:100%;border-collapse:collapse;font-size:14px;text-align:left}
+.lk-child-table th{background:#eaf0f8;color:#17375e;font-weight:800}
+.lk-child-table td,.lk-child-table th{padding:11px 10px;border-bottom:1px solid #dce6f0;white-space:nowrap}
+.lk-child-table td:first-child{font-weight:750;color:#17375e}
+.lk-child-state{display:inline-block;padding:4px 8px;border-radius:16px;font-weight:700;color:#385471;background:#e3ebf5}
+.lk-child-state[data-state=actif],.lk-child-state[data-state=accepte]{color:#165b36;background:#d8f2e2}
+.lk-child-state[data-state=a_verifier],.lk-child-state[data-state=en_attente]{color:#684a0c;background:#fae9ac}
+.lk-child-state[data-state=annule],.lk-child-state[data-state=termine]{color:#455568;background:#e5e9f0}
+</style>
 </head>
 <body>
 <div class="app-shell">
@@ -441,7 +455,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </div>
 <div class="dashboard-presence-card card"><div class="section-lead"><div><h3>🟢 Présences aujourd’hui</h3><p class="muted">La garderie confirme les arrivées et les départs. Les parents pourront consulter leur enfant après activation des comptes sécurisés.</p></div><button type="button" class="action" data-go="presences">Gérer les présences</button></div><div id="presenceDashboard"></div></div>
 </section>
-<section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card"><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants</h3><div id="listeEnfants"></div></div></section>
+<section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card" id="lkChildSecure" hidden><h3>Dossiers des enfants — Supabase</h3><p id="lkChildSecureIntro" class="muted"></p><div class="lk-child-tools"><button type="button" class="action secondary" id="lkChildReload">Actualiser</button></div><p id="lkChildSecureStatus" role="status"></p><div id="lkChildSecureRows"></div><div id="lkChildSecureNav" class="lk-child-nav" hidden><button type="button" class="action secondary" id="lkChildPrev">Précédent</button><span id="lkChildPage">Page 1</span><button type="button" class="action secondary" id="lkChildNext">Suivant</button></div></div><div id="lkChildLocal"><div class="card"><h3>Enfants fictifs — démonstration locale</h3><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants fictifs</h3><div id="listeEnfants"></div></div></div></section>
 <section id="presenceSecure" class="page"><h2>🟢 Présences et absences</h2><div class="card"><p class="hint">Module sécurisé en essai — utilisez uniquement des dossiers fictifs.</p><label for="lkPDate">Date</label><input id="lkPDate" type="date"><button type="button" class="action secondary" id="lkPRefresh">Actualiser</button><p id="lkPStatus" role="status"></p><div id="lkPRows"></div></div></section><section id="presences" class="page"><h2>🟢🔴 Suivi des présences</h2>
 <div class="hint"><strong>Démonstration locale, sans comptes sécurisés :</strong> les arrivées et départs sont enregistrés uniquement dans ce navigateur. Le statut ne se transmet pas encore aux familles sur un autre appareil. N'utilisez pas ce suivi pour surveiller de vrais enfants avant la mise en service sécurisée.</div>
 <div class="card"><h3>Présences — <span id="presenceDate"></span></h3><div class="presence-summaries" id="presenceSummary"></div><p class="muted">🟢 Présent = arrivé à la garderie · 🔴 Parti = départ confirmé · ⚪ Non arrivé = aucune arrivée confirmée ou statut corrigé par la garderie.</p><div id="presenceStaffList"></div></div>
@@ -792,7 +806,7 @@ $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
  return `<button class="key" type="button" data-page="${id}" aria-current="${id==='accueil'?'page':'false'}">${pictogramme}<span class="nav-label">${label}</span></button>`;
 }).join('');
-function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();window.scrollTo({top:0,behavior:'smooth'})}
+function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();window.scrollTo({top:0,behavior:'smooth'})}
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)ouvrir(b.dataset.page)});
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
@@ -910,7 +924,7 @@ function roleAccessUpdate(role, detail=''){
   $('roleNotice').textContent=role==='superadmin'?'Accès de gestion générale en préparation. Ce tableau de bord ne permet pas encore d’administrer les abonnements. Aucune donnée privée des familles n’est présentée.':
     'Mode prototype : les modules enfants, journal, présences, facturation et portail parents stockent encore des essais locaux. Seule la messagerie privée a été reliée au service sécurisé. Ne saisissez aucune donnée réelle d’enfant.';
   const visible=document.querySelector('.page.active');
-  if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');
+  if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');window.lkChildrenSecureSync?.();
 }
 $('roleCards').addEventListener('click',e=>{const b=e.target.closest('[data-role-target]');if(b)ouvrir(b.dataset.roleTarget);});
 async function roleAccessResolve(user){
@@ -2699,6 +2713,65 @@ const lkCarte=(()=>{
  }
  setInterval(()=>{if(requestPanel.hidden===false&&(!reqContext()||!['parent','responsable','inconnu'].includes(roleAccess)))reqClear();void poll();},30000);setInterval(reqAuto,15000);window.addEventListener('focus',()=>{void poll();reqAuto();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){void poll();reqAuto();}});
  $('lkCarteRefresh').onclick=refresh;date.onchange=()=>{syncDate();void refresh();};search.oninput=renderPins;infant.onchange=renderPins;new MutationObserver(()=>{clear();if($('carteGarderies').classList.contains('active'))void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});return {refresh};
+})();
+
+
+// Registre des enfants : lecture seulement, aucun transfert depuis les données locales.
+(()=>{
+ const section=$('enfants'),privateBox=$('lkChildSecure'),local=$('lkChildLocal'),intro=$('lkChildSecureIntro'),status=$('lkChildSecureStatus'),rows=$('lkChildSecureRows'),nav=$('lkChildSecureNav'),previous=$('lkChildPrev'),next=$('lkChildNext'),pageLabel=$('lkChildPage'),reload=$('lkChildReload');
+ let key='',epoch=0,page=0,busy=false;
+ const context=()=>sb&&chatUser?.id&&['responsable','educatrice'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
+ const element=(tag,text,parent)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;};
+ const labels={actif:'Actif',accepte:'Accepté',en_attente:'En attente',a_verifier:'À vérifier',termine:'Terminé',annule:'Annulé'};
+ const dateText=value=>typeof value==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)?value:'Non renseignée';
+ function sync(){
+  const k=context();if(k!==key){key=k;epoch++;page=0;busy=false;rows.replaceChildren();status.textContent='';nav.hidden=true;reload.disabled=false;}
+  local.hidden=roleAccess!=='demo';privateBox.hidden=!k;
+  if(k)intro.textContent=roleAccess==='responsable'?'Registre relié à Supabase, en lecture seulement. Les dossiers incomplets doivent être vérifiés avant publication. Utilisez des renseignements fictifs durant les essais.':'Liste des enfants autorisés, en lecture seulement.';
+  return k;
+ }
+ function render(items,direction){
+  rows.replaceChildren();
+  if(!items.length){element('p','Aucun dossier accessible sur cette page.',rows);return;}
+  const sc=element('div','',rows);sc.className='lk-child-table-scroll';
+  const table=element('table','',sc);table.className='lk-child-table';
+  const head=element('thead','',table),hr=element('tr','',head);
+  const cols=direction?['Prénom','Naissance','Entrée','Départ','Sortie','Statut']:['Prénom'];
+  for(const name of cols){const th=element('th',name,hr);th.scope='col';}
+  const body=element('tbody','',table);
+  for(const item of items){const tr=element('tr','',body);element('td',typeof item.prenom==='string'&&item.prenom?item.prenom:'Prénom non renseigné',tr);
+   if(direction){
+    for(const field of ['date_naissance','date_entree','date_depart','date_sortie'])element('td',dateText(item[field]),tr);
+    const td=element('td','',tr),state=element('span',labels[item.statut_inscription]||'À vérifier',td);state.className='lk-child-state';state.dataset.state=item.statut_inscription||'a_verifier';
+    if(!item.date_naissance||!item.date_entree){const tag=element('span',' · Dossier incomplet',td);tag.style.color='#895b08';}
+   }
+  }
+ }
+ async function refresh(){
+  const k=sync();if(!k||busy||!section.classList.contains('active'))return;
+  const n=++epoch,user=chatUser.id,role=roleAccess,direction=role==='responsable',current=()=>k===context()&&n===epoch&&section.classList.contains('active');
+  busy=true;reload.disabled=true;previous.disabled=true;next.disabled=true;status.textContent='Chargement des dossiers autorisés…';rows.replaceChildren();nav.hidden=true;
+  try{
+   const membership=await chatTimeout(sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',user));
+   if(!current())return;if(membership.error)throw membership.error;
+   const allowed=direction?['responsable']:['educatrice','educator'];
+   const ids=[...new Set((membership.data||[]).filter(m=>allowed.includes(String(m.role).toLowerCase())).map(m=>m.garderie_id).filter(id=>typeof id==='string'&&id))];
+   if(!ids.length){status.textContent='Aucun rattachement à une garderie confirmé pour ce rôle.';return;}
+   const fields=direction?'id,garderie_id,prenom,date_naissance,date_entree,date_depart,date_sortie,statut_inscription':'id,garderie_id,prenom';
+   const q=await chatTimeout(sb.from('logikids_enfants_secure').select(fields).in('garderie_id',ids).order('prenom',{ascending:true}).order('id',{ascending:true}).range(page*10,page*10+10));
+   if(!current())return;if(q.error)throw q.error;
+   const items=q.data||[];
+   if(items.some(x=>!ids.includes(x.garderie_id)))throw Error('Rattachement non confirmé');
+   render(items.slice(0,10),direction);status.textContent=items.length?'Dossiers autorisés — tri alphabétique.':'Aucun dossier accessible sur cette page.';
+   pageLabel.textContent='Page '+(page+1);previous.disabled=page===0;next.disabled=items.length<=10;nav.hidden=false;
+  }catch(e){if(current()){rows.replaceChildren();nav.hidden=true;status.textContent='Dossiers indisponibles. Aucune donnée de démonstration n’est affichée à la place.';}}
+  finally{if(k===context()&&n===epoch){busy=false;reload.disabled=false;}}
+ }
+ window.lkChildrenSecureRefresh=refresh;
+ window.lkChildrenSecureSync=()=>{const changed=key!==context();sync();if(changed&&section.classList.contains('active'))void refresh();};
+ reload.onclick=()=>void refresh();previous.onclick=()=>{if(!busy&&page>0){page--;void refresh();}};next.onclick=()=>{if(!busy&&!next.disabled){page++;void refresh();}};
+ new MutationObserver(()=>{if(!section.classList.contains('active')){epoch++;busy=false;rows.replaceChildren();nav.hidden=true;reload.disabled=false;}else void refresh();}).observe(section,{attributes:true,attributeFilter:['class']});
+ sync();
 })();
 
 </script></body></html>
