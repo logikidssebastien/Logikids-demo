@@ -2420,30 +2420,120 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
  const badge=document.createElement('span');badge.className='lk-journal-badge';badge.style.cssText='position:absolute;top:-7px;right:-7px;margin:0';badge.hidden=true;bell.append(badge);
  const panel=document.createElement('div');panel.className='account-dropdown';panel.hidden=true;panel.style.cssText='width:320px;max-height:65vh;overflow:auto';anchor.append(bell,panel);document.querySelector('.masthead-actions').prepend(anchor);
  let key='',epoch=0,busy=false,rows=[],reads=[],error=false,placePending=0;
+ let decisions=[],decisionReads=new Set(),confirmed=new Set(),confirming=new Set(),placeReady=false,placeError=false,notice='';
+ const MODULE='demandes_places_decisions';
  const ctx=()=>sb&&chatUser?.id&&['parent','responsable'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
- function sync(){const k=ctx();if(k!==key){key=k;epoch++;busy=false;rows=[];reads=[];placePending=0;error=false;window.lkMealPending=0;panel.hidden=true;bell.setAttribute('aria-expanded','false');panel.replaceChildren();badge.hidden=true;badge.textContent='';bell.setAttribute('aria-label','Notifications');}anchor.hidden=!chatUser?.id;if(!k){window.lkMealPending=0;window.lkPaintUnifiedBadge?.();}}
+ const current=(k,n)=>k===key&&k===ctx()&&n===epoch;
+ const unreadDecisions=()=>placeReady&&!placeError?decisions.filter(r=>!decisionReads.has(String(r.id))&&!confirmed.has(String(r.id))):[];
+ function sync(){
+  const k=ctx();
+  if(k!==key){key=k;epoch++;busy=false;rows=[];reads=[];placePending=0;error=false;decisions=[];decisionReads=new Set();confirmed=new Set();confirming=new Set();placeReady=false;placeError=false;notice='';window.lkMealPending=0;panel.hidden=true;bell.setAttribute('aria-expanded','false');panel.replaceChildren();badge.hidden=true;badge.textContent='';bell.setAttribute('aria-label','Notifications');}
+  anchor.hidden=!chatUser?.id;if(!k){window.lkMealPending=0;window.lkPaintUnifiedBadge?.();}
+ }
+ function element(tag,txt,parent){const node=document.createElement(tag);node.textContent=txt;parent.append(node);return node;}
+ function openRequests(){
+  if(!key||key!==ctx())return;
+  panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('carteGarderies');
+  requestAnimationFrame(()=>document.getElementById('lkPlaceRequestPanel')?.scrollIntoView({block:'start',behavior:'smooth'}));
+ }
+ function option(txt,click,parent=panel){const b=element('button',txt,parent);b.type='button';b.className='account-option';b.onclick=click;return b;}
+ async function confirmDecision(id){
+  const k=key,n=epoch,user=chatUser?.id,sid=String(id);
+  if(roleAccess!=='parent'||!current(k,n)||confirming.has(sid)||!unreadDecisions().some(r=>String(r.id)===sid))return;
+  confirming.add(sid);notice='';paint();
+  try{
+   const auth=await sb.auth.getUser();
+   if(auth.error||auth.data?.user?.id!==user||!current(k,n))throw Error('Session modifiée');
+   const z=await chatTimeout(sb.from('logikids_notifications_lues').insert({module:MODULE,evenement_id:id}));
+   if(!current(k,n))return;
+   if(z.error&&z.error.code!=='23505')throw z.error;
+   // A duplicate also means this account has already acknowledged the notification.
+   confirmed.add(sid);notice='Consultation enregistrée.';lkToast(notice,true);
+  }catch(e){if(current(k,n)){notice='Confirmation non enregistrée. Réessayez.';lkToast(notice,false);}}
+  finally{if(current(k,n)){confirming.delete(sid);paint();}}
+ }
  function paint(){
- if(roleAccess==='responsable'&&key&&key===ctx()){
-  window.lkMealPending=0;window.lkPaintUnifiedBadge();
-  bell.setAttribute('aria-label',error?'Notifications indisponibles':`Notifications : ${placePending} demande(s) de place en attente`);
+  if(!key||key!==ctx()){
+   window.lkPaintUnifiedBadge();if(!panel.hidden){panel.replaceChildren();element('h3','Notifications',panel);element('p','Aucune notification pour ce compte.',panel);}return;
+  }
+  if(roleAccess==='responsable'){
+   window.lkMealPending=0;window.lkPaintUnifiedBadge();
+   bell.setAttribute('aria-label',error?'Notifications indisponibles':`Notifications : ${placePending} demande(s) de place en attente`);
+   if(panel.hidden)return;
+   panel.replaceChildren();element('h3','Notifications',panel);
+   element('p',error?'Demandes indisponibles. Réessayez.':placePending?`${placePending} demande(s) de place en attente`:'Aucune demande de place en attente.',panel);
+   if(!error&&placePending)option('🔴 Consulter les demandes de places',openRequests);
+   return;
+  }
+  const pending=error?[]:rows.filter(r=>!reads.some(x=>x.evenement_id===r.evenement_id&&x.confirme_le));
+  const unread=unreadDecisions();window.lkMealPending=error?null:pending.length;window.lkPaintUnifiedBadge();
+  bell.setAttribute('aria-label',`Notifications : ${(window.lkJournalUnread||0)+pending.length+unread.length} élément(s) à consulter`);
   if(panel.hidden)return;
-  panel.replaceChildren();const h=document.createElement('h3');h.textContent='Notifications';panel.append(h);
-  const p=document.createElement('p');p.textContent=error?'Demandes indisponibles. Réessayez.':placePending?`${placePending} demande(s) de place en attente`:'Aucune demande de place en attente.';panel.append(p);
-  if(!error&&placePending){const b=document.createElement('button');b.type='button';b.className='account-option';b.textContent='🔴 Consulter les demandes de places';b.onclick=()=>{if(roleAccess!=='responsable'||key!==ctx())return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('carteGarderies');requestAnimationFrame(()=>document.getElementById('lkPlaceRequestPanel')?.scrollIntoView({block:'start',behavior:'smooth'}));};panel.append(b);}
-  return;
+  panel.replaceChildren();element('h3','Notifications',panel);
+  element('p',error?'Repas indisponibles. Réessayez.':pending.length?`${pending.length} repas à confirmer`:'Aucun repas à confirmer.',panel);
+  if(window.lkJournalUnread)option('Journal — '+window.lkJournalUnread+' à consulter',()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('journalFamille');});
+  if(!error)for(const r of rows)option((pending.includes(r)?'🔴 ':'✓ ')+'Repas — '+r.jour+' — '+r.repas,()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('journalFamille');});
+  element('h3','Demandes de places',panel);
+  if(notice){const status=element('p',notice,panel);status.setAttribute('role','status');}
+  element('p',placeError?'Décisions indisponibles. Réessayez.':!placeReady?'Vérification des décisions…':unread.length?`${unread.length} nouvelle(s) décision(s)`:'Aucune nouvelle décision.',panel);
+  for(const r of unread){
+   const group=element('div','',panel);group.style.cssText='border-top:1px solid #dbe4ef;padding:8px 0';
+   element('p',(r.statut==='accepte'?'✅ Demande acceptée':'Demande refusée')+' — '+(r.prenom_enfant||'Enfant'),group);
+   element('p','Date souhaitée : '+r.date_souhaitee,group);
+   option('Voir ma demande',openRequests,group);
+   const b=option(confirming.has(String(r.id))?'Confirmation…':'Confirmer la consultation',()=>void confirmDecision(r.id),group);b.disabled=confirming.has(String(r.id));
+  }
+  if(placeReady&&!placeError&&decisions.length&&!unread.length)option('Voir mes demandes de places',openRequests);
  }
- const pending=rows.filter(r=>!reads.some(x=>x.evenement_id===r.evenement_id&&x.confirme_le));window.lkMealPending=error?null:pending.length;window.lkPaintUnifiedBadge();const total=(window.lkJournalUnread||0)+pending.length;badge.hidden=error||!total;badge.textContent=total>99?'99+':String(total);bell.setAttribute('aria-label',error?'Notifications indisponibles':`Notifications : ${pending.length} repas à confirmer`);if(panel.hidden)return;panel.replaceChildren();const h=document.createElement('h3');h.textContent='Notifications';panel.append(h);const p=document.createElement('p');p.textContent=error?'Actualisation impossible. Réessayez.':roleAccess!=='parent'?'Aucune notification de repas destinée à ce rôle.':pending.length?`${pending.length} repas à confirmer`:'Aucun repas à confirmer.';panel.append(p);if(roleAccess==='parent'&&window.lkJournalUnread){const j=document.createElement('button');j.type='button';j.className='account-option';j.textContent='Journal — '+window.lkJournalUnread+' à consulter';j.onclick=()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('journalFamille');};panel.append(j);}if(roleAccess==='parent'&&!error){for(const r of rows){const b=document.createElement('button');b.type='button';b.className='account-option';b.textContent=(pending.includes(r)?'🔴 ':'✓ ')+'Repas — '+r.jour+' — '+r.repas;b.onclick=()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('journalFamille');};panel.append(b);}}}
- async function refresh(){sync();if(!key||busy||document.hidden)return;const k=key,n=epoch,id=chatUser.id;busy=true;try{if(roleAccess==='parent'){const [a,b]=await Promise.all([sb.from('logikids_repas_secure').select('evenement_id,jour,repas').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id,confirme_le').eq('module','repas').eq('utilisateur_id',id)]);if(n!==epoch||k!==ctx())return;if(a.error||b.error)throw Error('Lecture impossible');rows=a.data||[];reads=b.data||[];}
- else if(roleAccess==='responsable'){
-  const a=await sb.from('logikids_demandes_places').select('id',{count:'exact',head:true}).eq('statut','en_attente');
-  if(n!==epoch||k!==ctx())return;
-  if(a.error||!Number.isInteger(a.count)||a.count<0)throw Error('Lecture des demandes impossible');
-  placePending=a.count;
+ async function allPages(make,k,n){
+  const result=[];const size=500;let page=0;
+  for(;;){
+   if(!current(k,n))throw Error('Session modifiée');
+   const q=await chatTimeout(make().range(page*size,(page+1)*size-1));
+   if(q.error)throw q.error;
+   if(!current(k,n))throw Error('Session modifiée');
+   const batch=q.data||[];result.push(...batch);if(batch.length<size)return result;page++;
+  }
  }
- error=false;paint();}catch{if(n===epoch&&k===ctx()){error=true;placePending=0;paint();}}finally{if(n===epoch)busy=false;}}
- window.lkPaintUnifiedBadge=()=>{const count=roleAccess==='parent'&&chatUser?.id?(window.lkJournalUnread||0)+(window.lkMealPending||0):0;const directionCount=roleAccess==='responsable'&&key&&key===ctx()?placePending:0;const bellCount=roleAccess==='responsable'?directionCount:count;(badge.hidden=!bellCount||error,badge.textContent=bellCount>99?'99+':String(bellCount));document.querySelectorAll('[data-role-target="journalFamille"],[data-page="journalFamille"],[data-go="journalFamille"]').forEach(b=>{b.querySelectorAll('.lk-meal-badge').forEach(x=>x.remove());let x=b.querySelector('.lk-journal-badge');if(!x){x=document.createElement('span');x.className='lk-journal-badge';b.append(x);}x.hidden=!count;x.textContent=count>99?'99+':String(count);x.setAttribute('aria-label',count+' éléments à consulter ou confirmer');});};
+ async function refresh(){
+  sync();if(!key||busy||document.hidden)return;
+  const k=key,n=epoch,id=chatUser.id;busy=true;
+  try{
+   if(roleAccess==='parent'){
+    const [meal,places]=await Promise.allSettled([
+     Promise.all([chatTimeout(sb.from('logikids_repas_secure').select('evenement_id,jour,repas').order('jour',{ascending:false})),chatTimeout(sb.from('logikids_notifications_lues').select('evenement_id,confirme_le').eq('module','repas').eq('utilisateur_id',id))]),
+     Promise.all([allPages(()=>sb.from('logikids_demandes_places').select('id,prenom_enfant,date_souhaitee,statut').eq('demandeur_id',id).in('statut',['accepte','refuse']).order('id'),k,n),allPages(()=>sb.from('logikids_notifications_lues').select('evenement_id').eq('module',MODULE).eq('utilisateur_id',id).order('evenement_id'),k,n)])
+    ]);
+    if(!current(k,n))return;
+    error=meal.status!=='fulfilled'||Boolean(meal.value?.some(x=>x.error));
+    rows=error?[]:meal.value[0].data||[];reads=error?[]:meal.value[1].data||[];
+    placeError=places.status!=='fulfilled';placeReady=!placeError;
+    decisions=placeError?[]:places.value[0].sort((a,b)=>String(b.date_souhaitee).localeCompare(String(a.date_souhaitee))||String(a.id).localeCompare(String(b.id)));
+    decisionReads=new Set(placeError?[]:places.value[1].map(r=>String(r.evenement_id)));
+   }else if(roleAccess==='responsable'){
+    const a=await chatTimeout(sb.from('logikids_demandes_places').select('id',{count:'exact',head:true}).eq('statut','en_attente'));
+    if(!current(k,n))return;
+    if(a.error||!Number.isInteger(a.count)||a.count<0)throw Error('Lecture des demandes impossible');
+    placePending=a.count;error=false;
+   }
+   paint();
+  }catch{if(current(k,n)){error=true;placeError=true;placeReady=false;placePending=0;rows=[];reads=[];decisions=[];paint();}}
+  finally{if(current(k,n))busy=false;}
+ }
+ window.lkPaintUnifiedBadge=()=>{
+  const parent=roleAccess==='parent'&&key&&key===ctx();
+  const count=parent?(window.lkJournalUnread||0)+(window.lkMealPending||0):0;
+  const directionCount=roleAccess==='responsable'&&key&&key===ctx()&&!error?placePending:0;
+  const bellCount=roleAccess==='responsable'?directionCount:count+(parent?unreadDecisions().length:0);
+  badge.hidden=!bellCount;badge.textContent=bellCount>99?'99+':String(bellCount);
+  document.querySelectorAll('[data-role-target="journalFamille"],[data-page="journalFamille"],[data-go="journalFamille"]').forEach(b=>{b.querySelectorAll('.lk-meal-badge').forEach(x=>x.remove());let x=b.querySelector('.lk-journal-badge');if(!x){x=document.createElement('span');x.className='lk-journal-badge';b.append(x);}x.hidden=!count;x.textContent=count>99?'99+':String(count);x.setAttribute('aria-label',count+' éléments à consulter ou confirmer');});
+ };
  window.lkRefreshBell=refresh;
- bell.onclick=()=>{panel.hidden=!panel.hidden;bell.setAttribute('aria-expanded',String(!panel.hidden));paint();void refresh();};document.addEventListener('click',e=>{if(!anchor.contains(e.target)){panel.hidden=true;bell.setAttribute('aria-expanded','false');}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;bell.setAttribute('aria-expanded','false');bell.focus();}});new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,5000);sync();void refresh();
+ bell.onclick=()=>{sync();panel.hidden=!panel.hidden;bell.setAttribute('aria-expanded',String(!panel.hidden));paint();void refresh();};
+ document.addEventListener('click',e=>{if(!anchor.contains(e.target)){panel.hidden=true;bell.setAttribute('aria-expanded','false');}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;bell.setAttribute('aria-expanded','false');bell.focus();}});
+ new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,5000);sync();void refresh();
 })();
 
 
