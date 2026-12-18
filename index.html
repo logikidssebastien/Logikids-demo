@@ -376,6 +376,16 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 .lk-child-state[data-state=actif],.lk-child-state[data-state=accepte]{color:#165b36;background:#d8f2e2}
 .lk-child-state[data-state=a_verifier],.lk-child-state[data-state=en_attente]{color:#684a0c;background:#fae9ac}
 .lk-child-state[data-state=annule],.lk-child-state[data-state=termine]{color:#455568;background:#e5e9f0}
+.lk-allergy-badge{display:inline-block;padding:4px 8px;border-radius:12px;font-size:13px;font-weight:750;background:#fff0c8;color:#684a0c}
+.lk-allergy-badge[data-state=connues],.lk-allergy-alert[data-state=connues]{background:#fff0f0;color:#9b2222}
+.lk-allergy-badge[data-state=aucune],.lk-allergy-alert[data-state=aucune]{background:#e5f2e8;color:#205c39}
+.lk-allergy-alert{border:1px solid currentColor;border-radius:10px;padding:12px;margin:10px 0;background:#fff4d6;color:#684a0c;overflow-wrap:anywhere}
+.lk-allergy-alert p{margin:6px 0;white-space:pre-wrap}
+.lk-allergy-alert[hidden],#lkChildAllergyPanel[hidden],#lkChildAllergyFields[hidden],#lkChildAllergyVerifyWrap[hidden]{display:none!important}
+#lkChildAllergyPanel textarea{display:block;width:100%;max-width:640px;min-height:70px;margin:5px 0 10px;resize:vertical}
+#lkChildAllergyPanel input[type=checkbox]{display:inline-block;width:auto;margin:0 8px 0 0}
+#lkChildAllergyVerifyWrap{display:flex;align-items:center;gap:4px;margin:12px 0}
+
 </style>
 </head>
 <body>
@@ -464,6 +474,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card" id="lkChildSecure" hidden><h3>Dossiers des enfants — Supabase</h3><p id="lkChildSecureIntro" class="muted"></p><div class="lk-child-tools"><button type="button" class="action" id="lkChildAdd" hidden>Ajouter un enfant</button><button type="button" class="action secondary" id="lkChildReload">Actualiser</button></div><div id="lkChildFilterWrap" hidden><label for="lkChildFilter">Afficher</label><select id="lkChildFilter"><option value="actuels">Enfants actuels</option><option value="inscriptions">Inscriptions à suivre</option><option value="archives">Archives</option><option value="tous">Tous les dossiers</option></select></div><p id="lkChildSecureStatus" role="status"></p><div id="lkChildEditFeedback" role="status"></div><div id="lkChildSecureRows"></div>
 <div id="lkChildEditPanel" class="lk-child-edit" hidden><h3 id="lkChildEditTitle">Modifier le dossier</h3><form id="lkChildEditForm"><div id="lkChildGarderieWrap" hidden><label for="lkChildGarderie">Garderie</label><select id="lkChildGarderie" name="garderie"></select></div><label for="lkChildEditName">Prénom</label><input id="lkChildEditName" name="prenom" maxlength="100" required><label for="lkChildEditBirth">Date de naissance</label><input id="lkChildEditBirth" type="date" name="naissance" required><label for="lkChildEditEntry">Date d’entrée</label><input id="lkChildEditEntry" type="date" name="entree" required><p class="muted" id="lkChildEditHint">Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.</p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildEditSave">Enregistrer</button><button type="button" class="action secondary" id="lkChildEditCancel">Annuler</button></div><p id="lkChildEditStatus" role="status"></p></form></div>
 <div id="lkChildManagePanel" class="lk-child-edit" hidden><h3>Gérer l’inscription</h3><p id="lkChildManageName"></p><form id="lkChildManageForm"><label for="lkChildManageAction">Action</label><select id="lkChildManageAction" required></select><div id="lkChildManageDateWrap" hidden><label for="lkChildManageDate">Premier jour sans fréquentation</label><input id="lkChildManageDate" type="date"></div><p id="lkChildManageHint" class="muted"></p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildManageSave" disabled>Appliquer</button><button type="button" class="action secondary" id="lkChildManageCancel">Fermer</button></div><p id="lkChildManageStatus" role="status"></p></form></div>
+<div id="lkChildAllergyPanel" class="lk-child-edit" hidden></div>
 <div id="lkChildSecureNav" class="lk-child-nav" hidden><button type="button" class="action secondary" id="lkChildPrev">Précédent</button><span id="lkChildPage">Page 1</span><button type="button" class="action secondary" id="lkChildNext">Suivant</button></div></div><div id="lkChildLocal"><div class="card"><h3>Enfants fictifs — démonstration locale</h3><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants fictifs</h3><div id="listeEnfants"></div></div></div></section>
 <section id="presenceSecure" class="page"><h2>🟢 Présences et absences</h2><div class="card"><p class="hint">Module sécurisé en essai — utilisez uniquement des dossiers fictifs.</p><label for="lkPDate">Date</label><input id="lkPDate" type="date"><button type="button" class="action secondary" id="lkPRefresh">Actualiser</button><p id="lkPStatus" role="status"></p><div id="lkPRows"></div></div></section><section id="presences" class="page"><h2>🟢🔴 Suivi des présences</h2>
 <div class="hint"><strong>Démonstration locale, sans comptes sécurisés :</strong> les arrivées et départs sont enregistrés uniquement dans ce navigateur. Le statut ne se transmet pas encore aux familles sur un autre appareil. N'utilisez pas ce suivi pour surveiller de vrais enfants avant la mise en service sécurisée.</div>
@@ -2465,8 +2476,49 @@ const lkInvoices=(()=>{
 })();
 
 </script><script>
+// Les renseignements d’allergie ne sont pas conservés dans le navigateur.
+const lkAllergyLabels={a_verifier:'À vérifier',aucune:'Aucune allergie déclarée',connues:'Allergies connues'};
+async function lkReadAllergies(ids){
+ if(!ids.length)return new Map();
+ if(!sb||!chatUser?.id||!['responsable','educatrice'].includes(roleAccess))throw Error('Accès indisponible');
+ const q=await chatTimeout(sb.rpc('lk_consulter_allergies',{p_enfant_ids:ids}));
+ if(q.error||!Array.isArray(q.data))throw Error('Consultation indisponible');
+ const map=new Map();
+ for(const r of q.data){
+  if(!ids.includes(r.enfant_id)||map.has(r.enfant_id)||!Object.hasOwn(lkAllergyLabels,r.statut)||(r.statut==='connues'&&(typeof r.allergies!=='string'||!r.allergies.trim())))throw Error('Réponse non confirmée');
+  map.set(r.enfant_id,r);
+ }
+ return map;
+}
+function lkPaintAllergy(box,r,meal=false){
+ box.replaceChildren();box.dataset.state=r?.statut||'indisponible';
+ const line=(tag,t)=>{const n=document.createElement(tag);n.textContent=t;box.append(n);};
+ line('strong',r?lkAllergyLabels[r.statut]:'Allergies : information indisponible');
+ if(r?.statut==='connues'){line('p',r.allergies);if(r.consignes)line('p','Consignes : '+r.consignes);}
+ if(!r||r.statut==='a_verifier')line('p','Information non confirmée. Vérifiez le dossier.');
+ if(meal)line('p','Le registre ne confirme pas qu’un aliment peut être servi.');
+}
 (()=>{
 const f=$('formAlimentEnfant'), list=$('listeAlimentEnfant'), sel=$('alimentEnfant');
+const allergyAlert=document.createElement('div');allergyAlert.className='lk-allergy-alert';allergyAlert.hidden=true;allergyAlert.setAttribute('role','status');f.querySelector('.meal-form-grid').after(allergyAlert);
+let ae=0,allergyKey='',allergyPending=false;
+function clearMealAllergy(){ae++;allergyKey='';allergyPending=false;allergyAlert.hidden=true;allergyAlert.replaceChildren();}
+async function mealAllergy(){
+ if(!staff()||!context()||!$('menus').classList.contains('active')||!sel.value){clearMealAllergy();return;}
+ const id=sel.value,k=context()+':'+id;
+ if(allergyKey===k&&allergyPending)return;
+ const n=++ae;allergyKey=k;allergyPending=true;
+ allergyAlert.hidden=false;allergyAlert.dataset.state='a_verifier';allergyAlert.textContent='Vérification des allergies…';
+ const valid=()=>n===ae&&staff()&&context()+':'+sel.value===k&&$('menus').classList.contains('active');
+ try{const map=await lkReadAllergies([id]);if(valid())lkPaintAllergy(allergyAlert,map.get(id),true);}
+ catch(e){if(valid())lkPaintAllergy(allergyAlert,null,true);}
+ finally{if(n===ae)allergyPending=false;}
+}
+sel.addEventListener('change',mealAllergy);
+new MutationObserver(()=>{clearMealAllergy();void mealAllergy();}).observe($('menus'),{attributes:true,attributeFilter:['class']});
+new MutationObserver(()=>{clearMealAllergy();void mealAllergy();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+window.addEventListener('focus',mealAllergy);
+
 const notice=document.createElement('p');notice.setAttribute('role','status');f.before(notice);
 const parentBox=document.createElement('div');parentBox.className='card';$('journalFamille').append(parentBox);
 const moments={'Déjeuner':'dejeuner','Dîner':'diner','Collation du matin':'collation_matin',"Collation de l'après-midi":'collation_apres_midi','Souper':'souper'};
@@ -2475,11 +2527,11 @@ const staff=()=>['responsable','educatrice'].includes(roleAccess);
 const context=()=>sb&&chatUser?.id&&(staff()||roleAccess==='parent')?chatUser.id+':'+roleAccess:'';
 function msg(t,ok=false){notice.textContent=t;notice.style.color=ok?'#16733c':'#8a4510';}
 function node(tag,t){const x=document.createElement(tag);x.textContent=t;return x;}
-function paint(reads,links=[],names=new Map(),linksError=false){const root=staff()?list:parentBox;root.replaceChildren();if(!staff()){root.append(node('h3','🍎 Repas de mon enfant'));root.append(node('p','Après avoir consulté chaque repas, cliquez sur Confirmer la lecture pour transmettre votre confirmation à la garderie.'));}for(const r of rows){const item=node('div','');item.className='item';item.append(node('strong',(children.find(c=>c.id===r.enfant_id)?.prenom||'Mon enfant')+' · '+r.jour+' · '+(Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas)),node('p',r.aliments.join(', ')),node('p',r.quantite||''),node('p',r.observations||''));const rr=reads.filter(x=>x.evenement_id===r.evenement_id);if(staff()){if(linksError)item.append(node('p','Statuts individuels indisponibles.'));else {const parents=links.filter(x=>x.enfant_id===r.enfant_id&&x.garderie_id===r.garderie_id);if(!parents.length)item.append(node('p','Aucun parent autorisé visible.'));for(const p of parents){const v=rr.find(x=>x.utilisateur_id===p.parent_id);const label=names.get(p.parent_id)||('Parent '+p.parent_id);const line=node('p',label+' — '+(v?.confirme_le?'Lecture confirmée le '+new Date(v.confirme_le).toLocaleString('fr-CA'):v?'Consulté, confirmation en attente':'En attente de lecture'));line.style.color=v?.confirme_le?'#17633c':v?'#a05a00':'#b91c1c';item.append(line);}}const b=node('button','Modifier');b.type='button';b.onclick=()=>{sel.value=r.enfant_id;$('alimentDate').value=r.jour;$('alimentMoment').value=Object.keys(moments).find(k=>moments[k]===r.repas);alimentsSelectionnes.clear();const extra=[];for(const a of r.aliments){const g=categoriesAlimentaires.find(g=>g.aliments.includes(a));if(g)alimentsSelectionnes.add(g.nom+'|'+a);else extra.push(a);}dessinerCasesAliments();$('alimentAutre').value=extra.join(', ');$('alimentNotes').value=r.observations||'';for(const radio of f.querySelectorAll('[name=quantite]'))radio.checked=radio.value===String(r.quantite||'').replace(/\s*%/,'');f.scrollIntoView();};item.append(b);}else{const own=rr.find(x=>x.utilisateur_id===chatUser.id);const confirmed=!!own?.confirme_le;const b=node('button',confirmed?'✓ Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté');b.disabled=confirmed;b.style.cssText='padding:12px 18px;border-radius:10px;background:#17633c;color:white;font-weight:700;border:0';b.onclick=async()=>{const k=context();b.disabled=true;try{const z=own?await sb.rpc('logikids_confirmer_repas',{p_evenement_id:r.evenement_id}):await sb.rpc('logikids_confirmer_lecture_repas',{p_evenement_id:r.evenement_id});if(k!==context())return;if(z.error)throw z.error;lkToast(own?'Lecture confirmée.':'Consultation enregistrée.',true);await refresh();void window.lkRefreshBell?.();}catch(e){if(k===context()){b.disabled=false;lkToast('Action non enregistrée : '+e.message,false);}}};item.append(b);}root.append(item);}if(!rows.length)root.append(node('p','Aucun repas autorisé enregistré.'));}
+function paint(reads,links=[],names=new Map(),linksError=false){const root=staff()?list:parentBox;root.replaceChildren();if(!staff()){root.append(node('h3','🍎 Repas de mon enfant'));root.append(node('p','Après avoir consulté chaque repas, cliquez sur Confirmer la lecture pour transmettre votre confirmation à la garderie.'));}for(const r of rows){const item=node('div','');item.className='item';item.append(node('strong',(children.find(c=>c.id===r.enfant_id)?.prenom||'Mon enfant')+' · '+r.jour+' · '+(Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas)),node('p',r.aliments.join(', ')),node('p',r.quantite||''),node('p',r.observations||''));const rr=reads.filter(x=>x.evenement_id===r.evenement_id);if(staff()){if(linksError)item.append(node('p','Statuts individuels indisponibles.'));else {const parents=links.filter(x=>x.enfant_id===r.enfant_id&&x.garderie_id===r.garderie_id);if(!parents.length)item.append(node('p','Aucun parent autorisé visible.'));for(const p of parents){const v=rr.find(x=>x.utilisateur_id===p.parent_id);const label=names.get(p.parent_id)||('Parent '+p.parent_id);const line=node('p',label+' — '+(v?.confirme_le?'Lecture confirmée le '+new Date(v.confirme_le).toLocaleString('fr-CA'):v?'Consulté, confirmation en attente':'En attente de lecture'));line.style.color=v?.confirme_le?'#17633c':v?'#a05a00':'#b91c1c';item.append(line);}}const b=node('button','Modifier');b.type='button';b.onclick=()=>{sel.value=r.enfant_id;void mealAllergy();$('alimentDate').value=r.jour;$('alimentMoment').value=Object.keys(moments).find(k=>moments[k]===r.repas);alimentsSelectionnes.clear();const extra=[];for(const a of r.aliments){const g=categoriesAlimentaires.find(g=>g.aliments.includes(a));if(g)alimentsSelectionnes.add(g.nom+'|'+a);else extra.push(a);}dessinerCasesAliments();$('alimentAutre').value=extra.join(', ');$('alimentNotes').value=r.observations||'';for(const radio of f.querySelectorAll('[name=quantite]'))radio.checked=radio.value===String(r.quantite||'').replace(/\s*%/,'');f.scrollIntoView();};item.append(b);}else{const own=rr.find(x=>x.utilisateur_id===chatUser.id);const confirmed=!!own?.confirme_le;const b=node('button',confirmed?'✓ Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté');b.disabled=confirmed;b.style.cssText='padding:12px 18px;border-radius:10px;background:#17633c;color:white;font-weight:700;border:0';b.onclick=async()=>{const k=context();b.disabled=true;try{const z=own?await sb.rpc('logikids_confirmer_repas',{p_evenement_id:r.evenement_id}):await sb.rpc('logikids_confirmer_lecture_repas',{p_evenement_id:r.evenement_id});if(k!==context())return;if(z.error)throw z.error;lkToast(own?'Lecture confirmée.':'Consultation enregistrée.',true);await refresh();void window.lkRefreshBell?.();}catch(e){if(k===context()){b.disabled=false;lkToast('Action non enregistrée : '+e.message,false);}}};item.append(b);}root.append(item);}if(!rows.length)root.append(node('p','Aucun repas autorisé enregistré.'));}
 
-async function refresh(){const k=context();if(k!==key){key=k;seq++;rows=[];children=[];parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();}parentBox.hidden=roleAccess!=='parent';if(!k||busy)return;busy=true;const n=++seq;try{const [c,r,l]=await Promise.all([sb.from('logikids_enfants_secure').select('id,prenom'),sb.from('logikids_repas_secure').select('*').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id,lu_le,utilisateur_id,confirme_le').eq('module','repas')]);if(n!==seq||k!==context())return;if(c.error||r.error||l.error)throw c.error||r.error||l.error;children=c.data||[];rows=r.data||[];if(staff()){const old=sel.value;sel.replaceChildren(new Option('Choisir un enfant',''),...children.map(c=>new Option(c.prenom,c.id)));sel.value=old;f.querySelector('label[for=alimentEnfant]').textContent='Enfant autorisé';document.querySelector('.meal-local-warning').textContent='Repas sécurisés — données fictives pour les tests. Les notes saisies ici sont partagées avec les parents autorisés.';}let links=[],names=new Map(),linksError=false;if(staff()){const z=await sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true);if(n!==seq||k!==context())return;linksError=!!z.error;links=z.data||[];const ids=[...new Set(links.map(x=>x.parent_id))];if(ids.length){const p=await sb.from('profiles').select('id,full_name').in('id',ids);if(n!==seq||k!==context())return;if(!p.error)names=new Map((p.data||[]).map(x=>[x.id,x.full_name]));}}paint(l.data||[],links,names,linksError);}catch(e){if(k===context()){msg('Chargement impossible : '+e.message);if(!staff())parentBox.replaceChildren(node('p','Repas indisponibles.'));}}finally{busy=false;}}
+async function refresh(){const k=context();if(k!==key){clearMealAllergy();key=k;seq++;rows=[];children=[];parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();}parentBox.hidden=roleAccess!=='parent';if(!k||busy)return;busy=true;const n=++seq;try{const [c,r,l]=await Promise.all([sb.from('logikids_enfants_secure').select('id,prenom'),sb.from('logikids_repas_secure').select('*').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id,lu_le,utilisateur_id,confirme_le').eq('module','repas')]);if(n!==seq||k!==context())return;if(c.error||r.error||l.error)throw c.error||r.error||l.error;children=c.data||[];rows=r.data||[];if(staff()){const old=sel.value;sel.replaceChildren(new Option('Choisir un enfant',''),...children.map(c=>new Option(c.prenom,c.id)));sel.value=old;void mealAllergy();f.querySelector('label[for=alimentEnfant]').textContent='Enfant autorisé';document.querySelector('.meal-local-warning').textContent='Repas sécurisés — données fictives pour les tests. Les notes saisies ici sont partagées avec les parents autorisés.';}let links=[],names=new Map(),linksError=false;if(staff()){const z=await sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true);if(n!==seq||k!==context())return;linksError=!!z.error;links=z.data||[];const ids=[...new Set(links.map(x=>x.parent_id))];if(ids.length){const p=await sb.from('profiles').select('id,full_name').in('id',ids);if(n!==seq||k!==context())return;if(!p.error)names=new Map((p.data||[]).map(x=>[x.id,x.full_name]));}}paint(l.data||[],links,names,linksError);}catch(e){if(k===context()){clearMealAllergy();if(staff()&&$('menus').classList.contains('active')&&sel.value){allergyAlert.hidden=false;lkPaintAllergy(allergyAlert,null,true);}msg('Chargement impossible : '+e.message);if(!staff())parentBox.replaceChildren(node('p','Repas indisponibles.'));}}finally{busy=false;}}
 f.addEventListener('submit',async e=>{if(roleAccess==='demo')return;e.preventDefault();e.stopImmediatePropagation();if(!staff()||!context())return;const v=get(f),k=context(),button=f.querySelector('[type=submit]');const aliments=[...alimentsSelectionnes].map(s=>s.slice(s.indexOf('|')+1));if(v.autres.trim())aliments.push(...v.autres.split(',').map(s=>s.trim()).filter(Boolean));if(!aliments.length){msg('Choisis au moins un aliment.');return;}button.disabled=true;try{const z=await sb.rpc('logikids_enregistrer_repas',{p_enfant_id:v.enfant,p_jour:v.date,p_repas:moments[v.moment],p_aliments:aliments,p_quantite:v.quantite+' %',p_observations:v.notes});if(k!==context())return;if(z.error)throw z.error;msg('✓ Repas enregistré et transmis au journal.',true);lkToast('Repas enregistré et transmis au journal.',true);await refresh();}catch(err){if(k===context())msg('Enregistrement refusé : '+err.message);}finally{button.disabled=false;}},true);
-const oldRender=afficherAlimentation;afficherAlimentation=function(){if(roleAccess==='demo')return oldRender();refresh();};
+const oldRender=afficherAlimentation;afficherAlimentation=function(){if(roleAccess==='demo'){clearMealAllergy();return oldRender();}refresh();};
 setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refresh();
 })();
 
@@ -2779,7 +2831,7 @@ const lkCarte=(()=>{
  const editPanel=$('lkChildEditPanel'),editForm=$('lkChildEditForm'),nameInput=$('lkChildEditName'),birthInput=$('lkChildEditBirth'),entryInput=$('lkChildEditEntry'),saveButton=$('lkChildEditSave'),cancelButton=$('lkChildEditCancel'),editStatus=$('lkChildEditStatus'),feedback=$('lkChildEditFeedback');
  const addButton=$('lkChildAdd'),editTitle=$('lkChildEditTitle'),editHint=$('lkChildEditHint'),garderieWrap=$('lkChildGarderieWrap'),garderieSelect=$('lkChildGarderie');
  const managePanel=$('lkChildManagePanel'),manageForm=$('lkChildManageForm'),manageName=$('lkChildManageName'),manageAction=$('lkChildManageAction'),manageDateWrap=$('lkChildManageDateWrap'),manageDate=$('lkChildManageDate'),manageHint=$('lkChildManageHint'),manageSave=$('lkChildManageSave'),manageCancel=$('lkChildManageCancel'),manageStatus=$('lkChildManageStatus');
- const filterWrap=$('lkChildFilterWrap'),filterSelect=$('lkChildFilter');
+ const filterWrap=$('lkChildFilterWrap'),filterSelect=$('lkChildFilter'),allergyPanel=$('lkChildAllergyPanel');
  const updateAdd=()=>{addButton.hidden=roleAccess!=='responsable'||!addChoices.length;addButton.disabled=busy||!!editRecord;filterSelect.disabled=busy||!!editRecord;};
  function setView(v){view=v;filterSelect.value=v;page=0;}
  const viewNames={actuels:'Enfants actuels',inscriptions:'Inscriptions à suivre',archives:'Archives',tous:'Tous les dossiers'};
@@ -2800,7 +2852,7 @@ const lkCarte=(()=>{
  const labels={actif:'Actif',accepte:'Accepté',en_attente:'En attente',a_verifier:'À vérifier',termine:'Terminé',annule:'Annulé'};
  const dateText=value=>typeof value==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)?value:'Non renseignée';
  function closeEdit(){
-  editRecord=null;saving=false;editPanel.hidden=true;editForm.reset();editStatus.textContent='';managePanel.hidden=true;manageForm.reset();manageAction.replaceChildren();manageDateWrap.hidden=true;manageDate.required=false;manageSave.disabled=true;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;manageStatus.textContent='';manageHint.textContent='';
+  editRecord=null;saving=false;allergyPanel.hidden=true;allergyPanel.replaceChildren();editPanel.hidden=true;editForm.reset();editStatus.textContent='';managePanel.hidden=true;manageForm.reset();manageAction.replaceChildren();manageDateWrap.hidden=true;manageDate.required=false;manageSave.disabled=true;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;manageStatus.textContent='';manageHint.textContent='';
   saveButton.disabled=false;cancelButton.disabled=false;reload.disabled=busy;garderieWrap.hidden=true;garderieSelect.required=false;garderieSelect.replaceChildren();updateAdd();
  }
  function sync(){
@@ -2809,13 +2861,13 @@ const lkCarte=(()=>{
   if(k)intro.textContent=roleAccess==='responsable'?'Registre relié à Supabase. La direction peut ajouter, modifier et gérer les inscriptions. Les nouveaux dossiers restent à vérifier. Utilisez des renseignements fictifs durant les essais.':'Liste des enfants autorisés, en lecture seulement.';
   return k;
  }
- function render(items,direction){
+ function render(items,direction,allergies){
   rows.replaceChildren();
   if(!items.length){element('p',view==='actuels'?'Aucun enfant actuel.':view==='inscriptions'?'Aucune inscription à suivre.':view==='archives'?'Aucun dossier archivé.':'Aucun dossier accessible sur cette page.',rows);return;}
   const sc=element('div','',rows);sc.className='lk-child-table-scroll';
   const table=element('table','',sc);table.className='lk-child-table';
   const head=element('thead','',table),hr=element('tr','',head);
-  const cols=direction?['Prénom','Naissance','Entrée','Départ','Sortie','Statut','Action']:['Prénom'];
+  const cols=direction?['Prénom','Naissance','Entrée','Départ','Sortie','Statut','Allergies','Action']:['Prénom','Allergies'];
   for(const name of cols){const th=element('th',name,hr);th.scope='col';}
   const body=element('tbody','',table);
   for(const item of items){const tr=element('tr','',body);element('td',typeof item.prenom==='string'&&item.prenom?item.prenom:'Prénom non renseigné',tr);
@@ -2824,11 +2876,58 @@ const lkCarte=(()=>{
     const td=element('td','',tr),state=element('span',labels[item.statut_inscription]||'À vérifier',td);state.className='lk-child-state';state.dataset.state=item.statut_inscription||'a_verifier';
     if(!item.date_naissance||!item.date_entree){const tag=element('span',' · Dossier incomplet',td);tag.style.color='#895b08';}
     if(['accepte','actif'].includes(item.statut_inscription)&&((item.date_depart&&item.date_depart<=dateToday())||(item.date_sortie&&item.date_sortie<=dateToday()))){const tag=element('span',' · Départ à confirmer',td);tag.style.color='#895b08';}
+    const allergyCell=element('td','',tr);renderAllergyCell(allergyCell,item,allergies.get(item.id));
     const action=element('td','',tr);const b=element('button','Modifier',action);b.type='button';b.className='action secondary';b.onclick=()=>startEdit(item);
     if(['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription)){const m=element('button','Gérer',action);m.type='button';m.className='action secondary';m.style.marginLeft='6px';m.onclick=()=>startManagement(item);}
-   }
+   }else{renderAllergyCell(element('td','',tr),item,allergies.get(item.id));}
   }
  }
+ function renderAllergyCell(cell,item,r){
+  const badge=element('button',r?lkAllergyLabels[r.statut]:'Indisponible',cell);badge.type='button';badge.className='lk-allergy-badge';badge.dataset.state=r?.statut||'indisponible';
+  badge.setAttribute('aria-label','Allergies — '+(item.prenom||'Enfant')+' : '+badge.textContent);
+  badge.onclick=()=>startAllergy(item);
+ }
+ async function startAllergy(item){
+  if(!key||key!==context()||busy||saving||editRecord)return;
+  const record={...item,allergy:true};editRecord=record;feedback.textContent='';updateAdd();reload.disabled=true;previous.disabled=true;next.disabled=true;
+  allergyPanel.hidden=false;allergyPanel.replaceChildren();element('h3','Allergies — '+(item.prenom||'Enfant'),allergyPanel);
+  const close=element('button','Fermer',allergyPanel);close.type='button';close.className='action secondary';close.onclick=()=>{if(!saving){closeEdit();void refresh();}};
+  const box=element('div','Vérification…',allergyPanel);box.className='lk-allergy-alert';box.setAttribute('role','status');
+  const k=key,n=epoch,valid=()=>k===context()&&n===epoch&&editRecord===record&&section.classList.contains('active');
+  allergyPanel.scrollIntoView({behavior:'smooth',block:'nearest'});
+  let existing;
+  try{existing=(await lkReadAllergies([item.id])).get(item.id);if(!valid())return;lkPaintAllergy(box,existing);}
+  catch(e){if(valid())lkPaintAllergy(box,null);return;}
+  if(!existing||roleAccess!=='responsable'||!['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription))return;
+  const form=element('form','',allergyPanel);
+  const label=element('label','Statut des allergies',form);label.htmlFor='lkChildAllergyStatus';
+  const select=element('select','',form);select.id='lkChildAllergyStatus';
+  for(const [v,t] of Object.entries(lkAllergyLabels)){const op=element('option',t,select);op.value=v;}
+  select.value=existing.statut;
+  const fields=element('div','',form);fields.id='lkChildAllergyFields';
+  const al=element('label','Allergies connues',fields);al.htmlFor='lkChildAllergyText';
+  const details=element('textarea','',fields);details.id='lkChildAllergyText';details.maxLength=500;details.value=existing.allergies||'';
+  const cl=element('label','Consignes particulières (facultatif)',fields);cl.htmlFor='lkChildAllergyInstructions';
+  const consignes=element('textarea','',fields);consignes.id='lkChildAllergyInstructions';consignes.maxLength=1000;consignes.value=existing.consignes||'';
+  const verify=element('label','',form);verify.id='lkChildAllergyVerifyWrap';const check=element('input','',verify);check.type='checkbox';verify.append('J’ai vérifié ces renseignements.');
+  element('p','Utilisez uniquement des renseignements fictifs pendant les essais.',form).className='muted';
+  const save=element('button','Enregistrer',form);save.type='submit';save.className='action';
+  const msg=element('p','',form);msg.setAttribute('role','status');
+  const syncFields=()=>{const known=select.value==='connues',needs=select.value!=='a_verifier';fields.hidden=!known;details.required=known;details.disabled=!known||saving;consignes.disabled=!known||saving;verify.hidden=!needs;check.required=needs;check.disabled=!needs||saving;save.disabled=saving||(needs&&!check.checked)||(known&&!details.value.trim());};
+  select.onchange=()=>{check.checked=false;syncFields();};details.oninput=consignes.oninput=()=>{check.checked=false;syncFields();};check.onchange=syncFields;syncFields();
+  form.onsubmit=async e=>{
+   e.preventDefault();if(!valid()||saving||save.disabled||roleAccess!=='responsable')return;
+   const value=select.value,known=value==='connues';
+   saving=true;select.disabled=true;close.disabled=true;syncFields();msg.textContent='Enregistrement…';
+   try{
+    const q=await chatTimeout(sb.rpc('lk_modifier_allergies',{p_enfant_id:item.id,p_statut:value,p_allergies:known?details.value.trim():null,p_consignes:known?consignes.value.trim()||null:null,p_version:existing.modifie_le??null,p_verifie:check.checked}));
+    if(!valid())return;if(q.error||String(q.data)!==String(item.id))throw Error('Enregistrement non confirmé');
+    closeEdit();feedback.textContent='Renseignements sur les allergies enregistrés.';lkToast(feedback.textContent,true);await refresh();
+   }catch(e){if(valid()){msg.textContent='Enregistrement non confirmé. Fermez puis actualisez le dossier avant de réessayer.';lkToast(msg.textContent,false);}}
+   finally{if(valid()){saving=false;select.disabled=false;close.disabled=false;check.checked=false;syncFields();}}
+  };
+ }
+
  function dateToday(){const d=new Date(),parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
  function startEdit(item){
   if(!key||key!==context()||roleAccess!=='responsable'||busy||saving||editRecord)return;
@@ -2894,7 +2993,7 @@ const lkCarte=(()=>{
  birthInput.onchange=()=>{entryInput.min=birthInput.value;};
  cancelButton.onclick=()=>{if(saving)return;closeEdit();void refresh();};
  editForm.onsubmit=async e=>{
-  e.preventDefault();if(saving||!editRecord||editRecord.managing||roleAccess!=='responsable'||key!==context())return;
+  e.preventDefault();if(saving||!editRecord||editRecord.managing||editRecord.allergy||roleAccess!=='responsable'||key!==context())return;
   const item=editRecord,k=key,n=epoch;const valid=()=>k===context()&&n===epoch&&editRecord===item&&section.classList.contains('active');
   const name=nameInput.value.trim(),birth=birthInput.value,entry=entryInput.value;
   if(!name||name.length>100||!birth||!entry||birth>dateToday()||entry<birth){editStatus.textContent='Vérifiez les renseignements et les dates.';return;}
@@ -2944,7 +3043,7 @@ const lkCarte=(()=>{
      if(!names.error){const choices=ids.map(id=>({id,nom:(names.data||[]).find(x=>x.id===id)?.nom}));if(choices.every(x=>typeof x.nom==='string'&&x.nom.trim())&&new Set(choices.map(x=>x.nom.trim().toLowerCase())).size===choices.length)addChoices=choices.sort((a,b)=>a.nom.localeCompare(b.nom,'fr-CA'));}
     }
    }
-   render(items.slice(0,10),direction);status.textContent=items.length?viewNames[which]+' — tri alphabétique.':viewNames[which]+' — aucun résultat.';
+   const visible=items.slice(0,10);const allergyMap=await lkReadAllergies(visible.map(x=>x.id)).catch(()=>new Map());if(!current())return;render(visible,direction,allergyMap);status.textContent=items.length?viewNames[which]+' — tri alphabétique.':viewNames[which]+' — aucun résultat.';
    pageLabel.textContent='Page '+(page+1);previous.disabled=page===0;next.disabled=items.length<=10;nav.hidden=false;
   }catch(e){if(current()){rows.replaceChildren();nav.hidden=true;status.textContent='Dossiers indisponibles. Aucune donnée de démonstration n’est affichée à la place.';}}
   finally{if(k===context()&&n===epoch){busy=false;reload.disabled=false;updateAdd();}}
