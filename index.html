@@ -359,7 +359,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </style>
 <style>
 #lkChildSecure[hidden],#lkChildLocal[hidden],#lkChildSecureNav[hidden]{display:none!important}
-#lkChildAdd[hidden],#lkChildGarderieWrap[hidden],#lkChildManagePanel[hidden],#lkChildManageDateWrap[hidden]{display:none!important}
+#lkChildFilterWrap[hidden],#lkChildAdd[hidden],#lkChildGarderieWrap[hidden],#lkChildManagePanel[hidden],#lkChildManageDateWrap[hidden]{display:none!important}
 .lk-child-tools,.lk-child-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .lk-child-nav{justify-content:center}
 .lk-child-table-scroll{overflow-x:auto}
@@ -461,7 +461,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </div>
 <div class="dashboard-presence-card card"><div class="section-lead"><div><h3>🟢 Présences aujourd’hui</h3><p class="muted">La garderie confirme les arrivées et les départs. Les parents pourront consulter leur enfant après activation des comptes sécurisés.</p></div><button type="button" class="action" data-go="presences">Gérer les présences</button></div><div id="presenceDashboard"></div></div>
 </section>
-<section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card" id="lkChildSecure" hidden><h3>Dossiers des enfants — Supabase</h3><p id="lkChildSecureIntro" class="muted"></p><div class="lk-child-tools"><button type="button" class="action" id="lkChildAdd" hidden>Ajouter un enfant</button><button type="button" class="action secondary" id="lkChildReload">Actualiser</button></div><p id="lkChildSecureStatus" role="status"></p><div id="lkChildEditFeedback" role="status"></div><div id="lkChildSecureRows"></div>
+<section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card" id="lkChildSecure" hidden><h3>Dossiers des enfants — Supabase</h3><p id="lkChildSecureIntro" class="muted"></p><div class="lk-child-tools"><button type="button" class="action" id="lkChildAdd" hidden>Ajouter un enfant</button><button type="button" class="action secondary" id="lkChildReload">Actualiser</button></div><div id="lkChildFilterWrap" hidden><label for="lkChildFilter">Afficher</label><select id="lkChildFilter"><option value="actuels">Enfants actuels</option><option value="inscriptions">Inscriptions à suivre</option><option value="archives">Archives</option><option value="tous">Tous les dossiers</option></select></div><p id="lkChildSecureStatus" role="status"></p><div id="lkChildEditFeedback" role="status"></div><div id="lkChildSecureRows"></div>
 <div id="lkChildEditPanel" class="lk-child-edit" hidden><h3 id="lkChildEditTitle">Modifier le dossier</h3><form id="lkChildEditForm"><div id="lkChildGarderieWrap" hidden><label for="lkChildGarderie">Garderie</label><select id="lkChildGarderie" name="garderie"></select></div><label for="lkChildEditName">Prénom</label><input id="lkChildEditName" name="prenom" maxlength="100" required><label for="lkChildEditBirth">Date de naissance</label><input id="lkChildEditBirth" type="date" name="naissance" required><label for="lkChildEditEntry">Date d’entrée</label><input id="lkChildEditEntry" type="date" name="entree" required><p class="muted" id="lkChildEditHint">Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.</p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildEditSave">Enregistrer</button><button type="button" class="action secondary" id="lkChildEditCancel">Annuler</button></div><p id="lkChildEditStatus" role="status"></p></form></div>
 <div id="lkChildManagePanel" class="lk-child-edit" hidden><h3>Gérer l’inscription</h3><p id="lkChildManageName"></p><form id="lkChildManageForm"><label for="lkChildManageAction">Action</label><select id="lkChildManageAction" required></select><div id="lkChildManageDateWrap" hidden><label for="lkChildManageDate">Premier jour sans fréquentation</label><input id="lkChildManageDate" type="date"></div><p id="lkChildManageHint" class="muted"></p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildManageSave" disabled>Appliquer</button><button type="button" class="action secondary" id="lkChildManageCancel">Fermer</button></div><p id="lkChildManageStatus" role="status"></p></form></div>
 <div id="lkChildSecureNav" class="lk-child-nav" hidden><button type="button" class="action secondary" id="lkChildPrev">Précédent</button><span id="lkChildPage">Page 1</span><button type="button" class="action secondary" id="lkChildNext">Suivant</button></div></div><div id="lkChildLocal"><div class="card"><h3>Enfants fictifs — démonstration locale</h3><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants fictifs</h3><div id="listeEnfants"></div></div></div></section>
@@ -2728,11 +2728,26 @@ const lkCarte=(()=>{
 // Registre des enfants : ajout et modification par la direction, aucun transfert des données locales.
 (()=>{
  const section=$('enfants'),privateBox=$('lkChildSecure'),local=$('lkChildLocal'),intro=$('lkChildSecureIntro'),status=$('lkChildSecureStatus'),rows=$('lkChildSecureRows'),nav=$('lkChildSecureNav'),previous=$('lkChildPrev'),next=$('lkChildNext'),pageLabel=$('lkChildPage'),reload=$('lkChildReload');
- let key='',epoch=0,page=0,busy=false,editRecord=null,saving=false,addChoices=[],readyGarderies=new Set();
+ let key='',epoch=0,page=0,busy=false,editRecord=null,saving=false,addChoices=[],readyGarderies=new Set(),view='actuels';
  const editPanel=$('lkChildEditPanel'),editForm=$('lkChildEditForm'),nameInput=$('lkChildEditName'),birthInput=$('lkChildEditBirth'),entryInput=$('lkChildEditEntry'),saveButton=$('lkChildEditSave'),cancelButton=$('lkChildEditCancel'),editStatus=$('lkChildEditStatus'),feedback=$('lkChildEditFeedback');
  const addButton=$('lkChildAdd'),editTitle=$('lkChildEditTitle'),editHint=$('lkChildEditHint'),garderieWrap=$('lkChildGarderieWrap'),garderieSelect=$('lkChildGarderie');
  const managePanel=$('lkChildManagePanel'),manageForm=$('lkChildManageForm'),manageName=$('lkChildManageName'),manageAction=$('lkChildManageAction'),manageDateWrap=$('lkChildManageDateWrap'),manageDate=$('lkChildManageDate'),manageHint=$('lkChildManageHint'),manageSave=$('lkChildManageSave'),manageCancel=$('lkChildManageCancel'),manageStatus=$('lkChildManageStatus');
- const updateAdd=()=>{addButton.hidden=roleAccess!=='responsable'||!addChoices.length;addButton.disabled=busy||!!editRecord;};
+ const filterWrap=$('lkChildFilterWrap'),filterSelect=$('lkChildFilter');
+ const updateAdd=()=>{addButton.hidden=roleAccess!=='responsable'||!addChoices.length;addButton.disabled=busy||!!editRecord;filterSelect.disabled=busy||!!editRecord;};
+ function setView(v){view=v;filterSelect.value=v;page=0;}
+ const viewNames={actuels:'Enfants actuels',inscriptions:'Inscriptions à suivre',archives:'Archives',tous:'Tous les dossiers'};
+ function childView(item,today=dateToday()){
+  if(['termine','annule'].includes(item.statut_inscription))return 'archives';
+  if(['accepte','actif'].includes(item.statut_inscription)&&item.date_entree&&item.date_entree<=today&&(!item.date_depart||item.date_depart>today)&&(!item.date_sortie||item.date_sortie>today))return 'actuels';
+  return 'inscriptions';
+ }
+ function queryFilter(q,which,today){
+  if(which==='actuels')return q.or('and(statut_inscription.in.(accepte,actif),date_entree.lte.'+today+',or(date_depart.is.null,date_depart.gt.'+today+'),or(date_sortie.is.null,date_sortie.gt.'+today+'))');
+  if(which==='inscriptions')return q.or('statut_inscription.in.(a_verifier,en_attente),statut_inscription.is.null,and(statut_inscription.in.(accepte,actif),or(date_entree.is.null,date_entree.gt.'+today+',date_depart.lte.'+today+',date_sortie.lte.'+today+'))');
+  if(which==='archives')return q.in('statut_inscription',['termine','annule']);
+  return q;
+ }
+ filterSelect.onchange=()=>{if(!busy&&!editRecord&&roleAccess==='responsable'&&Object.hasOwn(viewNames,filterSelect.value)){setView(filterSelect.value);feedback.textContent='';void refresh();}};
  const context=()=>sb&&chatUser?.id&&['responsable','educatrice'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
  const element=(tag,text,parent)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;};
  const labels={actif:'Actif',accepte:'Accepté',en_attente:'En attente',a_verifier:'À vérifier',termine:'Terminé',annule:'Annulé'};
@@ -2742,14 +2757,14 @@ const lkCarte=(()=>{
   saveButton.disabled=false;cancelButton.disabled=false;reload.disabled=busy;garderieWrap.hidden=true;garderieSelect.required=false;garderieSelect.replaceChildren();updateAdd();
  }
  function sync(){
-  const k=context();if(k!==key){key=k;epoch++;page=0;busy=false;addChoices=[];readyGarderies.clear();closeEdit();feedback.textContent='';rows.replaceChildren();status.textContent='';nav.hidden=true;reload.disabled=false;}
-  local.hidden=roleAccess!=='demo';privateBox.hidden=!k;
+  const k=context();if(k!==key){key=k;epoch++;setView('actuels');busy=false;addChoices=[];readyGarderies.clear();closeEdit();feedback.textContent='';rows.replaceChildren();status.textContent='';nav.hidden=true;reload.disabled=false;}
+  local.hidden=roleAccess!=='demo';privateBox.hidden=!k;filterWrap.hidden=!k||roleAccess!=='responsable';
   if(k)intro.textContent=roleAccess==='responsable'?'Registre relié à Supabase. La direction peut ajouter, modifier et gérer les inscriptions. Les nouveaux dossiers restent à vérifier. Utilisez des renseignements fictifs durant les essais.':'Liste des enfants autorisés, en lecture seulement.';
   return k;
  }
  function render(items,direction){
   rows.replaceChildren();
-  if(!items.length){element('p','Aucun dossier accessible sur cette page.',rows);return;}
+  if(!items.length){element('p',view==='actuels'?'Aucun enfant actuel.':view==='inscriptions'?'Aucune inscription à suivre.':view==='archives'?'Aucun dossier archivé.':'Aucun dossier accessible sur cette page.',rows);return;}
   const sc=element('div','',rows);sc.className='lk-child-table-scroll';
   const table=element('table','',sc);table.className='lk-child-table';
   const head=element('thead','',table),hr=element('tr','',head);
@@ -2761,6 +2776,7 @@ const lkCarte=(()=>{
     for(const field of ['date_naissance','date_entree','date_depart','date_sortie'])element('td',dateText(item[field]),tr);
     const td=element('td','',tr),state=element('span',labels[item.statut_inscription]||'À vérifier',td);state.className='lk-child-state';state.dataset.state=item.statut_inscription||'a_verifier';
     if(!item.date_naissance||!item.date_entree){const tag=element('span',' · Dossier incomplet',td);tag.style.color='#895b08';}
+    if(['accepte','actif'].includes(item.statut_inscription)&&((item.date_depart&&item.date_depart<=dateToday())||(item.date_sortie&&item.date_sortie<=dateToday()))){const tag=element('span',' · Départ à confirmer',td);tag.style.color='#895b08';}
     const action=element('td','',tr);const b=element('button','Modifier',action);b.type='button';b.className='action secondary';b.onclick=()=>startEdit(item);
     if(['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription)){const m=element('button','Gérer',action);m.type='button';m.className='action secondary';m.style.marginLeft='6px';m.onclick=()=>startManagement(item);}
    }
@@ -2811,7 +2827,7 @@ const lkCarte=(()=>{
    if(!valid())return;
    if(result.error||String(result.data)!==String(item.id))throw Error('Action non confirmée');
    const messages={confirmer:'Inscription confirmée.',annuler:'Dossier annulé et conservé.',planifier:'Départ prévu enregistré.',retirer_planification:'Départ prévu retiré.',terminer:'Départ définitif enregistré.'};
-   closeEdit();feedback.textContent=messages[action];lkToast(feedback.textContent,true);await refresh();
+   closeEdit();if(action==='annuler'||action==='terminer')setView('archives');else if(action==='confirmer')setView(childView({...item,statut_inscription:'accepte'}));else if(action==='planifier')setView(childView({...item,date_depart:date}));else if(action==='retirer_planification')setView(childView({...item,date_depart:null}));feedback.textContent=messages[action];lkToast(feedback.textContent,true);await refresh();
   }catch(e){if(valid()){manageStatus.textContent='Action non confirmée. Vérifiez la capacité, les autorisations et le dossier. Fermez puis actualisez avant de réessayer.';lkToast(manageStatus.textContent,false);}}
   finally{if(valid()){saving=false;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;syncManagementDate();}}
  };
@@ -2849,7 +2865,7 @@ const lkCarte=(()=>{
    const result=await chatTimeout(item.adding?sb.rpc('lk_ajouter_enfant',newRequest):sb.rpc('lk_modifier_dossier_enfant',{p_enfant_id:item.id,p_prenom:name,p_date_naissance:birth,p_date_entree:entry,p_ancien_prenom:item.prenom??null,p_ancienne_date_naissance:item.date_naissance??null,p_ancienne_date_entree:item.date_entree??null}));
    if(!valid())return;
    if(result.error||String(result.data)!==String(item.id))throw Error('Modification non confirmée');
-   closeEdit();if(item.adding)page=0;feedback.textContent=item.adding?'Dossier ajouté — inscription à vérifier.':'Dossier mis à jour.';lkToast(feedback.textContent,true);await refresh();
+   closeEdit();if(item.adding)setView('inscriptions');else if(view!=='tous')setView(childView({...item,date_naissance:birth,date_entree:entry}));feedback.textContent=item.adding?'Dossier ajouté — inscription à vérifier.':'Dossier mis à jour.';lkToast(feedback.textContent,true);await refresh();
   }catch(e){if(valid()){editStatus.textContent=item.adding?'Ajout non confirmé. Réessayez avec les mêmes valeurs ou annulez et vérifiez le registre avant de créer un autre dossier.':'Modification non confirmée. Vérifiez les dates et les autorisations. Annulez puis actualisez si le dossier a changé.';lkToast(editStatus.textContent,false);}}
   finally{if(valid()){saving=false;saveButton.disabled=false;cancelButton.disabled=false;}}
  };
@@ -2864,7 +2880,9 @@ const lkCarte=(()=>{
    const ids=[...new Set((membership.data||[]).filter(m=>allowed.includes(String(m.role).toLowerCase())).map(m=>m.garderie_id).filter(id=>typeof id==='string'&&id))];
    if(!ids.length){status.textContent='Aucun rattachement à une garderie confirmé pour ce rôle.';return;}
    const fields=direction?'id,garderie_id,prenom,date_naissance,date_entree,date_depart,date_sortie,statut_inscription':'id,garderie_id,prenom';
-   const q=await chatTimeout(sb.from('logikids_enfants_secure').select(fields).in('garderie_id',ids).order('prenom',{ascending:true}).order('id',{ascending:true}).range(page*10,page*10+10));
+   const today=dateToday(),which=direction?view:'actuels';
+   const base=sb.from('logikids_enfants_secure').select(fields).in('garderie_id',ids);
+   const q=await chatTimeout(queryFilter(base,which,today).order('prenom',{ascending:true}).order('id',{ascending:true}).range(page*10,page*10+10));
    if(!current())return;if(q.error)throw q.error;
    const items=q.data||[];
    if(items.some(x=>!ids.includes(x.garderie_id)))throw Error('Rattachement non confirmé');
@@ -2879,7 +2897,7 @@ const lkCarte=(()=>{
      if(!names.error){const choices=ids.map(id=>({id,nom:(names.data||[]).find(x=>x.id===id)?.nom}));if(choices.every(x=>typeof x.nom==='string'&&x.nom.trim())&&new Set(choices.map(x=>x.nom.trim().toLowerCase())).size===choices.length)addChoices=choices.sort((a,b)=>a.nom.localeCompare(b.nom,'fr-CA'));}
     }
    }
-   render(items.slice(0,10),direction);status.textContent=items.length?'Dossiers autorisés — tri alphabétique.':'Aucun dossier accessible sur cette page.';
+   render(items.slice(0,10),direction);status.textContent=items.length?viewNames[which]+' — tri alphabétique.':viewNames[which]+' — aucun résultat.';
    pageLabel.textContent='Page '+(page+1);previous.disabled=page===0;next.disabled=items.length<=10;nav.hidden=false;
   }catch(e){if(current()){rows.replaceChildren();nav.hidden=true;status.textContent='Dossiers indisponibles. Aucune donnée de démonstration n’est affichée à la place.';}}
   finally{if(k===context()&&n===epoch){busy=false;reload.disabled=false;updateAdd();}}
