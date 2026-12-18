@@ -381,6 +381,10 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 .lk-allergy-badge[data-state=aucune],.lk-allergy-alert[data-state=aucune]{background:#e5f2e8;color:#205c39}
 .lk-allergy-alert{border:1px solid currentColor;border-radius:10px;padding:12px;margin:10px 0;background:#fff4d6;color:#684a0c;overflow-wrap:anywhere}
 .lk-allergy-alert p{margin:6px 0;white-space:pre-wrap}
+.lk-meal-result{padding:12px;border:1px solid #a9bdd0;border-radius:10px;background:#eef4fb;color:#17375e;font-weight:700;margin:10px 0 0}
+.lk-meal-result[data-state=ok]{color:#165b36;background:#d8f2e2;border-color:#8bc6a4}
+.lk-meal-result[data-state=error]{color:#982020;background:#fde6e6;border-color:#e2a3a3}
+.lk-meal-result[hidden]{display:none!important}
 .lk-allergy-alert[hidden],#lkChildAllergyPanel[hidden],#lkChildAllergyFields[hidden],#lkChildAllergyVerifyWrap[hidden]{display:none!important}
 #lkChildAllergyPanel textarea{display:block;width:100%;max-width:640px;min-height:70px;margin:5px 0 10px;resize:vertical}
 #lkChildAllergyPanel input[type=checkbox]{display:inline-block;width:auto;margin:0 8px 0 0}
@@ -542,19 +546,21 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <h4>Choisir les aliments</h4>
 <div class="meal-sections" id="alimentChoix" aria-label="Catégories d'aliments"></div>
 <fieldset class="meal-portion" aria-describedby="mealPortionHelp">
-<legend>🍽️ Quantité mangée</legend>
-<p id="mealPortionHelp" class="muted">Sélectionnez la quantité approximative réellement consommée par l'enfant.</p>
+<legend>🍽️ Quantité mangée (facultatif)</legend>
+<p id="mealPortionHelp" class="muted">Indiquez la quantité approximative si vous le souhaitez.</p>
 <div class="meal-portion-options">
-<label><input type="radio" name="quantite" value="100" required><span>😊 Tout mangé — 100 %</span></label>
+<label><input type="radio" name="quantite" value="100"><span>😊 Tout mangé — 100 %</span></label>
 <label><input type="radio" name="quantite" value="75"><span>🙂 En grande partie — 75 %</span></label>
 <label><input type="radio" name="quantite" value="50"><span>😐 La moitié — 50 %</span></label>
 <label><input type="radio" name="quantite" value="25"><span>😕 Quelques bouchées — 25 %</span></label>
 <label><input type="radio" name="quantite" value="0"><span>🙁 Refusé — 0 %</span></label>
+<label><input type="radio" name="quantite" value="" checked><span>Non renseignée</span></label>
 </div>
 </fieldset>
 <label for="alimentAutre">Autres aliments consommés (facultatif)</label><input id="alimentAutre" name="autres" maxlength="300" placeholder="Ex. : potage de courge, galette de maïs…">
 <label for="alimentNotes">Notes facultatives</label><textarea id="alimentNotes" name="notes" maxlength="500" placeholder="Ex. : Lucas a mangé le riz et les carottes, mais pas le brocoli."></textarea>
 <button class="action" type="submit">Enregistrer ce que l'enfant a mangé</button>
+<p id="lkMealSaveStatus" class="lk-meal-result" role="status" aria-live="polite" hidden></p>
 </form>
 </div>
 <div class="card"><h3>📋 Repas consommés — historique</h3><div id="listeAlimentEnfant"></div></div>
@@ -1060,7 +1066,7 @@ function formatAliments(r){
    const choisis=a.filter(x=>x.categorie===g.nom).map(x=>x.aliment);
    return choisis.length?`<p><strong>${safe(g.nom)} :</strong> ${choisis.map(safe).join(', ')}</p>`:'';
  }).join('');
- return `<div class="meal-summary"><strong>${safe(nomEnfant(r.enfant))} · ${safe(r.date)} · ${safe(r.moment)}</strong>${r.menuNom?`<p><strong>Plat enregistré :</strong> ${safe(r.menuNom)}</p>`:''}${fiches}${r.quantite!==undefined&&r.quantite!==null&&r.quantite!==''?`<p><strong>Quantité mangée (approx.) :</strong> ${safe(({100:'Tout mangé — 100 %',75:'En grande partie — 75 %',50:'La moitié — 50 %',25:'Quelques bouchées — 25 %',0:'Refusé — 0 %'})[String(r.quantite)] || 'Non précisée')}</p>`:''}${r.autres?`<p><strong>Autres aliments :</strong> ${safe(r.autres)}</p>`:''}${r.notes?`<p class="notes"><strong>Note :</strong> ${safe(r.notes)}</p>`:''}</div>`;
+ return `<div class="meal-summary"><strong>${safe(nomEnfant(r.enfant))} · ${safe(r.date)} · ${safe(r.moment)}</strong>${r.menuNom?`<p><strong>Plat enregistré :</strong> ${safe(r.menuNom)}</p>`:''}${fiches}${r.quantite!==undefined&&r.quantite!==null&&r.quantite!==''?`<p><strong>Quantité mangée (approx.) :</strong> ${safe(({100:'Tout mangé — 100 %',75:'En grande partie — 75 %',50:'La moitié — 50 %',25:'Quelques bouchées — 25 %',0:'Refusé — 0 %'})[String(r.quantite)] || 'Non précisée')}</p>`:'<p>Quantité non renseignée</p>'}${r.autres?`<p><strong>Autres aliments :</strong> ${safe(r.autres)}</p>`:''}${r.notes?`<p class="notes"><strong>Note :</strong> ${safe(r.notes)}</p>`:''}</div>`;
 }
 function afficherAlimentation(){
  const enfantSelect=$('alimentEnfant'),chosenChild=enfantSelect.value;
@@ -1083,7 +1089,7 @@ $('formAlimentEnfant').addEventListener('submit',e=>{
  data.alimentation.push(entree);
  if(!save()){data.alimentation.pop();return;}
  f.reset();$('alimentDate').value=today();alimentsSelectionnes.clear();dessinerCasesAliments();afficherAlimentation();
- alert('Repas enregistré ! Il apparaît maintenant automatiquement dans le journal quotidien de cet enfant, pour cette date (sur cet appareil). Aucun envoi au compte parent sécurisé.');
+ const confirmation=$('lkMealSaveStatus');confirmation.hidden=false;confirmation.dataset.state='ok';confirmation.textContent='Repas enregistré dans la démonstration locale.';
 });
 $('listeAlimentEnfant').addEventListener('click',e=>{
  const b=e.target.closest('[data-delete-aliment]');if(!b)return;
@@ -2519,19 +2525,90 @@ new MutationObserver(()=>{clearMealAllergy();void mealAllergy();}).observe($('me
 new MutationObserver(()=>{clearMealAllergy();void mealAllergy();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
 window.addEventListener('focus',mealAllergy);
 
-const notice=document.createElement('p');notice.setAttribute('role','status');f.before(notice);
+const notice=$('lkMealSaveStatus'), mealDate=$('alimentDate'), mealSubmit=f.querySelector('button[type=submit]');
+const availability=document.createElement('p');availability.className='muted';f.querySelector('.meal-form-grid').after(availability);
+let eligibleGarderies=new Set(),ready=false,submitting=false;
+const mealToday=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+function mealEligible(c,d){
+ return !!c&&eligibleGarderies.has(c.garderie_id)&&/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&d<=mealToday()&&['accepte','actif'].includes(c.statut_inscription)&&!!c.date_entree&&c.date_entree<=d&&(!c.date_depart||d<c.date_depart)&&(!c.date_sortie||d<c.date_sortie);
+}
+function syncMealSubmit(){if(staff())mealSubmit.disabled=submitting||!ready||!children.some(c=>c.id===sel.value&&mealEligible(c,mealDate.value));else if(roleAccess==='demo')mealSubmit.disabled=false;else mealSubmit.disabled=true;}
+function syncMealChoices(preferred=sel.value){
+ if(!staff())return;
+ mealDate.max=mealToday();
+ const choices=ready?children.filter(c=>mealEligible(c,mealDate.value)).sort((a,b)=>String(a.prenom||'').localeCompare(String(b.prenom||''),'fr-CA')):[];
+ sel.replaceChildren(new Option('Choisir un enfant',''),...choices.map(c=>new Option(c.prenom,c.id)));
+ sel.value=choices.some(c=>c.id===preferred)?preferred:'';
+ availability.textContent=!ready?'Liste des enfants admissibles indisponible.':choices.length?'':'Aucun enfant admissible pour la date sélectionnée.';
+ syncMealSubmit();void mealAllergy();
+}
+mealDate.addEventListener('change',()=>{if(staff()){msg('');syncMealChoices();}});
+sel.addEventListener('change',()=>{if(staff()){msg('');syncMealSubmit();}});
+
 const parentBox=document.createElement('div');parentBox.className='card';$('journalFamille').append(parentBox);
 const moments={'Déjeuner':'dejeuner','Dîner':'diner','Collation du matin':'collation_matin',"Collation de l'après-midi":'collation_apres_midi','Souper':'souper'};
 let key='',rows=[],children=[],busy=false,seq=0;
 const staff=()=>['responsable','educatrice'].includes(roleAccess);
 const context=()=>sb&&chatUser?.id&&(staff()||roleAccess==='parent')?chatUser.id+':'+roleAccess:'';
-function msg(t,ok=false){notice.textContent=t;notice.style.color=ok?'#16733c':'#8a4510';}
+function msg(t,ok=false,pending=false){notice.hidden=!t;notice.textContent=t;notice.dataset.state=pending?'pending':ok?'ok':'error';}
 function node(tag,t){const x=document.createElement(tag);x.textContent=t;return x;}
-function paint(reads,links=[],names=new Map(),linksError=false){const root=staff()?list:parentBox;root.replaceChildren();if(!staff()){root.append(node('h3','🍎 Repas de mon enfant'));root.append(node('p','Après avoir consulté chaque repas, cliquez sur Confirmer la lecture pour transmettre votre confirmation à la garderie.'));}for(const r of rows){const item=node('div','');item.className='item';item.append(node('strong',(children.find(c=>c.id===r.enfant_id)?.prenom||'Mon enfant')+' · '+r.jour+' · '+(Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas)),node('p',r.aliments.join(', ')),node('p',r.quantite||''),node('p',r.observations||''));const rr=reads.filter(x=>x.evenement_id===r.evenement_id);if(staff()){if(linksError)item.append(node('p','Statuts individuels indisponibles.'));else {const parents=links.filter(x=>x.enfant_id===r.enfant_id&&x.garderie_id===r.garderie_id);if(!parents.length)item.append(node('p','Aucun parent autorisé visible.'));for(const p of parents){const v=rr.find(x=>x.utilisateur_id===p.parent_id);const label=names.get(p.parent_id)||('Parent '+p.parent_id);const line=node('p',label+' — '+(v?.confirme_le?'Lecture confirmée le '+new Date(v.confirme_le).toLocaleString('fr-CA'):v?'Consulté, confirmation en attente':'En attente de lecture'));line.style.color=v?.confirme_le?'#17633c':v?'#a05a00':'#b91c1c';item.append(line);}}const b=node('button','Modifier');b.type='button';b.onclick=()=>{sel.value=r.enfant_id;void mealAllergy();$('alimentDate').value=r.jour;$('alimentMoment').value=Object.keys(moments).find(k=>moments[k]===r.repas);alimentsSelectionnes.clear();const extra=[];for(const a of r.aliments){const g=categoriesAlimentaires.find(g=>g.aliments.includes(a));if(g)alimentsSelectionnes.add(g.nom+'|'+a);else extra.push(a);}dessinerCasesAliments();$('alimentAutre').value=extra.join(', ');$('alimentNotes').value=r.observations||'';for(const radio of f.querySelectorAll('[name=quantite]'))radio.checked=radio.value===String(r.quantite||'').replace(/\s*%/,'');f.scrollIntoView();};item.append(b);}else{const own=rr.find(x=>x.utilisateur_id===chatUser.id);const confirmed=!!own?.confirme_le;const b=node('button',confirmed?'✓ Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté');b.disabled=confirmed;b.style.cssText='padding:12px 18px;border-radius:10px;background:#17633c;color:white;font-weight:700;border:0';b.onclick=async()=>{const k=context();b.disabled=true;try{const z=own?await sb.rpc('logikids_confirmer_repas',{p_evenement_id:r.evenement_id}):await sb.rpc('logikids_confirmer_lecture_repas',{p_evenement_id:r.evenement_id});if(k!==context())return;if(z.error)throw z.error;lkToast(own?'Lecture confirmée.':'Consultation enregistrée.',true);await refresh();void window.lkRefreshBell?.();}catch(e){if(k===context()){b.disabled=false;lkToast('Action non enregistrée : '+e.message,false);}}};item.append(b);}root.append(item);}if(!rows.length)root.append(node('p','Aucun repas autorisé enregistré.'));}
+function paint(reads,links=[],names=new Map(),linksError=false){const root=staff()?list:parentBox;root.replaceChildren();if(!staff()){root.append(node('h3','🍎 Repas de mon enfant'));root.append(node('p','Après avoir consulté chaque repas, cliquez sur Confirmer la lecture pour transmettre votre confirmation à la garderie.'));}for(const r of rows){const item=node('div','');item.className='item';item.append(node('strong',(children.find(c=>c.id===r.enfant_id)?.prenom||'Mon enfant')+' · '+r.jour+' · '+(Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas)),node('p',r.aliments.join(', ')),node('p',r.quantite?'Quantité : '+r.quantite:'Quantité non renseignée'),node('p',r.observations||''));const rr=reads.filter(x=>x.evenement_id===r.evenement_id);if(staff()){if(linksError)item.append(node('p','Statuts individuels indisponibles.'));else {const parents=links.filter(x=>x.enfant_id===r.enfant_id&&x.garderie_id===r.garderie_id);if(!parents.length)item.append(node('p','Aucun parent autorisé visible.'));for(const p of parents){const v=rr.find(x=>x.utilisateur_id===p.parent_id);const label=names.get(p.parent_id)||('Parent '+p.parent_id);const line=node('p',label+' — '+(v?.confirme_le?'Lecture confirmée le '+new Date(v.confirme_le).toLocaleString('fr-CA'):v?'Consulté, confirmation en attente':'En attente de lecture'));line.style.color=v?.confirme_le?'#17633c':v?'#a05a00':'#b91c1c';item.append(line);}}const b=node('button','Modifier');b.type='button';b.disabled=!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour);if(b.disabled)b.title='Dossier non admissible en modification';b.onclick=()=>{if(!staff()||!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour))return;mealDate.value=r.jour;syncMealChoices(r.enfant_id);msg('');$('alimentMoment').value=Object.keys(moments).find(k=>moments[k]===r.repas);alimentsSelectionnes.clear();const extra=[];for(const a of r.aliments){const g=categoriesAlimentaires.find(g=>g.aliments.includes(a));if(g)alimentsSelectionnes.add(g.nom+'|'+a);else extra.push(a);}dessinerCasesAliments();$('alimentAutre').value=extra.join(', ');$('alimentNotes').value=r.observations||'';for(const radio of f.querySelectorAll('[name=quantite]'))radio.checked=radio.value===(['0','25','50','75','100'].includes(String(r.quantite||'').replace(/\s*%/,''))?String(r.quantite).replace(/\s*%/,''):'');f.scrollIntoView();};item.append(b);}else{const own=rr.find(x=>x.utilisateur_id===chatUser.id);const confirmed=!!own?.confirme_le;const b=node('button',confirmed?'✓ Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté');b.disabled=confirmed;b.style.cssText='padding:12px 18px;border-radius:10px;background:#17633c;color:white;font-weight:700;border:0';b.onclick=async()=>{const k=context();b.disabled=true;try{const z=own?await sb.rpc('logikids_confirmer_repas',{p_evenement_id:r.evenement_id}):await sb.rpc('logikids_confirmer_lecture_repas',{p_evenement_id:r.evenement_id});if(k!==context())return;if(z.error)throw z.error;lkToast(own?'Lecture confirmée.':'Consultation enregistrée.',true);await refresh();void window.lkRefreshBell?.();}catch(e){if(k===context()){b.disabled=false;lkToast('Action non enregistrée : '+e.message,false);}}};item.append(b);}root.append(item);}if(!rows.length)root.append(node('p','Aucun repas autorisé enregistré.'));}
 
-async function refresh(){const k=context();if(k!==key){clearMealAllergy();key=k;seq++;rows=[];children=[];parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();}parentBox.hidden=roleAccess!=='parent';if(!k||busy)return;busy=true;const n=++seq;try{const [c,r,l]=await Promise.all([sb.from('logikids_enfants_secure').select('id,prenom'),sb.from('logikids_repas_secure').select('*').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id,lu_le,utilisateur_id,confirme_le').eq('module','repas')]);if(n!==seq||k!==context())return;if(c.error||r.error||l.error)throw c.error||r.error||l.error;children=c.data||[];rows=r.data||[];if(staff()){const old=sel.value;sel.replaceChildren(new Option('Choisir un enfant',''),...children.map(c=>new Option(c.prenom,c.id)));sel.value=old;void mealAllergy();f.querySelector('label[for=alimentEnfant]').textContent='Enfant autorisé';document.querySelector('.meal-local-warning').textContent='Repas sécurisés — données fictives pour les tests. Les notes saisies ici sont partagées avec les parents autorisés.';}let links=[],names=new Map(),linksError=false;if(staff()){const z=await sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true);if(n!==seq||k!==context())return;linksError=!!z.error;links=z.data||[];const ids=[...new Set(links.map(x=>x.parent_id))];if(ids.length){const p=await sb.from('profiles').select('id,full_name').in('id',ids);if(n!==seq||k!==context())return;if(!p.error)names=new Map((p.data||[]).map(x=>[x.id,x.full_name]));}}paint(l.data||[],links,names,linksError);}catch(e){if(k===context()){clearMealAllergy();if(staff()&&$('menus').classList.contains('active')&&sel.value){allergyAlert.hidden=false;lkPaintAllergy(allergyAlert,null,true);}msg('Chargement impossible : '+e.message);if(!staff())parentBox.replaceChildren(node('p','Repas indisponibles.'));}}finally{busy=false;}}
-f.addEventListener('submit',async e=>{if(roleAccess==='demo')return;e.preventDefault();e.stopImmediatePropagation();if(!staff()||!context())return;const v=get(f),k=context(),button=f.querySelector('[type=submit]');const aliments=[...alimentsSelectionnes].map(s=>s.slice(s.indexOf('|')+1));if(v.autres.trim())aliments.push(...v.autres.split(',').map(s=>s.trim()).filter(Boolean));if(!aliments.length){msg('Choisis au moins un aliment.');return;}button.disabled=true;try{const z=await sb.rpc('logikids_enregistrer_repas',{p_enfant_id:v.enfant,p_jour:v.date,p_repas:moments[v.moment],p_aliments:aliments,p_quantite:v.quantite+' %',p_observations:v.notes});if(k!==context())return;if(z.error)throw z.error;msg('✓ Repas enregistré et transmis au journal.',true);lkToast('Repas enregistré et transmis au journal.',true);await refresh();}catch(err){if(k===context())msg('Enregistrement refusé : '+err.message);}finally{button.disabled=false;}},true);
-const oldRender=afficherAlimentation;afficherAlimentation=function(){if(roleAccess==='demo'){clearMealAllergy();return oldRender();}refresh();};
+async function refresh(){
+ const k=context();
+ if(k!==key){
+  clearMealAllergy();key=k;seq++;busy=false;submitting=false;ready=false;eligibleGarderies.clear();rows=[];children=[];parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();availability.textContent='';msg('');f.reset();mealDate.value=mealToday();alimentsSelectionnes.clear();dessinerCasesAliments();syncMealSubmit();
+ }
+ parentBox.hidden=roleAccess!=='parent';
+ if(!k||busy)return;busy=true;const n=++seq;
+ try{
+  const isStaff=staff(),userId=chatUser.id;
+  const [c,r,l,m]=await Promise.all([
+   chatTimeout(sb.from('logikids_enfants_secure').select(isStaff?'id,prenom,garderie_id,statut_inscription,date_entree,date_depart,date_sortie':'id,prenom')),
+   chatTimeout(sb.from('logikids_repas_secure').select('*').order('jour',{ascending:false})),
+   chatTimeout(sb.from('logikids_notifications_lues').select('evenement_id,lu_le,utilisateur_id,confirme_le').eq('module','repas')),
+   isStaff?chatTimeout(sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',userId)):Promise.resolve({data:[]})
+  ]);
+  if(n!==seq||k!==context())return;
+  if(c.error||r.error||l.error||m.error)throw Error('Données indisponibles');
+  children=c.data||[];rows=r.data||[];
+  if(staff()){
+   eligibleGarderies=new Set((m.data||[]).filter(x=>['responsable','educatrice'].includes(String(x.role))).map(x=>x.garderie_id));ready=true;
+   syncMealChoices();f.querySelector('label[for=alimentEnfant]').textContent='Enfant admissible';
+   document.querySelector('.meal-local-warning').textContent='Repas sécurisés — données fictives pour les tests. Les notes saisies ici sont partagées avec les parents autorisés.';
+  }
+  let links=[],names=new Map(),linksError=false;
+  if(staff()){
+   const z=await chatTimeout(sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true));if(n!==seq||k!==context())return;
+   linksError=!!z.error;links=z.data||[];const ids=[...new Set(links.map(x=>x.parent_id))];
+   if(ids.length){const p=await chatTimeout(sb.from('profiles').select('id,full_name').in('id',ids));if(n!==seq||k!==context())return;if(!p.error)names=new Map((p.data||[]).map(x=>[x.id,x.full_name]));}
+  }
+  paint(l.data||[],links,names,linksError);
+ }catch(e){if(k===context()&&n===seq){ready=false;eligibleGarderies.clear();clearMealAllergy();if(staff())syncMealChoices();else parentBox.replaceChildren(node('p','Repas indisponibles.'));}}
+ finally{if(n===seq)busy=false;}
+}
+f.addEventListener('submit',async e=>{
+ if(roleAccess==='demo')return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!staff()||!context()||submitting)return;
+ const v=get(f),k=context(),child=children.find(c=>c.id===v.enfant);
+ if(!ready||!mealEligible(child,v.date)){msg('Enregistrement refusé : enfant non admissible pour cette date.');return;}
+ const aliments=[...alimentsSelectionnes].map(s=>s.slice(s.indexOf('|')+1));
+ if(v.autres.trim())aliments.push(...v.autres.split(',').map(s=>s.trim()).filter(Boolean));
+ if(!aliments.length){msg('Choisissez au moins un aliment.');return;}
+ if(!moments[v.moment]){msg('Choisissez un repas valide.');return;}
+ const quantite=['0','25','50','75','100'].includes(String(v.quantite))?String(v.quantite)+' %':null;
+ submitting=true;syncMealSubmit();msg('Enregistrement en cours…',false,true);
+ try{
+  const z=await chatTimeout(sb.rpc('logikids_enregistrer_repas',{p_enfant_id:v.enfant,p_jour:v.date,p_repas:moments[v.moment],p_aliments:aliments,p_quantite:quantite,p_observations:v.notes}));
+  if(k!==context())return;
+  if(z.error){msg('Enregistrement refusé : '+(z.error.message||'vérifiez les renseignements.'));return;}
+  msg('✓ Repas enregistré avec succès.',true);lkToast('Repas enregistré avec succès.',true);await refresh();
+ }catch(err){if(k===context())msg('Enregistrement non confirmé. Vérifiez l’historique avant de réessayer.');}
+ finally{if(k===context()){submitting=false;syncMealSubmit();}}
+},true);
+const oldRender=afficherAlimentation;afficherAlimentation=function(){if(roleAccess==='demo'){clearMealAllergy();availability.textContent='';mealDate.removeAttribute('max');mealSubmit.disabled=false;return oldRender();}refresh();};
+new MutationObserver(()=>{if(roleAccess==='demo'){void refresh();oldRender();}else void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
 setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refresh();
 })();
 
