@@ -2621,6 +2621,52 @@ const lkCarte=(()=>{
  let reqEpoch=0, reqBusy=false, reqForm=null, reqOptions=null, reqNotice=null, reqRows=null, reqPage=0, reqReadStatus=null, reqReadToken=null, reqSignature=null, reqOwnerKey=null, reqFilter="all";
  const reqContext=()=>sb&&chatUser?.id?chatUser.id+':'+roleAccess:'';
  function reqClear(){reqEpoch++;reqBusy=false;reqReadToken=null;reqSignature=null;reqReadStatus=null;reqOwnerKey=null;reqFilter="all";reqForm=reqOptions=reqNotice=reqRows=null;requestPanel.replaceChildren();requestPanel.hidden=true;}
+ function reqParentLink(item,r,current){
+ const trigger=node('button','Rattachement parent',item);trigger.type='button';
+ const panel=node('div','',item);panel.className='lk-private-summary';panel.hidden=true;
+ trigger.setAttribute('aria-expanded','false');
+ let token=0,working=false;
+ const valid=()=>current()&&roleAccess==='responsable'&&item.isConnected&&!panel.hidden&&$('carteGarderies').classList.contains('active');
+ const args=(action,verified=false)=>({p_demande_id:r.id,p_action:action,p_autorisation_verifiee:verified});
+ const readConfig=async()=>{const q=await chatTimeout(sb.from('logikids_carte_garderies').select('garderie_id,mode_demo,calcul_automatique').eq('garderie_id',r.garderie_id));if(q.error)throw q.error;return Array.isArray(q.data)&&q.data.length===1&&q.data[0].mode_demo===false&&q.data[0].calcul_automatique===true;};
+ const readLink=async()=>{const q=await chatTimeout(sb.rpc('lk_gerer_lien_parent_demande',args('consulter')));if(q.error)throw q.error;if(!['actif','inactif'].includes(q.data))throw Error('État non confirmé');return q.data;};
+ async function open(){
+  panel.hidden=false;trigger.setAttribute('aria-expanded','true');const n=++token;
+  const live=()=>valid()&&n===token;
+  panel.replaceChildren();node('strong','Accès du parent au dossier',panel);
+  const info=node('p','Vérification du rattachement…',panel);info.setAttribute('role','status');
+  try{
+   const state=await readLink();if(!live())return;
+   const enabled=await readConfig().catch(()=>false);if(!live())return;
+   info.textContent=state==='actif'?'Lien lié à cette demande : actif.':'Lien lié à cette demande : inactif.';
+   if(!enabled){node('p','Modification indisponible en démonstration ou sans calcul automatique confirmé.',panel);return;}
+   if(state==='actif')node('p','Désactiver ce lien ne retire pas les autres autorisations éventuellement accordées au parent.',panel);
+   let verified=null;
+   if(state==='inactif'){
+    const label=node('label','',panel);label.className='lk-infant-filter';verified=node('input','',label);verified.type='checkbox';
+    label.append('J’ai vérifié l’identité du parent et son autorisation d’accéder au dossier de cet enfant.');
+   }
+   const action=state==='actif'?'retirer':'autoriser';
+   const save=node('button',state==='actif'?'Désactiver ce lien':'Autoriser l’accès',panel);save.type='button';save.disabled=!!verified;
+   if(verified)verified.onchange=()=>{save.disabled=!verified.checked||working;};
+   save.onclick=async()=>{
+    if(!live()||working||reqBusy||!r.id||!r.demandeur_id||(verified&&!verified.checked))return;
+    if(action==='retirer'&&!confirm('Désactiver uniquement le lien associé à cette demande ?'))return;
+    working=true;reqBusy=true;save.disabled=true;trigger.disabled=true;if(verified)verified.disabled=true;
+    try{
+     const allowed=await readConfig();if(!live())return;if(!allowed)throw Error('Modification indisponible');
+     const q=await chatTimeout(sb.rpc('lk_gerer_lien_parent_demande',args(action,!!verified?.checked)));
+     if(!live())return;if(q.error)throw q.error;
+     const confirmed=await readLink();if(!live())return;
+     if(confirmed!==(action==='autoriser'?'actif':'inactif'))throw Error('État non confirmé');
+     reqNotice.textContent=action==='autoriser'?'Rattachement autorisé.':'Lien désactivé.';lkToast(reqNotice.textContent,true);
+    }catch(e){if(live()){reqNotice.textContent='Modification non confirmée. Vérifiez le lien avant de réessayer.';lkToast(reqNotice.textContent,false);}}
+    finally{if(current()){reqBusy=false;working=false;if(live()){trigger.disabled=false;void open();}}}
+   };
+  }catch(e){if(live())info.textContent='État du lien indisponible. Fermez puis réessayez.';}
+ }
+ trigger.onclick=()=>{if(!current()||reqBusy||working)return;if(!panel.hidden){token++;panel.hidden=true;panel.replaceChildren();trigger.setAttribute('aria-expanded','false');}else void open();};
+ }
  function reqChoices(){if(!reqOptions)return;const old=reqOptions.value;reqOptions.replaceChildren();const placeholder=node('option','Choisir une garderie publiée',reqOptions);placeholder.value='';const rows=datasets.find(x=>!x.demo)?.rows||[];for(const r of rows){if(!r.garderie_id||!Number.isInteger(r.places_disponibles)||r.places_disponibles<=0)continue;const o=node('option',String(r.nom_public||'Garderie')+' — '+r.places_disponibles+' place(s)',reqOptions);o.value=r.garderie_id;}if([...reqOptions.options].some(o=>o.value===old))reqOptions.value=old;reqForm.querySelector('button[type=submit]').disabled=reqBusy||reqOptions.options.length<2;}
  async function reqLoad(quiet=false){
  const key=reqContext(),epoch=reqEpoch,page=reqPage,filter=reqFilter;
@@ -2652,6 +2698,7 @@ const lkCarte=(()=>{
   finally{if(current()){reqBusy=false;reqChoices();await reqLoad();void poll();}}
  };
  }
+ if(roleAccess==='responsable'&&r.statut==='accepte'&&r.demandeur_id)reqParentLink(item,r,current);
  if(roleAccess==='responsable'&&r.statut==='en_attente'){for(const decision of ['accepter','refuser']){const b=node('button',decision==='accepter'?'Accepter':'Refuser',item);b.type='button';b.className='lk-request-decision';b.dataset.decision=decision;b.onclick=async()=>{if(!current()||reqBusy)return;let motif=null;if(decision==='refuser'){motif=prompt('Motif du refus (facultatif) :','');if(motif===null)return;}else if(!confirm('Accepter cette demande et créer le dossier de cet enfant ?'))return;reqBusy=true;for(const btn of reqRows.querySelectorAll('button'))btn.disabled=true;try{const args={p_demande_id:r.id};if(decision==='refuser')args.p_motif=motif;const q=await chatTimeout(sb.rpc('lk_'+decision+'_demande_place',args));if(!current())return;if(q.error)throw q.error;reqNotice.textContent=decision==='accepter'?'Demande acceptée.':'Demande refusée.';lkToast(reqNotice.textContent,true);void window.lkRefreshBell?.();}catch(e){if(current())reqNotice.textContent='Décision non confirmée : '+(e.message||'connexion')+'. Vérifiez le registre avant de réessayer.';}finally{if(current()){reqBusy=false;await reqLoad();void poll();}}};}}}const nav=node('div','',reqRows);nav.className='lk-request-nav';const prev=node('button','Précédent',nav);prev.type='button';prev.disabled=reqPage===0;prev.onclick=()=>{if(!current()||reqBusy)return;reqPage--;void reqLoad();};node('span',' Page '+(reqPage+1)+' ',nav);const next=node('button','Suivant',nav);next.type='button';next.disabled=rows.length<=10;next.onclick=()=>{if(!current()||reqBusy)return;reqPage++;void reqLoad();};}catch(e){if(latest()){
  if(reqReadStatus)reqReadStatus.textContent='Actualisation momentanément indisponible. Vérifiez le registre avant toute décision.';
  if(!quiet){reqSignature=null;reqRows.replaceChildren();node('p','Registre indisponible. Actualisez pour réessayer.',reqRows);}
