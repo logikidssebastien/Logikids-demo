@@ -3155,7 +3155,7 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  <label>Activités</label><div class="checks" id="lkJournalActivites"></div>
  <label>Humeur</label><select name="humeur"><option value="">Non renseignée</option><option>😊 Heureux</option><option>😌 Calme</option><option>😴 Fatigué</option><option>😢 Triste</option><option>😟 Inquiet</option></select>
  <label>Note destinée au parent (facultative)</label><textarea name="note_parent" maxlength="1000"></textarea>
- <p class="muted tiny">Seules les informations affichées ici sont partagées. Les notes internes locales ne sont pas transférées.</p>
+ <p class="muted tiny">La sieste, les activités, l’humeur et la note sont facultatives. Les repas sont déjà liés automatiquement. Les notes internes locales ne sont pas transférées.</p>
  <label><input class="inline-check" name="confirmation" type="checkbox" required> Je confirme la publication de ces renseignements au parent autorisé.</label>
  <button type="submit" class="action" disabled>Enregistrer et publier le journal</button>
  </fieldset>
@@ -3177,7 +3177,7 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  function readForm(){return {sieste:clean(form.elements.sieste.value,150),activites:[...activityBox.querySelectorAll('input:checked')].map(x=>x.value),humeur:clean(form.elements.humeur.value,120),note_parent:clean(form.elements.note_parent.value,1000)};}
  function changes(){let payload={};if(!snapshot)return payload;const v=readForm();for(const k of Object.keys(v)){if(JSON.stringify(v[k])!==JSON.stringify(snapshot.fields[k]))payload[k]=v[k];}return payload;}
  function current(k,n){return k===key&&k===context()&&epoch===n&&visible();}
- function syncSubmit(){submit.disabled=saving||busy||!snapshot||!confirmation.checked||Object.keys(changes()).length===0;}
+ function syncSubmit(){submit.disabled=saving||busy||!snapshot||!confirmation.checked;}
  function reset(){epoch++;target=null;busy=false;saving=false;clearFields();sel.replaceChildren(new Option('Dossier de test',''));sel.disabled=true;date.value='2026-12-18';date.max=today();repas.textContent='Sélectionnez le dossier de test.';message('');}
  function eligible(c,d){return c&&d&&d<=today()&&['accepte','actif'].includes(c.statut_inscription)&&c.date_entree&&c.date_entree<=d&&(!c.date_depart||d<c.date_depart)&&(!c.date_sortie||d<c.date_sortie);}
  function preset(v){form.elements.sieste.value=typeof v.sieste==='string'?v.sieste:'';form.elements.humeur.value=[...form.elements.humeur.options].some(o=>o.value===v.humeur)?v.humeur:'';form.elements.note_parent.value=typeof v.note_parent==='string'?v.note_parent:'';for(const el of activityBox.querySelectorAll('input'))el.checked=Array.isArray(v.activites)&&v.activites.includes(el.value);}
@@ -3212,19 +3212,23 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(!staff()||saving||busy||!snapshot||!confirmation.checked)return;
   const k=context(),n=epoch,p=snapshot,payload=changes();
-  if(!Object.keys(payload).length||!eligible(target,date.value)||p.jour!==date.value||p.enfant!==sel.value)return;
-  saving=true;fields.disabled=true;date.disabled=true;sel.disabled=true;reload.disabled=true;syncSubmit();message('Publication en cours…',false,true);
+  if(!eligible(target,date.value)||p.jour!==date.value||p.enfant!==sel.value)return;
+  const hasChanges=Object.keys(payload).length>0;
+  saving=true;fields.disabled=true;date.disabled=true;sel.disabled=true;reload.disabled=true;syncSubmit();message(hasChanges?'Publication en cours…':'Vérification du journal déjà publié…',false,true);
   try{
    const auth=await chatTimeout(sb.auth.getUser(),12);if(!current(k,n)||auth.error||auth.data?.user?.id!==k.split(':')[0])throw Error('Session modifiée.');
    // Les repas ne sont jamais transmis par cette opération.
-   const result=await chatTimeout(sb.rpc('logikids_publier_journal',{p_enfant_id:p.enfant,p_jour:p.jour,p_contenu:payload}),15);
-   if(!current(k,n))return;if(result.error)throw Error(result.error.message||'Publication refusée.');
-   if(String(result.data)!==String(p.id))throw Error('Identifiant de publication inattendu.');
+   if(hasChanges){
+    const result=await chatTimeout(sb.rpc('logikids_publier_journal',{p_enfant_id:p.enfant,p_jour:p.jour,p_contenu:payload}),15);
+    if(!current(k,n))return;if(result.error)throw Error(result.error.message||'Publication refusée.');
+    if(String(result.data)!==String(p.id))throw Error('Identifiant de publication inattendu.');
+   }
+   // Sans changement, le journal publié est confirmé sans réécriture ni notification supplémentaire.
    const check=await chatTimeout(sb.from('logikids_journaux_partages').select('id,contenu_parent,publie').eq('id',p.id).eq('enfant_id',p.enfant).eq('garderie_id',p.garderie).eq('jour',p.jour).maybeSingle(),12);
    if(!current(k,n))return;
    if(check.error||!check.data?.publie||!check.data.contenu_parent||Object.entries(payload).some(([field,value])=>JSON.stringify(check.data.contenu_parent[field])!==JSON.stringify(value)))throw Error('Publication non vérifiable.');
    if(check.data.contenu_parent.repas!==p.repas)throw Error('Le repas a changé : vérifiez le journal avant toute autre publication.');
-   snapshot.fields=readForm();confirmation.checked=false;message('✓ Journal enregistré et publié avec succès. Repas conservé.',true);lkToast('Journal enregistré avec succès.',true);
+   snapshot.fields=readForm();confirmation.checked=false;message(hasChanges?'✓ Journal enregistré et publié avec succès. Repas conservé.':'✓ Journal déjà publié et confirmé. Repas conservé, aucun autre renseignement obligatoire.',true);lkToast(hasChanges?'Journal enregistré avec succès.':'Journal confirmé avec succès.',true);
   }catch(e){if(current(k,n)){confirmation.checked=false;message((e.message||'Publication non confirmée.')+' Actualisez le journal avant de réessayer.');snapshot=null;}}
   finally{if(current(k,n)){saving=false;date.disabled=false;sel.disabled=false;reload.disabled=false;fields.disabled=!snapshot;syncSubmit();}}
  });
