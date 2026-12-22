@@ -3144,16 +3144,16 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
 (()=>{
  const section=$('journal');
  const card=document.createElement('div');card.className='card';card.id='lkJournalConnecte';card.hidden=true;
- card.innerHTML=`<h3>Journal quotidien — essai sécurisé</h3>
- <p class="muted">Essai réservé au dossier fictif TEST REPAS. Les repas déjà enregistrés sont consultés sans nouvelle saisie.</p>
+ card.innerHTML=`<h3>Journal quotidien — garderie privée de test</h3>
+ <p class="muted">Utilisez uniquement les dossiers fictifs de LOGIKIDS - TEST INTERNE. Les repas déjà enregistrés sont repris automatiquement.</p>
  <form id="lkJournalSecureForm">
  <label>Enfant</label><select name="enfant" required disabled><option value="">Chargement…</option></select>
- <label>Date</label><input name="jour" type="date" value="2026-12-18" required>
- <p class="lk-journal-current" id="lkJournalSecureRepas" role="status">Sélectionnez le dossier de test.</p>
+ <label>Date</label><input name="jour" type="date" required>
+ <p class="lk-journal-current" id="lkJournalSecureRepas" role="status">Sélectionnez un enfant et une date.</p>
  <fieldset class="lk-journal-fields" disabled style="border:0;padding:0;margin:0">
- <label>Sieste</label><input name="sieste" maxlength="150" placeholder="Ex. : 12 h 30 à 14 h">
- <label>Activités</label><div class="checks" id="lkJournalActivites"></div>
- <label>Humeur</label><select name="humeur"><option value="">Non renseignée</option><option>😊 Heureux</option><option>😌 Calme</option><option>😴 Fatigué</option><option>😢 Triste</option><option>😟 Inquiet</option></select>
+ <label>Sieste (facultative)</label><input name="sieste" maxlength="150" placeholder="Ex. : 12 h 30 à 14 h">
+ <label>Activités (facultatives)</label><div class="checks" id="lkJournalActivites"></div>
+ <label>Humeur (facultative)</label><select name="humeur"><option value="">Non renseignée</option><option>😊 Heureux</option><option>😌 Calme</option><option>😴 Fatigué</option><option>😢 Triste</option><option>😟 Inquiet</option></select>
  <label>Note destinée au parent (facultative)</label><textarea name="note_parent" maxlength="1000"></textarea>
  <p class="muted tiny">La sieste, les activités, l’humeur et la note sont facultatives. Les repas sont déjà liés automatiquement. Les notes internes locales ne sont pas transférées.</p>
  <label><input class="inline-check" name="confirmation" type="checkbox" required> Je confirme la publication de ces renseignements au parent autorisé.</label>
@@ -3171,77 +3171,170 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  const visible=()=>section.classList.contains('active');
  const today=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
  const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001F\u007F]/g,' ').trim().slice(0,n);
+
  let epoch=0, key='', target=null, snapshot=null, busy=false, saving=false, wasVisible=false;
  function message(t,ok=false,pending=false){status.hidden=!t;status.textContent=t;status.dataset.state=pending?'pending':ok?'ok':'error';}
- function clearFields(){snapshot=null;fields.disabled=true;submit.disabled=true;confirmation.checked=false;form.elements.sieste.value='';form.elements.humeur.value='';form.elements.note_parent.value='';for(const el of activityBox.querySelectorAll('input'))el.checked=false;}
+ function clearFields(){
+  snapshot=null;fields.disabled=true;submit.disabled=true;confirmation.checked=false;
+  form.elements.sieste.value='';form.elements.humeur.value='';form.elements.note_parent.value='';
+  for(const el of activityBox.querySelectorAll('input'))el.checked=false;
+  for(const extra of activityBox.querySelectorAll('[data-journal-extra]'))extra.remove();
+  for(const extra of form.elements.humeur.querySelectorAll('[data-journal-extra]'))extra.remove();
+ }
  function readForm(){return {sieste:clean(form.elements.sieste.value,150),activites:[...activityBox.querySelectorAll('input:checked')].map(x=>x.value),humeur:clean(form.elements.humeur.value,120),note_parent:clean(form.elements.note_parent.value,1000)};}
  function changes(){let payload={};if(!snapshot)return payload;const v=readForm();for(const k of Object.keys(v)){if(JSON.stringify(v[k])!==JSON.stringify(snapshot.fields[k]))payload[k]=v[k];}return payload;}
  function current(k,n){return k===key&&k===context()&&epoch===n&&visible();}
  function syncSubmit(){submit.disabled=saving||busy||!snapshot||!confirmation.checked;}
- function reset(){epoch++;target=null;busy=false;saving=false;clearFields();sel.replaceChildren(new Option('Dossier de test',''));sel.disabled=true;date.value='2026-12-18';date.max=today();repas.textContent='Sélectionnez le dossier de test.';message('');}
- function eligible(c,d){return c&&d&&d<=today()&&['accepte','actif'].includes(c.statut_inscription)&&c.date_entree&&c.date_entree<=d&&(!c.date_depart||d<c.date_depart)&&(!c.date_sortie||d<c.date_sortie);}
- function preset(v){form.elements.sieste.value=typeof v.sieste==='string'?v.sieste:'';form.elements.humeur.value=[...form.elements.humeur.options].some(o=>o.value===v.humeur)?v.humeur:'';form.elements.note_parent.value=typeof v.note_parent==='string'?v.note_parent:'';for(const el of activityBox.querySelectorAll('input'))el.checked=Array.isArray(v.activites)&&v.activites.includes(el.value);}
- async function refresh(){
+ function reset(){
+  epoch++;target=null;busy=false;saving=false;clearFields();sel.replaceChildren(new Option('Choisir un enfant',''));sel.disabled=true;
+  date.value=today();date.max=today();date.disabled=false;reload.disabled=false;
+  repas.textContent='Sélectionnez un enfant et une date.';message('');
+ }
+ function eligible(c,d){return !!c&&/^\d{4}-\d{2}-\d{2}$/.test(d||'')&&d<=today()&&['accepte','actif'].includes(c.statut_inscription)&&c.date_entree&&c.date_entree<=d&&(!c.date_depart||d<c.date_depart)&&(!c.date_sortie||d<c.date_sortie);}
+ function preset(v){
+  form.elements.sieste.value=typeof v.sieste==='string'?v.sieste:'';
+  const h=typeof v.humeur==='string'?v.humeur:'';
+  if(h&&![...form.elements.humeur.options].some(o=>o.value===h)){
+   const extra=new Option(h,h);extra.dataset.journalExtra='1';form.elements.humeur.add(extra);
+  }
+  form.elements.humeur.value=h;
+  form.elements.note_parent.value=typeof v.note_parent==='string'?v.note_parent:'';
+  const values=Array.isArray(v.activites)?v.activites.filter(a=>typeof a==='string'):[];
+  for(const value of values){
+   if([...activityBox.querySelectorAll('input')].some(el=>el.value===value))continue;
+   const label=document.createElement('label'),input=document.createElement('input');label.dataset.journalExtra='1';input.type='checkbox';input.name='activites';input.value=value;label.append(input,document.createTextNode(' '+value));activityBox.append(label);
+  }
+  for(const el of activityBox.querySelectorAll('input'))el.checked=values.includes(el.value);
+ }
+ async function refresh(preferred=sel.value){
   const k=context();if(!k||!visible()||saving||busy)return;
-  const n=++epoch;busy=true;clearFields();repas.textContent='Lecture du journal sécurisé…';message('',false,true);reload.disabled=true;
+  const n=++epoch;busy=true;target=null;clearFields();repas.textContent='Lecture du journal sécurisé…';message('',false,true);reload.disabled=true;sel.disabled=true;
   try{
-   const [children, memberships]=await Promise.all([
-    chatTimeout(sb.from('logikids_enfants_secure').select('id,prenom,garderie_id,statut_inscription,date_entree,date_depart,date_sortie').eq('prenom','TEST REPAS'),12),
+   const [garderies,memberships]=await Promise.all([
+    chatTimeout(sb.from('garderies').select('id,nom').eq('nom','LOGIKIDS - TEST INTERNE'),12),
     chatTimeout(sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',chatUser.id),12)
    ]);if(!current(k,n))return;
-   if(children.error||memberships.error)throw Error('Vérification des accès impossible.');
+   if(garderies.error||memberships.error)throw Error('Vérification des accès impossible.');
    const permitted=new Set((memberships.data||[]).filter(x=>['responsable','educatrice'].includes(x.role)).map(x=>x.garderie_id));
-   const candidates=(children.data||[]).filter(x=>permitted.has(x.garderie_id));
-   if(candidates.length!==1)throw Error('Dossier fictif de test absent ou ambigu.');
-   target=candidates[0];sel.replaceChildren(new Option(target.prenom,target.id));sel.disabled=false;
-   const d=date.value;if(!eligible(target,d))throw Error('Dossier non admissible à cette date.');
-   const result=await chatTimeout(sb.from('logikids_journaux_partages').select('id,enfant_id,garderie_id,jour,publie,contenu_parent').eq('enfant_id',target.id).eq('garderie_id',target.garderie_id).eq('jour',d).maybeSingle(),12);
+   const testGarderies=(garderies.data||[]).filter(g=>permitted.has(g.id));
+   if(testGarderies.length!==1)throw Error('Garderie privée de test absente ou ambiguë. Aucun dossier réel n’est chargé.');
+   const gid=testGarderies[0].id;
+   const children=await chatTimeout(sb.from('logikids_enfants_secure').select('id,prenom,garderie_id,statut_inscription,date_entree,date_depart,date_sortie').eq('garderie_id',gid).order('prenom'),12);
+   if(!current(k,n))return;
+   if(children.error||!(children.data||[]).some(c=>c.garderie_id===gid&&c.prenom==='TEST REPAS'))throw Error('Dossiers de la garderie de test non confirmés.');
+   const d=date.value,candidates=(children.data||[]).filter(c=>c.garderie_id===gid&&eligible(c,d));
+   sel.replaceChildren(new Option('Choisir un enfant',''),...candidates.map(c=>new Option(c.prenom,c.id)));
+   if(candidates.some(c=>c.id===preferred))sel.value=preferred;
+   else if(candidates.length===1)sel.value=candidates[0].id;
+   sel.disabled=false;target=candidates.find(c=>c.id===sel.value)||null;
+   if(!target){repas.textContent=candidates.length?'Sélectionnez un enfant admissible.':'Aucun enfant admissible pour cette date.';return;}
+   const [result,mealResult]=await Promise.all([
+    chatTimeout(sb.from('logikids_journaux_partages').select('id,enfant_id,garderie_id,jour,publie,contenu_parent').eq('enfant_id',target.id).eq('garderie_id',gid).eq('jour',d).maybeSingle(),12),
+    chatTimeout(sb.from('logikids_repas_secure').select('enfant_id,garderie_id,jour').eq('enfant_id',target.id).eq('garderie_id',gid).eq('jour',d).limit(1),12)
+   ]);
    if(!current(k,n)||d!==date.value)return;
-   if(result.error)throw Error('Lecture du journal refusée ou indisponible.');
+   if(result.error||mealResult.error)throw Error('Lecture du journal ou des repas indisponible.');
    const row=result.data;
-   if(!row||row.enfant_id!==target.id||row.garderie_id!==target.garderie_id||row.jour!==d||!row.publie||!row.contenu_parent||typeof row.contenu_parent.repas!=='string'||!row.contenu_parent.repas.trim())throw Error('Le journal de test avec repas publié est introuvable. Aucun envoi autorisé.');
-   repas.textContent='🍎 Repas déjà enregistré : '+row.contenu_parent.repas;
-   preset(row.contenu_parent);snapshot={id:row.id,enfant:target.id,garderie:target.garderie_id,jour:d,fields:readForm(),repas:row.contenu_parent.repas};
+   if(row&&(row.enfant_id!==target.id||row.garderie_id!==gid||row.jour!==d||!row.publie||!row.contenu_parent||typeof row.contenu_parent!=='object'||Array.isArray(row.contenu_parent)))throw Error('Journal inattendu.');
+   const contenu=row?.contenu_parent||{}, mealText=typeof contenu.repas==='string'?contenu.repas.trim():'';
+   if((mealResult.data||[]).length&&!mealText)throw Error('Un repas est enregistré mais sa liaison au journal n’est pas confirmée. Actualisez après vérification.');
+   if(contenu.repas!=null&&typeof contenu.repas!=='string')throw Error('Format des repas inattendu.');
+   repas.textContent=mealText?'🍎 Repas déjà enregistré : '+mealText:'Aucun repas enregistré pour cette date.';
+   preset(contenu);
+   snapshot={id:row?.id||null,enfant:target.id,garderie:gid,jour:d,fields:readForm(),repas:contenu.repas??null};
    fields.disabled=false;
-  }catch(e){if(current(k,n)){clearFields();repas.textContent='Repas non confirmé.';message(e.message||'Lecture indisponible.');}}
+  }catch(e){if(current(k,n)){clearFields();repas.textContent='Journal non confirmé.';message(e.message||'Lecture indisponible.');}}
   finally{if(current(k,n)){busy=false;reload.disabled=false;syncSubmit();}}
  }
- form.addEventListener('input',e=>{if(e.target!==confirmation){confirmation.checked=false;}syncSubmit();});
- date.addEventListener('change',()=>{epoch++;busy=false;clearFields();void refresh();});
+ form.addEventListener('input',e=>{if(e.target!==confirmation){confirmation.checked=false;message('');}syncSubmit();});
+ function changeSelection(){epoch++;busy=false;const preferred=sel.value;clearFields();void refresh(preferred);}
+ date.addEventListener('change',changeSelection);
+ sel.addEventListener('change',changeSelection);
  reload.addEventListener('click',()=>{void refresh();});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(!staff()||saving||busy||!snapshot||!confirmation.checked)return;
   const k=context(),n=epoch,p=snapshot,payload=changes();
   if(!eligible(target,date.value)||p.jour!==date.value||p.enfant!==sel.value)return;
   const hasChanges=Object.keys(payload).length>0;
-  saving=true;fields.disabled=true;date.disabled=true;sel.disabled=true;reload.disabled=true;syncSubmit();message(hasChanges?'Publication en cours…':'Vérification du journal déjà publié…',false,true);
+  if(!p.id&&!hasChanges){message('Aucun renseignement à publier pour cette date. Tous les champs restent facultatifs : ajoutez un repas ou une information à partager.');return;}
+  saving=true;fields.disabled=true;date.disabled=true;sel.disabled=true;reload.disabled=true;syncSubmit();
+  message(hasChanges?'Publication en cours…':'Vérification du journal déjà publié…',false,true);
   try{
    const auth=await chatTimeout(sb.auth.getUser(),12);if(!current(k,n)||auth.error||auth.data?.user?.id!==k.split(':')[0])throw Error('Session modifiée.');
-   // Les repas ne sont jamais transmis par cette opération.
+   let id=p.id;
+   // Ne jamais inclure le champ repas dans les opérations du formulaire.
    if(hasChanges){
     const result=await chatTimeout(sb.rpc('logikids_publier_journal',{p_enfant_id:p.enfant,p_jour:p.jour,p_contenu:payload}),15);
     if(!current(k,n))return;if(result.error)throw Error(result.error.message||'Publication refusée.');
-    if(String(result.data)!==String(p.id))throw Error('Identifiant de publication inattendu.');
+    if(typeof result.data!=='string'||! /^[0-9a-f-]{36}$/i.test(result.data)||(id&&result.data!==id))throw Error('Identifiant de publication inattendu.');
+    id=result.data;
    }
-   // Sans changement, le journal publié est confirmé sans réécriture ni notification supplémentaire.
-   const check=await chatTimeout(sb.from('logikids_journaux_partages').select('id,contenu_parent,publie').eq('id',p.id).eq('enfant_id',p.enfant).eq('garderie_id',p.garderie).eq('jour',p.jour).maybeSingle(),12);
+   const check=await chatTimeout(sb.from('logikids_journaux_partages').select('id,contenu_parent,publie').eq('id',id).eq('enfant_id',p.enfant).eq('garderie_id',p.garderie).eq('jour',p.jour).maybeSingle(),12);
    if(!current(k,n))return;
    if(check.error||!check.data?.publie||!check.data.contenu_parent||Object.entries(payload).some(([field,value])=>JSON.stringify(check.data.contenu_parent[field])!==JSON.stringify(value)))throw Error('Publication non vérifiable.');
-   if(check.data.contenu_parent.repas!==p.repas)throw Error('Le repas a changé : vérifiez le journal avant toute autre publication.');
-   snapshot.fields=readForm();confirmation.checked=false;message(hasChanges?'✓ Journal enregistré et publié avec succès. Repas conservé.':'✓ Journal déjà publié et confirmé. Repas conservé, aucun autre renseignement obligatoire.',true);lkToast(hasChanges?'Journal enregistré avec succès.':'Journal confirmé avec succès.',true);
+   if(p.repas!==null&&check.data.contenu_parent.repas!==p.repas)throw Error('Le repas a changé. Actualisez le journal.');
+   const contenu=check.data.contenu_parent;
+   preset(contenu);snapshot={...p,id,fields:readForm(),repas:contenu.repas??null};
+   repas.textContent=typeof contenu.repas==='string'&&contenu.repas.trim()?'🍎 Repas déjà enregistré : '+contenu.repas:'Aucun repas enregistré pour cette date.';
+   confirmation.checked=false;message(hasChanges?'✓ Journal enregistré et publié avec succès.':'✓ Journal déjà publié et confirmé.',true);lkToast(hasChanges?'Journal enregistré avec succès.':'Journal confirmé avec succès.',true);
   }catch(e){if(current(k,n)){confirmation.checked=false;message((e.message||'Publication non confirmée.')+' Actualisez le journal avant de réessayer.');snapshot=null;}}
   finally{if(current(k,n)){saving=false;date.disabled=false;sel.disabled=false;reload.disabled=false;fields.disabled=!snapshot;syncSubmit();}}
  });
  function sync(){
-  const k=context(),v=visible();card.hidden=!k;
-  if(k!==key||(!v&&wasVisible)){key=k;reset();date.disabled=false;reload.disabled=false;}
-  if(k&&v&&!wasVisible){void refresh();}
-  if(k&&v&&!target&&!busy&&!saving&&status.hidden)void refresh();
+  const k=context(),v=visible(),changed=k!==key;card.hidden=!k;
+  if(changed||(!v&&wasVisible)){key=k;reset();}
+  if(k&&v&&(changed||!wasVisible))void refresh();
   wasVisible=v;
  }
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
  new MutationObserver(sync).observe(section,{attributes:true,attributeFilter:['class']});
  setInterval(sync,1000);sync();
+})();
+
+</script>
+<style>
+#lkEmailSuggestions{border:1px solid #c7d2e3;border-radius:10px;background:#fff;box-shadow:0 4px 12px #112e5b18;margin:4px 0 12px;overflow:hidden}
+#lkEmailSuggestions[hidden]{display:none!important}
+#lkEmailSuggestions button{display:block;width:100%;padding:10px 12px;background:#fff;border:0;border-bottom:1px solid #e4eaf5;color:#112e5b;text-align:left;font-size:14px;overflow-wrap:anywhere;cursor:pointer}
+#lkEmailSuggestions button[aria-selected="true"],#lkEmailSuggestions button:hover{background:#edf2f8}
+</style>
+<script>
+// Suggestions locales : uniquement les courriels que l'utilisateur a choisi de mémoriser.
+(()=>{
+ const email=$('authEmail'),password=$('authPassword');
+ const box=document.createElement('div');box.id='lkEmailSuggestions';box.hidden=true;box.setAttribute('role','listbox');box.setAttribute('aria-label','Courriels mémorisés');
+ email.after(box);email.setAttribute('role','combobox');email.setAttribute('aria-autocomplete','list');email.setAttribute('aria-controls',box.id);email.setAttribute('aria-expanded','false');
+ let matches=[],active=-1;
+ function close(){matches=[];active=-1;box.replaceChildren();box.hidden=true;email.setAttribute('aria-expanded','false');email.removeAttribute('aria-activedescendant');}
+ function highlight(index){
+  if(!matches.length)return;active=(index+matches.length)%matches.length;
+  for(const [i,button] of [...box.children].entries())button.setAttribute('aria-selected',String(i===active));
+  email.setAttribute('aria-activedescendant','lkEmailSuggestion'+active);
+ }
+ function choose(value){
+  if(!lkReadEmails().includes(value))return close();
+  email.value=value;password.value='';$('lkRememberEmail').checked=true;lkPaintEmails();close();password.focus();
+ }
+ function render(){
+  close();const prefix=email.value.trim().toLowerCase();
+  if(authMode!=='login'||!prefix||document.activeElement!==email)return;
+  matches=lkReadEmails().filter(x=>x.startsWith(prefix)&&x!==prefix).slice(0,8);
+  if(!matches.length)return;
+  for(const [i,value] of matches.entries()){
+   const b=document.createElement('button');b.type='button';b.id='lkEmailSuggestion'+i;b.tabIndex=-1;b.setAttribute('role','option');b.setAttribute('aria-selected','false');b.textContent=value;
+   b.addEventListener('mousedown',event=>event.preventDefault());b.addEventListener('click',()=>choose(value));box.append(b);
+  }
+  box.hidden=false;email.setAttribute('aria-expanded','true');highlight(0);
+ }
+ email.addEventListener('input',render);email.addEventListener('focus',render);email.addEventListener('blur',close);
+ email.addEventListener('keydown',e=>{
+  if(box.hidden)return;
+  if(e.key==='Escape'){e.preventDefault();close();}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();highlight(active+(e.key==='ArrowDown'?1:-1));}
+  else if(e.key==='Enter'&&active>=0){e.preventDefault();e.stopPropagation();choose(matches[active]);}
+ });
+ for(const id of ['showLogin','showSignup','showReset','lkSavedEmailSelect','lkClearSavedEmails'])$(id)?.addEventListener('click',close);
+ $('authForm').addEventListener('submit',close);
 })();
 </script>
 </body></html>
