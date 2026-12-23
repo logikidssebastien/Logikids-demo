@@ -436,6 +436,16 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
     <div id="roleNotice" class="role-note">Version de démonstration : les données locales ne sont pas un portail familial sécurisé. N'utilisez que des informations fictives.</div>
   </div>
 </section>
+<section id="adminAbonnements" class="page" aria-label="Abonnements des garderies">
+  <h2>💳 Abonnements</h2>
+  <div class="card">
+    <button type="button" class="action secondary" id="lkSubsBack">← Retour</button>
+    <button type="button" class="action" id="lkSubsRefresh">Actualiser</button>
+    <p class="muted" id="lkSubsStatus" role="status" aria-live="polite">Accès réservé au super-administrateur.</p>
+    <div id="lkSubsList" class="role-grid"></div>
+    <p class="muted tiny">Consultation seulement. Aucun paiement ni changement de forfait depuis cet écran.</p>
+  </div>
+</section>
 <section id="sacSecure" class="page"><h2>🎒 Sac à dos intelligent</h2><div class="card"><p class="hint">Essai sécurisé — dossier fictif Lucas uniquement.</p><form id="lkSacForm" hidden><label>Enfant</label><p>Lucas (test)</p><label>Article</label><select id="lkSacCatalogue"><option value="">Article personnalisé</option></select><input name="article" required maxlength="100" placeholder="Article à apporter"><label>Quantité</label><input name="quantite" type="number" min="1" max="999" value="1" required><label>À apporter le</label><input name="date" type="date" required><label>Précisions</label><input name="note" maxlength="150"><button class="action" type="submit">Envoyer aux parents</button></form><button class="action secondary" type="button" id="lkSacRefresh">Actualiser</button><p id="lkSacStatus" role="status" aria-live="polite"></p><div id="lkSacRows"></div></div></section>
 <section id="journalFamille" class="page" aria-label="Journal familial sécurisé">
   <h2>📖 Journal de mon enfant</h2>
@@ -806,7 +816,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </script>
 <script>
 'use strict';
-const sections=[['carteGarderies','🗺️','Carte des garderies'],['roleAccueil','🛡️','Mon espace'],['accueil','🏠','Tableau de bord'],['enfants','👶','Enfants'],['presences','🟢','Présences'],['presenceSecure','🟢','Présences et absences'],['journal','📖','Journal quotidien'],['journalFamille','📖','Journal de mon enfant'],['sacSecure','🎒','Sac à dos intelligent'],['menus','🍎','Menus et repas'],['parents','👨‍👩‍👧','Parents'],['calendrier','📅','Calendrier'],['depenses','💰','Comptabilité'],['facturation','🧾','Facturation'],['inscriptions','📝','Inscriptions'],['parametres','⚙️','Paramètres'],['contact','💬','Contacts'],['compte','🔐','Compte sécurisé']];
+const sections=[['carteGarderies','🗺️','Carte des garderies'],['roleAccueil','🛡️','Mon espace'],['adminAbonnements','💳','Abonnements'],['accueil','🏠','Tableau de bord'],['enfants','👶','Enfants'],['presences','🟢','Présences'],['presenceSecure','🟢','Présences et absences'],['journal','📖','Journal quotidien'],['journalFamille','📖','Journal de mon enfant'],['sacSecure','🎒','Sac à dos intelligent'],['menus','🍎','Menus et repas'],['parents','👨‍👩‍👧','Parents'],['calendrier','📅','Calendrier'],['depenses','💰','Comptabilité'],['facturation','🧾','Facturation'],['inscriptions','📝','Inscriptions'],['parametres','⚙️','Paramètres'],['contact','💬','Contacts'],['compte','🔐','Compte sécurisé']];
 const cle='logikids_demo_v2',absenceCle='logikids_absences_demo_v1',contactCle='logikids_contact_demo_v1',messCle='logikids_messages_demo_v1',portailCle='logikids_portail_demo_v1',presenceCle='logikids_presences_demo_v1';
 const base=()=>({enfants:[],menus:[],journaux:[],evenements:[],depenses:[],attente:[],alimentation:[]});
 const $=id=>document.getElementById(id),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=n=>new Intl.NumberFormat('fr-CA',{style:'currency',currency:'CAD'}).format(Number(n)||0),uid=()=>String(Date.now())+Math.random().toString(36).slice(2,7),get=f=>Object.fromEntries(new FormData(f)),today=()=>new Date().toLocaleDateString('en-CA');
@@ -832,7 +842,7 @@ $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
  return `<button class="key" type="button" data-page="${id}" aria-current="${id==='accueil'?'page':'false'}">${pictogramme}<span class="nav-label">${label}</span></button>`;
 }).join('');
-function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();window.scrollTo({top:0,behavior:'smooth'})}
+function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();if(id==='adminAbonnements')void lkAdminSubsRefresh();else lkAdminSubsClear();window.scrollTo({top:0,behavior:'smooth'})}
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)ouvrir(b.dataset.page)});
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
@@ -883,26 +893,80 @@ const roleDisplayNames={
 const rolePages={
   verification:['roleAccueil','compte'],
   inconnu:['roleAccueil','compte'],
-  superadmin:['roleAccueil','compte'],
+  superadmin:['roleAccueil','compte','adminAbonnements'],
   responsable:['roleAccueil','carteGarderies','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte','sacSecure','presenceSecure'],
   educatrice:['roleAccueil','carteGarderies','accueil','enfants','presences','facturation','journal','menus','calendrier','contact','compte','sacSecure','presenceSecure'],
   parent:['roleAccueil','carteGarderies','compte','journalFamille','sacSecure','presenceSecure','facturation']
 };
-function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
+function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
-  superadmin:[['🏢','Garderies clientes','Liste et gestion des établissements : interface en préparation.',null],['💳','Abonnements','Suivi des forfaits et de la facturation : interface en préparation.',null],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
+  superadmin:[['🏢','Garderies clientes','Liste des établissements dans le panneau Abonnements.',null],['💳','Abonnements','Consulter les forfaits et statuts des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
   responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['🧾','Facturation','Ententes, heures, parent payeur et factures.','facturation']],
   educatrice:[['🧾','Factures autorisées','Consulter uniquement les factures autorisées.','facturation'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
   parent:[['🧾','Mes factures','Consulter les factures qui vous sont destinées.','facturation'],['🟢','Présences et absences','Consulter et déclarer une absence.','presenceSecure'],['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos intelligent','Consulter les demandes autorisées.','sacSecure']],
   inconnu:[['🔐','Compte sécurisé','Vérifiez auprès de la garderie que votre compte est autorisé.','compte']],
   verification:[['⏳','Vérification en cours','Connexion à Supabase et lecture des autorisations.','compte']]
 };
+// LOGIKIDS — consultation des abonnements, accès vérifié côté serveur.
+// Ne jamais conserver ces résultats dans le navigateur après déconnexion.
+let lkAdminSubsSequence=0;
+function lkAdminSubsClear(){
+  ++lkAdminSubsSequence;
+  $('lkSubsList').replaceChildren();
+  $('lkSubsStatus').textContent='Accès réservé au super-administrateur.';
+  $('lkSubsRefresh').disabled=false;
+}
+async function lkAdminSubsRefresh(){
+  lkAdminSubsClear();
+  const status=$('lkSubsStatus'), list=$('lkSubsList'), refresh=$('lkSubsRefresh');
+  if(roleAccess!=='superadmin' || !$('adminAbonnements').classList.contains('active'))return;
+  if(!sb || !chatUser?.id || roleAccessUser!==chatUser.id){status.textContent='Connexion administrateur non confirmée.';return;}
+  const token=lkAdminSubsSequence, who=chatUser.id;
+  const valid=()=>token===lkAdminSubsSequence && roleAccess==='superadmin' && chatUser?.id===who && roleAccessUser===who && $('adminAbonnements').classList.contains('active');
+  status.textContent='Chargement des abonnements…';
+  refresh.disabled=true;
+  try{
+    const res=await chatTimeout(sb.rpc('logikids_admin_lister_abonnements'),14);
+    if(!valid())return;
+    if(res.error)throw res.error;
+    if(!Array.isArray(res.data))throw new Error('Réponse invalide.');
+    const rows=res.data;
+    const plans={essentiel:'Essentiel',intelligent:'Intelligent',premium_ia:'Premium IA'};
+    const states={essai:'Essai gratuit',actif:'Actif',gratuit:'Gratuit permanent',expire:'Expiré',suspendu:'Suspendu'};
+    for(const r of rows){
+      const card=document.createElement('article'); card.className='role-card';
+      const h=document.createElement('h3'); h.textContent=String(r.garderie||'Garderie');card.append(h);
+      const plan=document.createElement('p');plan.textContent='Forfait : '+(plans[r.forfait]||'Non configuré');card.append(plan);
+      let effective=r.statut;
+      if(['essai','actif'].includes(effective)&&r.expiration&&Date.parse(r.expiration)<=Date.now())effective='expire';
+      const badge=document.createElement('p');badge.className='secure-banner'+(effective==='gratuit'||effective==='actif'||effective==='essai'?' good':' warning');
+      badge.textContent=states[effective]||'Sans abonnement';card.append(badge);
+      const end=document.createElement('p');
+      const cycle=r.cycle==='annuel'?'Annuel':r.cycle==='mensuel'?'Mensuel':'Non configuré';
+      if(effective==='gratuit' && !r.expiration)end.textContent='0,00 $ · Sans expiration';
+      else if(r.expiration){
+        const d=new Date(r.expiration);
+        end.textContent='Expiration : '+(Number.isNaN(d.getTime())?'Indisponible':new Intl.DateTimeFormat('fr-CA',{dateStyle:'medium',timeZone:'America/Toronto'}).format(d))+' · Cycle : '+cycle;
+      }else end.textContent='Cycle : '+cycle;
+      card.append(end);list.append(card);
+    }
+    status.textContent=rows.length?rows.length+' garderie'+(rows.length===1?'':'s')+' affichée'+(rows.length===1?'':'s')+'.':'Aucune garderie enregistrée.';
+  }catch(e){
+    if(!valid())return;
+    list.replaceChildren();
+    status.textContent='Consultation impossible. Vérifiez votre connexion et votre rôle, puis réessayez.';
+  }finally{if(valid())refresh.disabled=false;}
+}
+$('lkSubsBack').addEventListener('click',()=>ouvrir('roleAccueil'));
+$('lkSubsRefresh').addEventListener('click',()=>void lkAdminSubsRefresh());
+
 function roleAccessUpdate(role, detail=''){
   roleAccess=role;
+  lkAdminSubsClear();
   document.body.dataset.accessRole=role;
   const names={demo:'Démonstration',verification:'Vérification du rôle',inconnu:'Rôle non confirmé',superadmin:'Super-administrateur LOGIKIDS',responsable:'Administrateur de garderie',educatrice:'Éducatrice / Personnel autorisé',parent:'Parent'};
   const explanations={
-    superadmin:'Votre compte est identifié comme super-administrateur. La gestion commerciale des garderies sera ajoutée séparément.',
+    superadmin:'Votre compte est identifié comme super-administrateur. Vous pouvez consulter les abonnements des garderies.',
     responsable:'Vous disposez du tableau de gestion de la garderie. Les modules actuels restent des démonstrations locales.',
     educatrice:'Votre espace de travail présente les outils quotidiens; les fonctions de direction sont masquées dans cette version.',
     parent:'Bienvenue sur votre espace parent. Pour le moment, seule la messagerie sécurisée peut utiliser des données réelles.',
@@ -947,10 +1011,10 @@ function roleAccessUpdate(role, detail=''){
 
   document.querySelectorAll('.dashboard-tile[data-go]').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.go);});
   document.querySelectorAll('.masthead-icon[data-go]').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.go);});
-  $('roleNotice').textContent=role==='superadmin'?'Accès de gestion générale en préparation. Ce tableau de bord ne permet pas encore d’administrer les abonnements. Aucune donnée privée des familles n’est présentée.':
+  $('roleNotice').textContent=role==='superadmin'?'Consultation des abonnements activée. La modification des forfaits et les paiements restent en préparation. Aucune donnée privée des familles n’est présentée.':
     'Mode prototype : les modules enfants, journal, présences, facturation et portail parents stockent encore des essais locaux. Seule la messagerie privée a été reliée au service sécurisé. Ne saisissez aucune donnée réelle d’enfant.';
   const visible=document.querySelector('.page.active');
-  if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');window.lkChildrenSecureSync?.();
+  if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');else if(visible?.id==='adminAbonnements'&&role==='superadmin')void lkAdminSubsRefresh();window.lkChildrenSecureSync?.();
 }
 $('roleCards').addEventListener('click',e=>{const b=e.target.closest('[data-role-target]');if(b)ouvrir(b.dataset.roleTarget);});
 async function roleAccessResolve(user){
@@ -1949,6 +2013,7 @@ async function initSecureService(){
  try{
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((event)=>{
+    if(event==='SIGNED_OUT')lkAdminSubsClear();
     if(event==='PASSWORD_RECOVERY'){$('recoverCard').classList.remove('hidden');ouvrir('compte');authStatus('Choisis ton nouveau mot de passe dans le formulaire.','good');}
     if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){clearTimeout(authEventTimer);authEventTimer=setTimeout(()=>refreshAuthUI(),180);}
   });
