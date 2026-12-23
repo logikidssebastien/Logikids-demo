@@ -425,7 +425,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </aside>
 <div class="workspace">
 <main>
-<div class="hint"><strong>Prototype en cours de développement :</strong> les modules enfants, journal, photos, dépenses et Portail parents restent des démonstrations locales. Même après la connexion Supabase, <strong>ces modules ne sont PAS encore sécurisés ni synchronisés</strong>. Utilisez des renseignements et photos fictifs. Seule la messagerie privée actuellement testée utilise Supabase. Les quatre interfaces sont en cours de mise en place : aucune donnée réelle d’enfant ne doit être saisie dans les autres modules.</div>
+<div class="hint"><strong>Prototype en cours de développement :</strong> Plusieurs registres sont désormais reliés à Supabase après connexion, mais le logiciel reste en cours de validation. Les espaces non raccordés sont des démonstrations locales. <strong>Utilisez uniquement des renseignements, des dépenses et des photos fictifs pendant les essais.</strong></div>
 <section id="carteGarderies" class="page" aria-label="Carte des garderies"><h2>🗺️ Carte des garderies</h2><div class="card"><button type="button" id="lkCarteRefresh">Actualiser</button><p id="lkCarteStatus" role="status"></p><div id="lkCarteList" class="role-grid"></div><h3 class="lk-map-heading">📍 Carte des places disponibles</h3><p class="lk-map-explanation">Les chiffres sur les repères indiquent le nombre de places actuellement disponibles par garderie. Les groupes de repères indiquent le nombre de garderies regroupées.</p><div id="lkCarteMap" style="height:420px;border-radius:12px;margin-top:12px"></div><p>🟢 Places disponibles · 🔴 Complet</p><div id="lkCartePrivate" class="role-grid"></div></div></section>
 <section id="roleAccueil" class="page" aria-label="Espace selon votre rôle">
   <h2 id="roleTitle">🔐 Mon espace LOGIKIDS</h2>
@@ -640,7 +640,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="card module-parent" id="module-activites"><h3 class="module-title">🏡 Activités à poursuivre à la maison</h3><form id="formActiviteMaison"><label>Titre de l'activité</label><input name="titre" required maxlength="100" placeholder="Ex. : Chercher 5 objets de couleur bleue"><label>Consignes pour la famille (simulation)</label><textarea name="consignes" required maxlength="900"></textarea><label>Âge conseillé</label><select name="age"><option>0 à 2 ans</option><option>2 à 3 ans</option><option>3 à 5 ans</option><option>Tous les âges</option></select><button class="action">Ajouter une activité</button></form><div id="activitesParent"></div></div>
 </section>
 <section id="calendrier" class="page"><h2>📅 Calendrier</h2><div class="card"><form id="formEvenement"><label>Date</label><input name="date" type="date" required><label>Événement</label><input name="titre" required maxlength="120"><button class="action">Ajouter l'événement</button></form></div><div class="card"><h3>Événements</h3><div id="listeEvenements"></div></div></section>
-<section id="depenses" class="page"><h2>💰 Comptabilité et dépenses</h2><div class="hint">Saisie manuelle pour le prototype. La lecture automatique des factures et l'export fiscal ne sont pas connectés.</div><div class="card"><form id="formDepense"><label>Date</label><input type="date" name="date" required><label>Fournisseur</label><input name="fournisseur" required><label>Catégorie</label><select name="categorie"><option>Alimentation</option><option>Entretien</option><option>Matériel éducatif</option><option>Autres dépenses</option></select><label>Montant ($ CA)</label><input name="montant" type="number" min="0" step="0.01" required><button class="action">Enregistrer la dépense</button></form></div><div class="card"><h3>Totaux cumulés</h3><div id="totauxDepenses"></div><h3>Historique</h3><div id="listeDepenses"></div></div></section>
+<section id="depenses" class="page"><h2>💰 Comptabilité et dépenses</h2><div class="hint">Démonstration locale : les dépenses de cet espace ne sont pas transférées à Supabase. Utilisez uniquement des dépenses fictives.</div><div class="card"><form id="formDepense"><label>Date</label><input type="date" name="date" required><label>Fournisseur</label><input name="fournisseur" required><label>Catégorie</label><select name="categorie"><option>Alimentation</option><option>Entretien</option><option>Matériel éducatif</option><option>Autres dépenses</option></select><label>Montant ($ CA)</label><input name="montant" type="number" min="0" step="0.01" required><button class="action">Enregistrer la dépense</button></form></div><div class="card"><h3>Totaux cumulés</h3><div id="totauxDepenses"></div><h3>Historique</h3><div id="listeDepenses"></div></div></section>
 <section id="inscriptions" class="page"><h2>📝 Inscriptions et liste d'attente</h2><div class="card"><form id="formAttente"><label>Nom fictif</label><input name="nom" required><label>Statut</label><select name="statut"><option>En attente</option><option>À contacter</option><option>Place offerte</option></select><label>Notes facultatives</label><textarea name="notes"></textarea><button class="action">Ajouter à la liste</button></form></div><div class="card" id="listeAttente"></div></section>
 <section id="parametres" class="page"><h2>⚙️ Paramètres</h2><div class="card"><h3>Prototype LOGIKIDS</h3><p>Version locale gratuite. Les données de démonstration restent dans ce navigateur. Un compte parent réel et une base de données sécurisée seront nécessaires avant de travailler avec des renseignements réels.</p><button class="action secondary" id="exporter" type="button">Exporter les données de démonstration (JSON)</button></div></section>
 <section id="contact" class="page"><h2>💬 Contacts et messagerie</h2>
@@ -3356,6 +3356,177 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  });
  for(const id of ['showLogin','showSignup','showReset','lkSavedEmailSelect','lkClearSavedEmails'])$(id)?.addEventListener('click',close);
  $('authForm').addEventListener('submit',close);
+})();
+</script>
+<style>
+#lkExpensesSecure[hidden],#lkExpensePager[hidden]{display:none!important}
+body[data-access-role]:not([data-access-role="demo"]) #depenses > .hint,
+body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkExpensesSecure){display:none!important}
+#lkExpenseFields{border:0;padding:0;margin:0;min-width:0}
+#lkExpenseFields[disabled]{opacity:.65}
+#lkExpenseStatus{min-height:1.5em;margin:10px 0;font-weight:650}
+#lkExpenseStatus[data-state="ok"]{color:#17633c}
+#lkExpenseStatus[data-state="error"]{color:#9b2525}
+.lk-expense-total{display:block;font-size:22px;color:#153967;margin-bottom:10px}
+.lk-expense-chips,.lk-expense-pager{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.lk-expense-pager{justify-content:center;margin:14px 0}
+#lkExpenseRows .item p{margin:5px 0;overflow-wrap:anywhere}
+#lkExpenseRows .item strong{overflow-wrap:anywhere}
+</style>
+<script>
+/* LOGIKIDS — dépenses de direction, Supabase, pagination et totaux serveur. */
+(()=>{
+ const section=$('depenses');
+ if(!section)return;
+ const card=document.createElement('div');
+ card.className='card';card.id='lkExpensesSecure';card.hidden=true;
+ card.innerHTML=`
+ <h3>Comptabilité — Dépenses</h3>
+ <p class="muted">Registre réservé à la direction. Utilisez uniquement des dépenses fictives pendant les essais.</p>
+ <label for="lkExpenseGarden">Garderie</label>
+ <select id="lkExpenseGarden" disabled><option value="">Choisir une garderie</option></select>
+ <form id="lkExpenseForm">
+ <fieldset id="lkExpenseFields" disabled>
+ <label for="lkExpenseDate">Date</label><input id="lkExpenseDate" name="jour" type="date" required>
+ <label for="lkExpenseSupplier">Fournisseur</label><input id="lkExpenseSupplier" name="fournisseur" maxlength="200" required>
+ <label for="lkExpenseCategory">Catégorie</label><select id="lkExpenseCategory" name="categorie" required>
+ <option>Alimentation</option><option>Entretien</option><option>Matériel éducatif</option><option>Autres dépenses</option></select>
+ <label for="lkExpenseAmount">Montant ($ CA)</label><input id="lkExpenseAmount" name="montant" type="number" min="0.01" max="9999999999.99" step="0.01" required>
+ <button type="submit" class="action" id="lkExpenseSave">Enregistrer la dépense</button>
+ </fieldset></form>
+ <p id="lkExpenseStatus" class="lk-expense-status" role="status" aria-live="polite"></p>
+ <button class="action secondary" id="lkExpenseReload" type="button">Actualiser</button>
+ <h3>Totaux cumulés</h3><div id="lkExpenseTotals" aria-live="polite"></div>
+ <h3>Historique des dépenses</h3><div id="lkExpenseRows"></div>
+ <div id="lkExpensePager" class="lk-expense-pager" hidden>
+ <button type="button" class="action secondary" id="lkExpensePrev">Précédent</button>
+ <span id="lkExpensePage"></span>
+ <button type="button" class="action secondary" id="lkExpenseNext">Suivant</button>
+ </div>
+ <p class="muted">La modification, l'annulation, les pièces justificatives et la lecture automatique des factures seront ajoutées séparément.</p>`;
+ section.append(card);
+ const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
+ const categories=['Alimentation','Entretien','Matériel éducatif','Autres dépenses'];
+ const ctx=()=>sb&&chatUser?.id&&roleAccess==='responsable'?chatUser.id:'';
+ const visible=()=>section.classList.contains('active');
+ const localDate=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;};
+ let key='',seen=false,seq=0,busy=false,saving=false,ready=false,permitted=[],page=0,count=0;
+ const pageSize=10;
+ const moneyFmt=new Intl.NumberFormat('fr-CA',{style:'currency',currency:'CAD'});
+ const fmt=v=>moneyFmt.format(v);
+ const add=(parent,tag,value,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value;parent.append(el);return el;};
+ function msg(t,state='pending'){status.textContent=t;status.dataset.state=state;}
+ function controls(){
+  const chosen=permitted.includes(garden.value);
+  garden.disabled=busy||saving||!permitted.length;
+  fields.disabled=busy||saving||!ready||!chosen;
+  save.disabled=fields.disabled;
+  reload.disabled=busy||saving;
+  prev.disabled=busy||saving||page===0;
+  next.disabled=busy||saving||(page+1)*pageSize>=count;
+ }
+ const current=(k,n)=>ctx()===k&&key===k&&seq===n&&visible();
+ function cleanForm(){form.reset();date.value=localDate();}
+ function clearData(){ready=false;count=0;totals.replaceChildren();rows.replaceChildren();pager.hidden=true;controls();}
+ function reset(){
+  seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
+  garden.replaceChildren(new Option('Choisir une garderie',''));
+  cleanForm();clearData();msg('');controls();
+ }
+ function display(result,summary){
+  if(!Array.isArray(result)||!Array.isArray(summary))throw Error('Réponse non confirmée');
+  const byCat=new Map();let grand=0;count=0;
+  for(const r of summary){
+   const total=Number(r.total),n=Number(r.nombre);
+   if(!categories.includes(r.categorie)||byCat.has(r.categorie)||!Number.isFinite(total)||total<0||!Number.isSafeInteger(n)||n<1)throw Error('Totaux non confirmés');
+   byCat.set(r.categorie,total);grand+=total;count+=n;
+  }
+  totals.replaceChildren();add(totals,'strong','Total : '+fmt(grand),'lk-expense-total');
+  const chips=document.createElement('div');chips.className='lk-expense-chips';totals.append(chips);
+  for(const c of categories){if(byCat.has(c))add(chips,'span',c+' : '+fmt(byCat.get(c)),'pill');}
+  rows.replaceChildren();
+  for(const r of result){
+   if(r.garderie_id!==garden.value||!categories.includes(r.categorie)||typeof r.fournisseur!=='string'||!Number.isFinite(Number(r.montant)))throw Error('Historique non confirmé');
+   const item=document.createElement('div');item.className='item';
+   add(item,'strong',r.fournisseur);add(item,'p',r.date_depense+' — '+r.categorie);
+   add(item,'strong',fmt(Number(r.montant)));rows.append(item);
+  }
+  if(!result.length)add(rows,'p',count?'L’historique a changé. Actualisez pour revenir à la première page.':'Aucune dépense enregistrée.','muted');
+  pageLabel.textContent='Page '+(page+1)+' sur '+Math.max(1,Math.ceil(count/pageSize));
+  pager.hidden=count<=pageSize&&page===0;
+  ready=true;
+ }
+ async function readGarden(k,n,gid){
+  if(!gid){msg('Choisissez une garderie.');return;}
+  const [hist,sum]=await Promise.all([
+   chatTimeout(sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,cree_le').eq('garderie_id',gid).order('date_depense',{ascending:false}).order('cree_le',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize-1),12),
+   chatTimeout(sb.rpc('lk_totaux_depenses',{p_garderie_id:gid}),12)
+  ]);
+  if(!current(k,n)||garden.value!==gid)return;
+  if(hist.error||sum.error)throw Error('Impossible de confirmer les dépenses et les totaux.');
+  display(hist.data,sum.data);msg(count===1?'1 dépense enregistrée.':count+' dépenses enregistrées.','ok');
+ }
+ async function refresh(preferred=garden.value,requestedPage=0,restoreNotice=''){
+  const k=ctx();
+  if(!k||!visible()||busy||saving)return;
+  const n=++seq;busy=true;page=requestedPage;clearData();msg('Chargement des dépenses…');controls();
+  try{
+   const [m,a]=await Promise.all([
+    chatTimeout(sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',k),12),
+    chatTimeout(sb.from('daycare_memberships').select('daycare_id,active').eq('user_id',k).eq('active',true),12)
+   ]);
+   if(!current(k,n))return;
+   if(m.error||a.error)throw Error('Autorisations non confirmées.');
+   const active=new Set((a.data||[]).filter(r=>r.active===true).map(r=>r.daycare_id));
+   const allowed=[...new Set((m.data||[]).filter(r=>r.role==='responsable'&&active.has(r.garderie_id)).map(r=>r.garderie_id))];
+   permitted=[];garden.replaceChildren(new Option('Choisir une garderie',''));
+   if(!allowed.length){msg('Aucune garderie autorisée.','error');return;}
+   const g=await chatTimeout(sb.from('garderies').select('id,nom').in('id',allowed),12);
+   if(!current(k,n))return;
+   if(g.error)throw Error('Liste des garderies indisponible.');
+   const choices=(g.data||[]).filter(r=>allowed.includes(r.id)&&typeof r.nom==='string'&&r.nom.trim()).sort((x,y)=>x.nom.localeCompare(y.nom,'fr-CA'));
+   permitted=choices.map(r=>r.id);
+   garden.replaceChildren(new Option('Choisir une garderie',''),...choices.map(r=>new Option(choices.filter(x=>x.nom===r.nom).length>1?r.nom+' ('+r.id.slice(0,8)+')':r.nom,r.id)));
+   if(permitted.includes(preferred))garden.value=preferred;
+   else if(choices.length===1)garden.value=choices[0].id;
+   if(!permitted.length){msg('Aucune garderie autorisée visible.','error');return;}
+   await readGarden(k,n,garden.value);
+   if(current(k,n)&&restoreNotice&&ready)msg(restoreNotice,'ok');
+  }catch(e){if(current(k,n)){clearData();msg(e.message||'Lecture impossible. Actualisez avant de continuer.','error');}}
+  finally{if(current(k,n)){busy=false;controls();}}
+ }
+ garden.addEventListener('change',()=>{cleanForm();void refresh(garden.value);});
+ reload.addEventListener('click',()=>{cleanForm();void refresh();});
+ prev.addEventListener('click',()=>{if(page>0)void refresh(garden.value,page-1);});
+ next.addEventListener('click',()=>{if((page+1)*pageSize<count)void refresh(garden.value,page+1);});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const k=ctx(),gid=garden.value,n=seq;
+  if(!k||!current(k,n)||!ready||busy||saving||!permitted.includes(gid)||!form.reportValidity())return;
+  const name=supplier.value.trim(),value=amount.valueAsNumber,cat=category.value,day=date.value;
+  if(!name||name.length>200||!categories.includes(cat)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(value)||value<=0||value>9999999999.99){msg('Vérifiez les champs de la dépense.','error');return;}
+  saving=true;controls();msg('Enregistrement en cours…');
+  try{
+   const result=await chatTimeout(sb.from('logikids_depenses').insert({garderie_id:gid,date_depense:day,fournisseur:name,categorie:cat,montant:value}).select('id').single(),12);
+   if(!current(k,n))return;
+   if(result.error||!result.data?.id)throw Error('Enregistrement non confirmé.');
+   saving=false;cleanForm();
+   lkToast('Dépense enregistrée avec succès.',true);
+   await refresh(gid,0,'✓ Dépense enregistrée avec succès.');
+  }catch(e){
+   if(current(k,n)){saving=false;ready=false;msg('Enregistrement non confirmé. Actualisez et vérifiez l’historique avant de réessayer pour éviter un doublon.','error');controls();}
+  }finally{if(current(k,n)){saving=false;controls();}}
+ });
+ function sync(){
+  const k=ctx(),v=visible(),changed=k!==key;
+  card.hidden=!k;
+  if(changed||(!v&&seen)){key=k;reset();}
+  if(k&&v&&(changed||!seen))void refresh();
+  seen=v;
+ }
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ new MutationObserver(sync).observe(section,{attributes:true,attributeFilter:['class']});
+ setInterval(sync,1000);sync();
 })();
 </script>
 </body></html>
