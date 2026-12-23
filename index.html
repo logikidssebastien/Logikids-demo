@@ -3392,7 +3392,11 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 #lkPhotoStatus{font-weight:650;overflow-wrap:anywhere}
 #lkPhotoStatus[data-state="error"]{color:#9b2525}
 #lkPhotoStatus[data-state="ok"]{color:#17633c}
-#lkExpenseRows img.lk-expense-photo-preview{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:10px 0}
+#lkExpenseRows .lk-expense-photo-frame{display:block;position:relative;width:fit-content;max-width:100%;margin:12px 0;overflow:visible}
+#lkExpenseRows img.lk-expense-photo-preview{display:block;max-width:100%;max-height:340px;width:auto;height:auto;object-fit:contain;margin:0;border:1px solid #cbd9e7;border-radius:9px}
+#lkExpenseRows button.lk-expense-photo-close{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:38px;height:38px;min-width:38px;padding:0;margin:0;border:2px solid white;border-radius:50%;background:#173a6e;color:white;font-size:27px;font-weight:800;line-height:1;cursor:pointer;box-shadow:0 2px 7px #0005}
+#lkExpenseRows button.lk-expense-photo-close:hover{background:#9b2525}
+#lkExpenseRows button.lk-expense-photo-close:focus-visible{outline:3px solid #c99b42;outline-offset:2px}
 
 
 </style>
@@ -3774,19 +3778,33 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    add(item,'strong',fmt(Number(r.montant)));
    if(typeof r.photo_path==='string'&&r.photo_path.startsWith(r.garderie_id+'/')){
     const view=add(item,'button','Voir la photo','action secondary lk-expense-view-photo');view.type='button';view.disabled=true;
+    view.setAttribute('aria-expanded','false');
+    let frame=null,opening=false;
+    const closePhoto=()=>{
+     if(!frame)return;
+     const img=frame.querySelector('img');if(img)img.removeAttribute('src');
+     frame.remove();frame=null;
+     view.textContent='Voir la photo';view.setAttribute('aria-expanded','false');
+     if(item.isConnected&&!view.disabled)view.focus();
+    };
     view.addEventListener('click',async()=>{
      const k=ctx(),n=seq,gid=garden.value;
-     if(view.disabled||!current(k,n)||gid!==r.garderie_id)return;
-     view.disabled=true;
+     if(view.disabled||opening||!current(k,n)||gid!==r.garderie_id)return;
+     if(frame){closePhoto();return;}
+     opening=true;view.disabled=true;
      try{
       const result=await chatTimeout(sb.storage.from('logikids-factures-depenses').createSignedUrl(r.photo_path,60),12);
-      if(!current(k,n)||garden.value!==gid)return;
+      if(!current(k,n)||garden.value!==gid||!item.isConnected)return;
       if(result.error||!result.data?.signedUrl)throw Error('Photo indisponible');
-      let img=item.querySelector('img.lk-expense-photo-preview');
-      if(!img){img=document.createElement('img');img.className='lk-expense-photo-preview';img.alt='Photo justificative de la dépense';item.append(img);}
+      frame=document.createElement('div');frame.className='lk-expense-photo-frame';
+      const img=document.createElement('img');img.className='lk-expense-photo-preview';img.alt='Photo justificative de la dépense';
+      const close=add(frame,'button','×','lk-expense-photo-close');close.type='button';close.title='Fermer la photo';close.setAttribute('aria-label','Fermer la photo');
+      close.addEventListener('click',closePhoto);
+      frame.prepend(img);item.append(frame);
+      view.textContent='Masquer la photo';view.setAttribute('aria-expanded','true');
       img.src=result.data.signedUrl;
      }catch(e){if(current(k,n))msg('Photo indisponible.','error');}
-     finally{if(current(k,n))controls();}
+     finally{opening=false;if(current(k,n))controls();}
     });
    }
    if(r.annule_le!==null){
