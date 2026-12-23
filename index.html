@@ -3379,6 +3379,16 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 #lkExpenseRows .lk-expense-archived-label{font-weight:750;color:#4c627d}
 .lk-expense-archive-toggle{display:flex;align-items:center;gap:7px;margin:10px 0}
 .lk-expense-archive-toggle input{width:auto;flex:none}
+#lkExpensePhoto[hidden],#lkPhotoReview[hidden],#lkPhotoPreview[hidden],#lkPhotoCamera[hidden],#lkPhotoImport[hidden]{display:none!important}
+#lkExpensePhoto{border:1px solid #d1dfed;background:#f5f8fc;border-radius:12px;padding:15px;margin:15px 0 20px}
+#lkExpensePhoto h4{margin:0 0 8px;color:#173a6e;font-size:17px}
+#lkExpensePhoto .lk-photo-actions{display:flex;flex-wrap:wrap;gap:9px;margin:10px 0}
+#lkPhotoPreview{display:block;max-width:100%;max-height:200px;object-fit:contain;border:1px solid #d1dfed;border-radius:8px;margin:8px 0}
+#lkPhotoReview{margin-top:12px;border-top:1px solid #cbd9e7;padding-top:12px}
+#lkPhotoStatus{font-weight:650;overflow-wrap:anywhere}
+#lkPhotoStatus[data-state="error"]{color:#9b2525}
+#lkPhotoStatus[data-state="ok"]{color:#17633c}
+#lkExpenseRows img.lk-expense-photo-preview{display:block;max-width:100%;max-height:340px;object-fit:contain;margin:10px 0}
 
 
 </style>
@@ -3394,6 +3404,29 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <p class="muted">Registre réservé à la direction. Utilisez uniquement des dépenses fictives pendant les essais.</p>
  <label for="lkExpenseGarden">Garderie</label>
  <select id="lkExpenseGarden" disabled><option value="">Choisir une garderie</option></select>
+ <div id="lkExpensePhoto" hidden>
+ <h4>📷 Photographier une facture</h4>
+ <p class="muted">MODE TEST — Utilisez uniquement une facture fictive. Les données proposées sont simulées, pas lues sur la photo. Une analyse consomme une unité du forfait même sans confirmation.</p>
+ <input id="lkPhotoCamera" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden>
+ <input id="lkPhotoImport" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+ <div class="lk-photo-actions">
+ <button id="lkPhotoTake" class="action" type="button">Prendre une photo</button>
+ <button id="lkPhotoChoose" class="action secondary" type="button">Importer une photo</button>
+ </div>
+ <img id="lkPhotoPreview" alt="Aperçu de la facture fictive" hidden>
+ <p id="lkPhotoFilename" class="muted"></p>
+ <div class="lk-photo-actions"><button id="lkPhotoAnalyze" class="action" type="button" disabled>Analyser (simulation)</button><button id="lkPhotoClear" class="action secondary" type="button" disabled>Nouvelle facture</button></div>
+ <p id="lkPhotoQuota" class="muted"></p>
+ <form id="lkPhotoReview" hidden>
+ <strong>Vérifier et corriger les informations simulées</strong>
+ <label for="lkPhotoDate">Date</label><input id="lkPhotoDate" type="date" required>
+ <label for="lkPhotoSupplier">Fournisseur</label><input id="lkPhotoSupplier" maxlength="200" required>
+ <label for="lkPhotoCategory">Catégorie</label><select id="lkPhotoCategory" required><option>Alimentation</option><option>Entretien</option><option>Matériel éducatif</option><option>Autres dépenses</option></select>
+ <label for="lkPhotoAmount">Montant total ($ CA)</label><input id="lkPhotoAmount" type="number" min="0.01" max="999999999.99" step="0.01" required>
+ <button class="action" id="lkPhotoConfirm" type="submit">Confirmer et ajouter aux dépenses</button>
+ </form>
+ <p id="lkPhotoStatus" role="status" aria-live="polite"></p>
+ </div>
  <form id="lkExpenseForm">
  <fieldset id="lkExpenseFields" disabled>
  <label for="lkExpenseDate">Date</label><input id="lkExpenseDate" name="jour" type="date" required>
@@ -3412,10 +3445,103 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <span id="lkExpensePage"></span>
  <button type="button" class="action secondary" id="lkExpenseNext">Suivant</button>
  </div>
- <p class="muted">Les dépenses annulées sont exclues des totaux. Le bouton Supprimer les range dans les archives sans effacer leur trace. Les pièces justificatives et leur lecture automatique seront ajoutées séparément.</p>`;
+ <p class="muted">Les dépenses annulées sont exclues des totaux. Le bouton Supprimer les range dans les archives sans effacer leur trace. La photographie et la confirmation sont en simulation pour la garderie de test. La lecture réelle par IA sera ajoutée plus tard.</p>`;
  section.append(card);
  const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
  const archives=$('lkExpenseShowArchives');
+ const photoPanel=$('lkExpensePhoto'),photoCam=$('lkPhotoCamera'),photoImport=$('lkPhotoImport'),photoTake=$('lkPhotoTake'),photoChoose=$('lkPhotoChoose'),photoPreview=$('lkPhotoPreview'),photoFilename=$('lkPhotoFilename'),photoAnalyze=$('lkPhotoAnalyze'),photoClear=$('lkPhotoClear'),photoReview=$('lkPhotoReview'),photoDate=$('lkPhotoDate'),photoSupplier=$('lkPhotoSupplier'),photoCategory=$('lkPhotoCategory'),photoAmount=$('lkPhotoAmount'),photoConfirm=$('lkPhotoConfirm'),photoStatus=$('lkPhotoStatus'),photoQuota=$('lkPhotoQuota');
+ const photoTest='9b81b14d-2243-4878-91cf-e450ec2ec426';
+ let photoFile=null,photoUrl='',photoId='',photoAnalyzed=false;
+ function photoMsg(t,state='pending'){photoStatus.textContent=t;photoStatus.dataset.state=state;}
+ function clearPhoto(clearQuota=false){
+  if(photoUrl)URL.revokeObjectURL(photoUrl);
+  photoUrl='';photoFile=null;photoId='';photoAnalyzed=false;
+  photoCam.value='';photoImport.value='';photoPreview.hidden=true;photoPreview.removeAttribute('src');
+  photoFilename.textContent='';photoReview.reset();photoReview.hidden=true;photoMsg('');
+  if(clearQuota)photoQuota.textContent='';
+ }
+ function photoControls(){
+  const allowed=!!ctx()&&visible()&&permitted.includes(garden.value)&&garden.value===photoTest;
+  const blocked=!allowed||!ready||busy||saving;
+  photoPanel.hidden=!allowed;
+  photoCam.disabled=photoImport.disabled=photoTake.disabled=photoChoose.disabled=blocked||!!photoId;
+  photoAnalyze.disabled=blocked||!photoFile||photoAnalyzed;
+  photoClear.disabled=blocked||!photoFile;
+  photoConfirm.disabled=blocked||!photoAnalyzed;
+  for(const el of [photoDate,photoSupplier,photoCategory,photoAmount])el.disabled=blocked||!photoAnalyzed;
+ }
+ async function photoRequest(payload){
+  const r=await chatTimeout(sb.functions.invoke('swift-function',{body:payload}),45);
+  if(r.error){
+   let message='Opération non confirmée. Réessayez avec la même demande ou actualisez.';
+   try{const body=await r.error.context?.json();if(body?.erreur&&typeof body.erreur==='string')message=body.erreur;}catch{}
+   throw Error(message);
+  }
+  if(!r.data||r.data.simulation!==true)throw Error('Réponse de simulation non confirmée.');
+  return r.data;
+ }
+ function photoSelect(input){
+  if(busy||saving||!ready||garden.value!==photoTest||!permitted.includes(photoTest)||!ctx()||!visible()||photoId)return;
+  const f=input.files?.[0];if(!f)return;
+  clearPhoto();
+  if(f.size>8*1024*1024||f.size<12||!['image/jpeg','image/png','image/webp'].includes(f.type)){
+   photoMsg('Choisissez une image JPEG, PNG ou WebP de 8 Mo maximum.','error');photoControls();return;
+  }
+  photoFile=f;photoUrl=URL.createObjectURL(f);photoPreview.src=photoUrl;photoPreview.hidden=false;
+  photoFilename.textContent=f.name;photoMsg('Photo prête pour la simulation.');photoControls();
+ }
+ photoTake.addEventListener('click',()=>photoCam.click());
+ photoChoose.addEventListener('click',()=>photoImport.click());
+ photoCam.addEventListener('change',()=>photoSelect(photoCam));
+ photoImport.addEventListener('change',()=>photoSelect(photoImport));
+ photoClear.addEventListener('click',()=>{
+  if(busy||saving)return;
+  if(photoId&&!window.confirm('Abandonner cette demande de test ? Une analyse déjà réservée peut rester comptée dans le quota.'))return;
+  clearPhoto();photoControls();
+ });
+ photoAnalyze.addEventListener('click',async()=>{
+  const k=ctx(),n=seq;
+  if(!k||!current(k,n)||!ready||busy||saving||garden.value!==photoTest||!permitted.includes(photoTest)||!photoFile||photoAnalyzed)return;
+  if(!photoId)photoId=crypto.randomUUID();
+  const id=photoId,p=new FormData();
+  p.append('action','analyser');p.append('garderie_id',photoTest);p.append('analyse_id',id);p.append('photo',photoFile);
+  saving=true;controls();photoMsg('Simulation en cours…');
+  try{
+   const r=await photoRequest(p);
+   if(!current(k,n)||garden.value!==photoTest||photoId!==id)return;
+   if(r.id!==id||!['analysee','confirmee'].includes(r.statut))throw Error('Analyse non confirmée.');
+   if(r.quota&&Number.isSafeInteger(Number(r.quota.utilisees))&&r.quota.utilisees!==undefined){
+    const limit=r.quota.limite===null?'illimité':String(r.quota.limite);
+    photoQuota.textContent='Analyses utilisées ce mois : '+r.quota.utilisees+' / '+limit;
+   }
+   if(r.statut==='confirmee'){
+    clearPhoto();saving=false;controls();await refresh(photoTest,0,'✓ Facture déjà comptabilisée.');return;
+   }
+   const v=r.resultat;
+   if(v?.simulation!==true||typeof v.fournisseur!=='string'||!categories.includes(v.categorie)||!/^\d{4}-\d{2}-\d{2}$/.test(v.date_depense)||!Number.isFinite(Number(v.montant)))throw Error('Résultat de simulation invalide.');
+   photoDate.value=v.date_depense;photoSupplier.value=v.fournisseur;photoCategory.value=v.categorie;photoAmount.value=String(v.montant);
+   photoAnalyzed=true;photoReview.hidden=false;photoMsg('✓ Simulation prête. Vérifiez puis confirmez.','ok');
+  }catch(e){if(current(k,n)&&photoId===id)photoMsg(e.message||'Analyse non confirmée.','error');}
+  finally{if(current(k,n)){saving=false;controls();}}
+ });
+ photoReview.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const k=ctx(),n=seq,id=photoId;
+  if(!k||!current(k,n)||!ready||busy||saving||garden.value!==photoTest||!permitted.includes(photoTest)||!photoAnalyzed||!id||!photoReview.reportValidity())return;
+  const p=new FormData();
+  p.append('action','confirmer');p.append('garderie_id',photoTest);p.append('analyse_id',id);
+  p.append('date_depense',photoDate.value);p.append('fournisseur',photoSupplier.value.trim());
+  p.append('categorie',photoCategory.value);p.append('montant',photoAmount.valueAsNumber.toFixed(2));
+  saving=true;controls();photoMsg('Confirmation en cours…');
+  try{
+   const r=await photoRequest(p);
+   if(!current(k,n)||garden.value!==photoTest||photoId!==id)return;
+   if(r.statut!=='confirmee'||typeof r.depense_id!=='string')throw Error('Confirmation non reçue.');
+   clearPhoto();saving=false;controls();lkToast('Facture test comptabilisée.',true);
+   await refresh(photoTest,0,'✓ Facture test comptabilisée. Les totaux sont mis à jour.');
+  }catch(e){if(current(k,n)&&photoId===id)photoMsg(e.message||'Confirmation non reçue. Réessayez avec la même demande.','error');}
+  finally{if(current(k,n)){saving=false;controls();}}
+ });
  const categories=['Alimentation','Entretien','Matériel éducatif','Autres dépenses'];
  const ctx=()=>sb&&chatUser?.id&&roleAccess==='responsable'?chatUser.id:'';
  const visible=()=>section.classList.contains('active');
@@ -3435,7 +3561,8 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   prev.disabled=busy||saving||page===0;
   next.disabled=busy||saving||(page+1)*pageSize>=count;
   archives.disabled=busy||saving||!chosen;
-  for(const button of rows.querySelectorAll(".lk-expense-cancel,.lk-expense-archive"))button.disabled=busy||saving||!ready;
+  for(const button of rows.querySelectorAll(".lk-expense-cancel,.lk-expense-archive,.lk-expense-view-photo"))button.disabled=busy||saving||!ready;
+  photoControls();
  }
  const current=(k,n)=>ctx()===k&&key===k&&seq===n&&visible();
  function cleanForm(){form.reset();date.value=localDate();}
@@ -3443,7 +3570,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  function reset(){
   seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
   garden.replaceChildren(new Option('Choisir une garderie',''));
-  archives.checked=false;cleanForm();clearData();msg('');controls();
+  archives.checked=false;cleanForm();clearPhoto(true);clearData();msg('');controls();
  }
  function display(result,summary,historyCount){
   if(!Array.isArray(result)||!Array.isArray(summary)||!Number.isSafeInteger(historyCount)||historyCount<0)throw Error('Réponse non confirmée');
@@ -3463,6 +3590,23 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    const item=document.createElement('div');item.className='item';
    add(item,'strong',r.fournisseur);add(item,'p',r.date_depense+' — '+r.categorie);
    add(item,'strong',fmt(Number(r.montant)));
+   if(typeof r.photo_path==='string'&&r.photo_path.startsWith(r.garderie_id+'/')){
+    const view=add(item,'button','Voir la photo','action secondary lk-expense-view-photo');view.type='button';view.disabled=true;
+    view.addEventListener('click',async()=>{
+     const k=ctx(),n=seq,gid=garden.value;
+     if(view.disabled||!current(k,n)||gid!==r.garderie_id)return;
+     view.disabled=true;
+     try{
+      const result=await chatTimeout(sb.storage.from('logikids-factures-depenses').createSignedUrl(r.photo_path,60),12);
+      if(!current(k,n)||garden.value!==gid)return;
+      if(result.error||!result.data?.signedUrl)throw Error('Photo indisponible');
+      let img=item.querySelector('img.lk-expense-photo-preview');
+      if(!img){img=document.createElement('img');img.className='lk-expense-photo-preview';img.alt='Photo justificative de la dépense';item.append(img);}
+      img.src=result.data.signedUrl;
+     }catch(e){if(current(k,n))msg('Photo indisponible.','error');}
+     finally{if(current(k,n))controls();}
+    });
+   }
    if(r.annule_le!==null){
     const cancelledDate=new Date(r.annule_le);
     if(typeof r.annule_le!=='string'||!Number.isFinite(cancelledDate.getTime())||typeof r.motif_annulation!=='string'||!r.motif_annulation.trim())throw Error('Annulation non confirmée');
@@ -3492,7 +3636,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  }
  async function readGarden(k,n,gid){
   if(!gid){msg('Choisissez une garderie.');return;}
-  let query=sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,cree_le,annule_le,motif_annulation,archivee,archive_le',{count:'exact'}).eq('garderie_id',gid);
+  let query=sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,cree_le,annule_le,motif_annulation,archivee,archive_le,photo_path',{count:'exact'}).eq('garderie_id',gid);
   if(!archives.checked)query=query.eq('archivee',false);
   const [hist,sum]=await Promise.all([
    chatTimeout(query.order('date_depense',{ascending:false}).order('cree_le',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize-1),12),
@@ -3568,7 +3712,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    if(current(k,n)){saving=false;clearData();msg('Archivage non confirmé. Actualisez et vérifiez les archives.','error');controls();}
   }finally{if(current(k,n)){saving=false;controls();}}
  }
- garden.addEventListener('change',()=>{archives.checked=false;cleanForm();void refresh(garden.value);});
+ garden.addEventListener('change',()=>{archives.checked=false;cleanForm();clearPhoto(true);void refresh(garden.value);});
  archives.addEventListener('change',()=>void refresh(garden.value));
  reload.addEventListener('click',()=>{cleanForm();void refresh();});
  prev.addEventListener('click',()=>{if(page>0)void refresh(garden.value,page-1);});
