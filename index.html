@@ -436,14 +436,44 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
     <div id="roleNotice" class="role-note">Version de démonstration : les données locales ne sont pas un portail familial sécurisé. N'utilisez que des informations fictives.</div>
   </div>
 </section>
+<style>#lkSubsEditor[hidden],#lkSubsLimit[hidden]{display:none!important}#lkSubsEditor{background:#f7faff;border-top:4px solid #c99b42}#lkSubsList article{overflow-wrap:anywhere}#lkSubsList article button{margin-top:8px}</style>
 <section id="adminAbonnements" class="page" aria-label="Abonnements des garderies">
   <h2>💳 Abonnements</h2>
   <div class="card">
-    <button type="button" class="action secondary" id="lkSubsBack">← Retour</button>
     <button type="button" class="action" id="lkSubsRefresh">Actualiser</button>
     <p class="muted" id="lkSubsStatus" role="status" aria-live="polite">Accès réservé au super-administrateur.</p>
+    <form id="lkSubsEditor" class="card lk-subs-editor" hidden>
+      <h3 id="lkSubsEditorTitle">Modifier la garderie</h3>
+      <label for="lkSubsMode">Accès au logiciel</label>
+      <select id="lkSubsMode">
+        <option value="standard">Abonnement normal</option>
+        <option value="autorise">Activé manuellement</option>
+        <option value="bloque">Désactivé manuellement</option>
+      </select>
+      <div id="lkSubsLimit" hidden>
+        <label for="lkSubsExpiry">Date de fin d'accès (facultative)</label>
+        <input id="lkSubsExpiry" type="date">
+        <p class="muted tiny">Sans date : accès sans expiration. La date choisie est incluse.</p>
+      </div>
+      <label for="lkSubsPlan">Forfait imposé (facultatif)</label>
+      <select id="lkSubsPlan">
+        <option value="">Conserver le forfait normal</option>
+        <option value="essentiel">Essentiel</option>
+        <option value="intelligent">Intelligent</option>
+        <option value="premium_ia">Premium IA</option>
+      </select>
+      <div class="two">
+        <div><label for="lkSubsPrice">Prix mensuel personnalisé ($ CA)</label><input type="number" id="lkSubsPrice" min="0" max="21474836.47" step="0.01" inputmode="decimal" placeholder="Tarif standard"></div>
+        <div><label for="lkSubsAnnual">Prix par mois avec engagement annuel ($ CA)</label><input type="number" id="lkSubsAnnual" min="0" max="21474836.47" step="0.01" inputmode="decimal" placeholder="Tarif standard"></div>
+      </div>
+      <p class="muted tiny">Avant taxes. Champ vide : tarif standard. 0 : gratuit pour ce cycle.</p>
+      <label><input id="lkSubsHide" type="checkbox" class="inline-check"> Masquer la sélection des forfaits pour cette garderie</label>
+      <p id="lkSubsEditStatus" role="status" aria-live="polite" class="muted"></p>
+      <button type="submit" class="action" id="lkSubsSave">Enregistrer</button>
+      <button type="button" class="action secondary" id="lkSubsCancel">Annuler</button>
+    </form>
     <div id="lkSubsList" class="role-grid"></div>
-    <p class="muted tiny">Consultation seulement. Aucun paiement ni changement de forfait depuis cet écran.</p>
+    <p class="muted tiny">Les réglages sont suivis dans Supabase. Leur application aux comptes et la facturation automatique restent à raccorder; aucun paiement n’est déclenché ici.</p>
   </div>
 </section>
 <section id="sacSecure" class="page"><h2>🎒 Sac à dos intelligent</h2><div class="card"><p class="hint">Essai sécurisé — dossier fictif Lucas uniquement.</p><form id="lkSacForm" hidden><label>Enfant</label><p>Lucas (test)</p><label>Article</label><select id="lkSacCatalogue"><option value="">Article personnalisé</option></select><input name="article" required maxlength="100" placeholder="Article à apporter"><label>Quantité</label><input name="quantite" type="number" min="1" max="999" value="1" required><label>À apporter le</label><input name="date" type="date" required><label>Précisions</label><input name="note" maxlength="150"><button class="action" type="submit">Envoyer aux parents</button></form><button class="action secondary" type="button" id="lkSacRefresh">Actualiser</button><p id="lkSacStatus" role="status" aria-live="polite"></p><div id="lkSacRows"></div></div></section>
@@ -900,65 +930,182 @@ const rolePages={
 };
 function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
-  superadmin:[['🏢','Garderies clientes','Liste des établissements dans le panneau Abonnements.',null],['💳','Abonnements','Consulter les forfaits et statuts des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
+  superadmin:[['🏢','Garderies clientes','Liste des établissements dans le panneau Abonnements.',null],['💳','Abonnements','Consulter et personnaliser les réglages des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
   responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['🧾','Facturation','Ententes, heures, parent payeur et factures.','facturation']],
   educatrice:[['🧾','Factures autorisées','Consulter uniquement les factures autorisées.','facturation'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
   parent:[['🧾','Mes factures','Consulter les factures qui vous sont destinées.','facturation'],['🟢','Présences et absences','Consulter et déclarer une absence.','presenceSecure'],['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos intelligent','Consulter les demandes autorisées.','sacSecure']],
   inconnu:[['🔐','Compte sécurisé','Vérifiez auprès de la garderie que votre compte est autorisé.','compte']],
   verification:[['⏳','Vérification en cours','Connexion à Supabase et lecture des autorisations.','compte']]
 };
-// LOGIKIDS — consultation des abonnements, accès vérifié côté serveur.
-// Ne jamais conserver ces résultats dans le navigateur après déconnexion.
-let lkAdminSubsSequence=0;
+// LOGIKIDS — réglages individuels des abonnements, RPC réservées au super-administrateur.
+// Aucune donnée commerciale n'est conservée dans localStorage.
+let lkAdminSubsSequence=0, lkAdminSubsRows=new Map(), lkAdminSubsEditId=null, lkAdminSubsSaving=false;
+const lkSubsPlans={essentiel:'Essentiel',intelligent:'Intelligent',premium_ia:'Premium IA'};
+const lkSubsStates={essai:'Essai gratuit',actif:'Actif',gratuit:'Gratuit permanent',expire:'Expiré',suspendu:'Suspendu'};
+const lkSubsModes={standard:'Abonnement normal',autorise:'Activé manuellement',bloque:'Désactivé manuellement'};
+function lkAdminSubsFieldsDisabled(disabled){
+  for(const id of ['lkSubsMode','lkSubsPlan','lkSubsExpiry','lkSubsPrice','lkSubsAnnual','lkSubsHide'])$(id).disabled=disabled;
+}
+function lkAdminSubsCloseEditor(){
+  lkAdminSubsEditId=null;
+  $('lkSubsEditor').hidden=true;
+  $('lkSubsEditor').reset();
+  lkAdminSubsFieldsDisabled(false);
+  $('lkSubsMode').value='standard';
+  $('lkSubsLimit').hidden=true;
+  $('lkSubsEditorTitle').textContent='Modifier la garderie';
+  $('lkSubsEditStatus').textContent='';
+  $('lkSubsSave').disabled=false;
+  $('lkSubsCancel').disabled=false;
+}
 function lkAdminSubsClear(){
   ++lkAdminSubsSequence;
+  lkAdminSubsRows.clear();
+  lkAdminSubsSaving=false;
+  lkAdminSubsCloseEditor();
   $('lkSubsList').replaceChildren();
   $('lkSubsStatus').textContent='Accès réservé au super-administrateur.';
   $('lkSubsRefresh').disabled=false;
 }
-async function lkAdminSubsRefresh(){
+function lkAdminSubsAllowed(){
+  return roleAccess==='superadmin' && $('adminAbonnements').classList.contains('active') &&
+    !!sb && !!chatUser?.id && roleAccessUser===chatUser.id;
+}
+function lkAdminSubsValid(token,who){
+  return token===lkAdminSubsSequence && lkAdminSubsAllowed() && chatUser.id===who;
+}
+function lkAdminSubsToday(){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const part=t=>parts.find(p=>p.type===t)?.value||'';
+  return part('year')+'-'+part('month')+'-'+part('day');
+}
+function lkAdminSubsModeChanged(){
+  const yes=$('lkSubsMode').value==='autorise';
+  $('lkSubsLimit').hidden=!yes;
+  if(!yes)$('lkSubsExpiry').value='';
+}
+function lkAdminSubsOpenEditor(id){
+  if(lkAdminSubsSaving || !lkAdminSubsAllowed())return;
+  const r=lkAdminSubsRows.get(id);if(!r)return;
+  lkAdminSubsCloseEditor();
+  lkAdminSubsEditId=id;
+  $('lkSubsEditorTitle').textContent='Modifier : '+String(r.garderie||'Garderie');
+  $('lkSubsMode').value=Object.hasOwn(lkSubsModes,r.mode_acces)?r.mode_acces:'standard';
+  $('lkSubsPlan').value=Object.hasOwn(lkSubsPlans,r.forfait_impose)?r.forfait_impose:'';
+  $('lkSubsExpiry').value=r.expiration_acces||'';
+  $('lkSubsPrice').value=r.prix_mensuel_cents==null?'':(r.prix_mensuel_cents/100).toFixed(2);
+  $('lkSubsAnnual').value=r.prix_annuel_mensuel_cents==null?'':(r.prix_annuel_mensuel_cents/100).toFixed(2);
+  $('lkSubsHide').checked=r.masquer_selection_forfait===true;
+  lkAdminSubsModeChanged();
+  $('lkSubsEditor').hidden=false;
+  $('lkSubsEditor').scrollIntoView({behavior:'smooth',block:'start'});
+  $('lkSubsMode').focus({preventScroll:true});
+}
+function lkAdminSubsAppend(card,tag,text,cls){
+  const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;card.append(el);return el;
+}
+async function lkAdminSubsRefresh(savedMessage=''){
+  if(lkAdminSubsSaving)return;
   lkAdminSubsClear();
   const status=$('lkSubsStatus'), list=$('lkSubsList'), refresh=$('lkSubsRefresh');
   if(roleAccess!=='superadmin' || !$('adminAbonnements').classList.contains('active'))return;
-  if(!sb || !chatUser?.id || roleAccessUser!==chatUser.id){status.textContent='Connexion administrateur non confirmée.';return;}
+  if(!lkAdminSubsAllowed()){status.textContent='Connexion administrateur non confirmée.';return;}
   const token=lkAdminSubsSequence, who=chatUser.id;
-  const valid=()=>token===lkAdminSubsSequence && roleAccess==='superadmin' && chatUser?.id===who && roleAccessUser===who && $('adminAbonnements').classList.contains('active');
+  const valid=()=>lkAdminSubsValid(token,who);
   status.textContent='Chargement des abonnements…';
   refresh.disabled=true;
   try{
-    const res=await chatTimeout(sb.rpc('logikids_admin_lister_abonnements'),14);
+    const res=await chatTimeout(sb.rpc('logikids_admin_lister_options_abonnements'),14);
     if(!valid())return;
     if(res.error)throw res.error;
     if(!Array.isArray(res.data))throw new Error('Réponse invalide.');
     const rows=res.data;
-    const plans={essentiel:'Essentiel',intelligent:'Intelligent',premium_ia:'Premium IA'};
-    const states={essai:'Essai gratuit',actif:'Actif',gratuit:'Gratuit permanent',expire:'Expiré',suspendu:'Suspendu'};
     for(const r of rows){
-      const card=document.createElement('article'); card.className='role-card';
-      const h=document.createElement('h3'); h.textContent=String(r.garderie||'Garderie');card.append(h);
-      const plan=document.createElement('p');plan.textContent='Forfait : '+(plans[r.forfait]||'Non configuré');card.append(plan);
+      if(!r.garderie_id)continue;
+      const id=String(r.garderie_id);lkAdminSubsRows.set(id,r);
+      const card=document.createElement('article');card.className='role-card';
+      lkAdminSubsAppend(card,'h3',String(r.garderie||'Garderie'));
+      lkAdminSubsAppend(card,'p','Forfait actuel : '+(lkSubsPlans[r.forfait]||'Non configuré'));
       let effective=r.statut;
       if(['essai','actif'].includes(effective)&&r.expiration&&Date.parse(r.expiration)<=Date.now())effective='expire';
-      const badge=document.createElement('p');badge.className='secure-banner'+(effective==='gratuit'||effective==='actif'||effective==='essai'?' good':' warning');
-      badge.textContent=states[effective]||'Sans abonnement';card.append(badge);
-      const end=document.createElement('p');
-      const cycle=r.cycle==='annuel'?'Annuel':r.cycle==='mensuel'?'Mensuel':'Non configuré';
-      if(effective==='gratuit' && !r.expiration)end.textContent='0,00 $ · Sans expiration';
+      lkAdminSubsAppend(card,'p',lkSubsStates[effective]||'Sans abonnement','secure-banner'+(['gratuit','actif','essai'].includes(effective)?' good':' warning'));
+      if(effective==='gratuit'&&!r.expiration)lkAdminSubsAppend(card,'p','0,00 $ · Sans expiration');
       else if(r.expiration){
         const d=new Date(r.expiration);
-        end.textContent='Expiration : '+(Number.isNaN(d.getTime())?'Indisponible':new Intl.DateTimeFormat('fr-CA',{dateStyle:'medium',timeZone:'America/Toronto'}).format(d))+' · Cycle : '+cycle;
-      }else end.textContent='Cycle : '+cycle;
-      card.append(end);list.append(card);
+        lkAdminSubsAppend(card,'p','Expiration : '+(Number.isNaN(d.getTime())?'Indisponible':new Intl.DateTimeFormat('fr-CA',{dateStyle:'medium',timeZone:'America/Toronto'}).format(d)));
+      }
+      const options=[];
+      if(r.mode_acces==='autorise')options.push('Accès réglé : activé'+(r.expiration_acces?' jusqu’au '+r.expiration_acces+(r.expiration_acces<lkAdminSubsToday()?' (date dépassée)':''):' sans expiration'));
+      else if(r.mode_acces==='bloque')options.push('Accès réglé : désactivé');
+      if(r.forfait_impose)options.push('Forfait imposé : '+(lkSubsPlans[r.forfait_impose]||'Inconnu'));
+      if(r.prix_mensuel_cents!=null)options.push('Mensuel personnalisé : '+money(r.prix_mensuel_cents/100));
+      if(r.prix_annuel_mensuel_cents!=null)options.push('Annuel personnalisé : '+money(r.prix_annuel_mensuel_cents/100)+' / mois');
+      if(r.masquer_selection_forfait===true)options.push('Sélection des forfaits : masquée (réglage)');
+      if(options.length){
+        const box=document.createElement('div');box.className='secure-banner';
+        for(const text of options)lkAdminSubsAppend(box,'p',text);
+        card.append(box);
+      }
+      const button=lkAdminSubsAppend(card,'button','Modifier','action');
+      button.type='button';button.addEventListener('click',()=>lkAdminSubsOpenEditor(id));
+      list.append(card);
     }
-    status.textContent=rows.length?rows.length+' garderie'+(rows.length===1?'':'s')+' affichée'+(rows.length===1?'':'s')+'.':'Aucune garderie enregistrée.';
+    const n=lkAdminSubsRows.size;
+    status.textContent=(savedMessage?savedMessage+' ':'')+(n?n+' garderie'+(n===1?'':'s')+' affichée'+(n===1?'':'s')+'.':'Aucune garderie enregistrée.');
   }catch(e){
     if(!valid())return;
-    list.replaceChildren();
-    status.textContent='Consultation impossible. Vérifiez votre connexion et votre rôle, puis réessayez.';
+    lkAdminSubsRows.clear();list.replaceChildren();
+    status.textContent=(savedMessage?savedMessage+' ':'')+'Consultation impossible. Vérifiez votre connexion et votre rôle, puis réessayez.';
   }finally{if(valid())refresh.disabled=false;}
 }
-$('lkSubsBack').addEventListener('click',()=>ouvrir('roleAccueil'));
+function lkAdminSubsPrice(id){
+  const raw=$(id).value.trim();
+  if(!raw)return null;
+  const n=Number(raw), cents=Math.round(n*100);
+  if(!Number.isFinite(n)||n<0||cents>2147483647||Math.abs(n*100-cents)>0.00001)throw new Error('Entrez un montant valide à deux décimales.');
+  return cents;
+}
+async function lkAdminSubsSave(e){
+  e.preventDefault();
+  if(lkAdminSubsSaving || !lkAdminSubsAllowed() || !lkAdminSubsRows.has(lkAdminSubsEditId))return;
+  const editor=$('lkSubsEditor'), feedback=$('lkSubsEditStatus');
+  if(!editor.reportValidity())return;
+  const token=lkAdminSubsSequence, who=chatUser.id, id=lkAdminSubsEditId;
+  const valid=()=>lkAdminSubsValid(token,who)&&lkAdminSubsEditId===id;
+  let payload;
+  try{
+    const mode=$('lkSubsMode').value, plan=$('lkSubsPlan').value;
+    if(!Object.hasOwn(lkSubsModes,mode)||(plan&&!Object.hasOwn(lkSubsPlans,plan)))throw new Error('Choix invalide.');
+    payload={p_garderie_id:id,p_mode_acces:mode,p_forfait_impose:plan||null,
+      p_expiration_acces:mode==='autorise'?$('lkSubsExpiry').value||null:null,
+      p_prix_mensuel_cents:lkAdminSubsPrice('lkSubsPrice'),
+      p_prix_annuel_mensuel_cents:lkAdminSubsPrice('lkSubsAnnual'),
+      p_masquer_selection:$('lkSubsHide').checked};
+  }catch(err){feedback.textContent=err.message;return;}
+  lkAdminSubsSaving=true;
+  lkAdminSubsFieldsDisabled(true);
+  $('lkSubsSave').disabled=true;$('lkSubsCancel').disabled=true;$('lkSubsRefresh').disabled=true;
+  feedback.textContent='Enregistrement en cours…';
+  try{
+    const res=await chatTimeout(sb.rpc('logikids_admin_modifier_options',payload),14);
+    if(!valid())return;
+    if(res.error)throw res.error;
+    lkAdminSubsSaving=false;
+    if(typeof lkToast==='function')lkToast('Réglages enregistrés',true);
+    await lkAdminSubsRefresh('Réglages enregistrés.');
+  }catch(err){
+    if(!valid())return;
+    feedback.textContent='Enregistrement non confirmé. Actualisez avant de réessayer.';
+  }finally{
+    if(valid()){
+      lkAdminSubsSaving=false;lkAdminSubsFieldsDisabled(false);$('lkSubsSave').disabled=false;$('lkSubsCancel').disabled=false;$('lkSubsRefresh').disabled=false;
+    }
+  }
+}
 $('lkSubsRefresh').addEventListener('click',()=>void lkAdminSubsRefresh());
+$('lkSubsMode').addEventListener('change',lkAdminSubsModeChanged);
+$('lkSubsCancel').addEventListener('click',()=>{if(!lkAdminSubsSaving)lkAdminSubsCloseEditor();});
+$('lkSubsEditor').addEventListener('submit',e=>void lkAdminSubsSave(e));
 
 function roleAccessUpdate(role, detail=''){
   roleAccess=role;
@@ -966,7 +1113,7 @@ function roleAccessUpdate(role, detail=''){
   document.body.dataset.accessRole=role;
   const names={demo:'Démonstration',verification:'Vérification du rôle',inconnu:'Rôle non confirmé',superadmin:'Super-administrateur LOGIKIDS',responsable:'Administrateur de garderie',educatrice:'Éducatrice / Personnel autorisé',parent:'Parent'};
   const explanations={
-    superadmin:'Votre compte est identifié comme super-administrateur. Vous pouvez consulter les abonnements des garderies.',
+    superadmin:'Votre compte est identifié comme super-administrateur. Vous pouvez consulter les abonnements et modifier leurs options individuelles.',
     responsable:'Vous disposez du tableau de gestion de la garderie. Les modules actuels restent des démonstrations locales.',
     educatrice:'Votre espace de travail présente les outils quotidiens; les fonctions de direction sont masquées dans cette version.',
     parent:'Bienvenue sur votre espace parent. Pour le moment, seule la messagerie sécurisée peut utiliser des données réelles.',
@@ -1011,7 +1158,7 @@ function roleAccessUpdate(role, detail=''){
 
   document.querySelectorAll('.dashboard-tile[data-go]').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.go);});
   document.querySelectorAll('.masthead-icon[data-go]').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.go);});
-  $('roleNotice').textContent=role==='superadmin'?'Consultation des abonnements activée. La modification des forfaits et les paiements restent en préparation. Aucune donnée privée des familles n’est présentée.':
+  $('roleNotice').textContent=role==='superadmin'?'Réglages individuels des abonnements disponibles. Leur application aux comptes et les paiements restent à raccorder. Aucune donnée privée des familles n’est présentée.':
     'Mode prototype : les modules enfants, journal, présences, facturation et portail parents stockent encore des essais locaux. Seule la messagerie privée a été reliée au service sécurisé. Ne saisissez aucune donnée réelle d’enfant.';
   const visible=document.querySelector('.page.active');
   if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');else if(visible?.id==='adminAbonnements'&&role==='superadmin')void lkAdminSubsRefresh();window.lkChildrenSecureSync?.();
