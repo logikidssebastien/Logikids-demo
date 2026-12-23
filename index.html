@@ -3375,6 +3375,11 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 #lkExpenseRows .lk-expense-cancel{display:block;margin-top:10px}
 #lkExpenseRows .lk-expense-cancelled{background:#f3f4f6;border-color:#cbd5e1}
 #lkExpenseRows .lk-expense-cancelled-label{font-weight:750;color:#8b2525}
+#lkExpenseRows .lk-expense-archive{display:block;margin-top:10px;color:#fff!important;background:#8c3434!important;border-color:#752b2b!important}
+#lkExpenseRows .lk-expense-archived-label{font-weight:750;color:#4c627d}
+.lk-expense-archive-toggle{display:flex;align-items:center;gap:7px;margin:10px 0}
+.lk-expense-archive-toggle input{width:auto;flex:none}
+
 
 </style>
 <script>
@@ -3401,15 +3406,16 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <p id="lkExpenseStatus" class="lk-expense-status" role="status" aria-live="polite"></p>
  <button class="action secondary" id="lkExpenseReload" type="button">Actualiser</button>
  <h3>Totaux cumulés</h3><div id="lkExpenseTotals" aria-live="polite"></div>
- <h3>Historique des dépenses</h3><div id="lkExpenseRows"></div>
+ <h3>Historique des dépenses</h3><label class="lk-expense-archive-toggle"><input id="lkExpenseShowArchives" type="checkbox" disabled> Afficher les archives</label><div id="lkExpenseRows"></div>
  <div id="lkExpensePager" class="lk-expense-pager" hidden>
  <button type="button" class="action secondary" id="lkExpensePrev">Précédent</button>
  <span id="lkExpensePage"></span>
  <button type="button" class="action secondary" id="lkExpenseNext">Suivant</button>
  </div>
- <p class="muted">Les dépenses annulées restent dans l’historique sans être comptées dans les totaux. Les pièces justificatives et leur lecture automatique seront ajoutées séparément.</p>`;
+ <p class="muted">Les dépenses annulées sont exclues des totaux. Le bouton Supprimer les range dans les archives sans effacer leur trace. Les pièces justificatives et leur lecture automatique seront ajoutées séparément.</p>`;
  section.append(card);
  const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
+ const archives=$('lkExpenseShowArchives');
  const categories=['Alimentation','Entretien','Matériel éducatif','Autres dépenses'];
  const ctx=()=>sb&&chatUser?.id&&roleAccess==='responsable'?chatUser.id:'';
  const visible=()=>section.classList.contains('active');
@@ -3428,7 +3434,8 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   reload.disabled=busy||saving;
   prev.disabled=busy||saving||page===0;
   next.disabled=busy||saving||(page+1)*pageSize>=count;
-  for(const button of rows.querySelectorAll(".lk-expense-cancel"))button.disabled=busy||saving||!ready;
+  archives.disabled=busy||saving||!chosen;
+  for(const button of rows.querySelectorAll(".lk-expense-cancel,.lk-expense-archive"))button.disabled=busy||saving||!ready;
  }
  const current=(k,n)=>ctx()===k&&key===k&&seq===n&&visible();
  function cleanForm(){form.reset();date.value=localDate();}
@@ -3436,7 +3443,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  function reset(){
   seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
   garden.replaceChildren(new Option('Choisir une garderie',''));
-  cleanForm();clearData();msg('');controls();
+  archives.checked=false;cleanForm();clearData();msg('');controls();
  }
  function display(result,summary,historyCount){
   if(!Array.isArray(result)||!Array.isArray(summary)||!Number.isSafeInteger(historyCount)||historyCount<0)throw Error('Réponse non confirmée');
@@ -3452,7 +3459,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   for(const c of categories){if(byCat.has(c))add(chips,'span',c+' : '+fmt(byCat.get(c)),'pill');}
   rows.replaceChildren();
   for(const r of result){
-   if(r.garderie_id!==garden.value||!categories.includes(r.categorie)||typeof r.fournisseur!=='string'||!Number.isFinite(Number(r.montant)))throw Error('Historique non confirmé');
+   if(r.garderie_id!==garden.value||typeof r.archivee!=='boolean'||(r.archivee&&(!archives.checked||r.annule_le===null))||!categories.includes(r.categorie)||typeof r.fournisseur!=='string'||!Number.isFinite(Number(r.montant)))throw Error('Historique non confirmé');
    const item=document.createElement('div');item.className='item';
    add(item,'strong',r.fournisseur);add(item,'p',r.date_depense+' — '+r.categorie);
    add(item,'strong',fmt(Number(r.montant)));
@@ -3462,6 +3469,15 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
     item.classList.add('lk-expense-cancelled');
     add(item,'p','Annulée le '+new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(cancelledDate),'lk-expense-cancelled-label');
     add(item,'p','Motif : '+r.motif_annulation);
+    if(r.archivee){
+     const archivedDate=new Date(r.archive_le);
+     if(typeof r.archive_le!=='string'||!Number.isFinite(archivedDate.getTime()))throw Error('Archivage non confirmé');
+     add(item,'p','Archivée le '+new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(archivedDate),'lk-expense-archived-label');
+    }else{
+     const archive=add(item,'button','Supprimer','action secondary lk-expense-archive');
+     archive.type='button';archive.disabled=true;
+     archive.addEventListener('click',()=>void archiveExpense(r));
+    }
    }else{
     const cancel=add(item,'button','Annuler la dépense','action secondary lk-expense-cancel');
     cancel.type='button';cancel.disabled=true;
@@ -3476,13 +3492,15 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  }
  async function readGarden(k,n,gid){
   if(!gid){msg('Choisissez une garderie.');return;}
+  let query=sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,cree_le,annule_le,motif_annulation,archivee,archive_le',{count:'exact'}).eq('garderie_id',gid);
+  if(!archives.checked)query=query.eq('archivee',false);
   const [hist,sum]=await Promise.all([
-   chatTimeout(sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,cree_le,annule_le,motif_annulation',{count:'exact'}).eq('garderie_id',gid).order('date_depense',{ascending:false}).order('cree_le',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize-1),12),
+   chatTimeout(query.order('date_depense',{ascending:false}).order('cree_le',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize-1),12),
    chatTimeout(sb.rpc('lk_totaux_depenses',{p_garderie_id:gid}),12)
   ]);
   if(!current(k,n)||garden.value!==gid)return;
   if(hist.error||sum.error)throw Error('Impossible de confirmer les dépenses et les totaux.');
-  display(hist.data,sum.data,hist.count);msg(activeCount+' dépense(s) active(s) · '+(count-activeCount)+' annulée(s).','ok');
+  display(hist.data,sum.data,hist.count);msg(activeCount+' dépense(s) active(s) · '+(count-activeCount)+(archives.checked?' annulée(s), archives comprises.':' annulée(s) non archivée(s).'),'ok');
  }
  async function refresh(preferred=garden.value,requestedPage=0,restoreNotice=''){
   const k=ctx();
@@ -3533,7 +3551,25 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    if(current(k,n)){saving=false;clearData();msg('Annulation non confirmée. Actualisez l’historique avant de réessayer.','error');controls();}
   }finally{if(current(k,n)){saving=false;controls();}}
  }
- garden.addEventListener('change',()=>{cleanForm();void refresh(garden.value);});
+ async function archiveExpense(r){
+  const k=ctx(),gid=garden.value,n=seq;
+  if(!k||!current(k,n)||!ready||busy||saving||r.garderie_id!==gid||r.annule_le===null||r.archivee!==false||!permitted.includes(gid))return;
+  if(!window.confirm('Supprimer '+r.fournisseur+' de la liste principale ? La dépense annulée restera accessible dans les archives.'))return;
+  if(!current(k,n)||!ready||saving||busy)return;
+  saving=true;controls();msg('Archivage en cours…');
+  try{
+   const result=await chatTimeout(sb.from('logikids_depenses').update({archivee:true}).eq('id',r.id).eq('garderie_id',gid).eq('archivee',false).not('annule_le','is',null).select('id,archivee,archive_le').single(),12);
+   if(!current(k,n))return;
+   if(result.error||result.data?.id!==r.id||result.data.archivee!==true||!result.data.archive_le)throw Error('Archivage non confirmé.');
+   saving=false;archives.checked=false;
+   lkToast('Dépense archivée avec succès.',true);
+   await refresh(gid,0,'✓ Dépense retirée de la liste. Elle reste accessible dans les archives.');
+  }catch(e){
+   if(current(k,n)){saving=false;clearData();msg('Archivage non confirmé. Actualisez et vérifiez les archives.','error');controls();}
+  }finally{if(current(k,n)){saving=false;controls();}}
+ }
+ garden.addEventListener('change',()=>{archives.checked=false;cleanForm();void refresh(garden.value);});
+ archives.addEventListener('change',()=>void refresh(garden.value));
  reload.addEventListener('click',()=>{cleanForm();void refresh();});
  prev.addEventListener('click',()=>{if(page>0)void refresh(garden.value,page-1);});
  next.addEventListener('click',()=>{if((page+1)*pageSize<count)void refresh(garden.value,page+1);});
