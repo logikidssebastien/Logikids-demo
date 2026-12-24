@@ -476,8 +476,8 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
   <div class="card">
     <div class="flex"><button class="action" id="lkNetMapRefresh" type="button">Actualiser</button><button class="action secondary" id="lkNetGoDash" type="button">Tableau de bord général</button></div>
     <p id="lkNetMapStatus" class="muted" role="status" aria-live="polite">Accès réservé au super-administrateur.</p>
-    <div id="lkNetworkMap" aria-label="Carte géographique approximative des garderies clientes"></div>
-    <p class="muted tiny">Les bulles indiquent les garderies inscrites par zone, et non les places disponibles. Les coordonnées sont approximatives; les garderies de test sont exclues.</p>
+    <div id="lkNetworkMap" aria-label="Carte géographique privée des garderies clientes"></div>
+    <p class="muted tiny">Les bulles indiquent les garderies inscrites par zone, et non les places disponibles. Les repères individuels vérifiés peuvent être précis; les regroupements sont approximatifs. Les garderies de test sont exclues.</p>
     <h3>Garderies par secteur</h3>
     <div id="lkNetMapList" class="role-grid"></div>
   </div>
@@ -1241,7 +1241,7 @@ function lkNetRenderMap(response){
     if(r.actives>r.total)throw Error('Carte incohérente');
     total+=r.total;
     if(knownCoord(r)){
-      localise+=r.total;const key=r.lat.toFixed(1)+','+r.lon.toFixed(1);
+      localise+=r.total;const key=r.lat.toFixed(7)+','+r.lon.toFixed(7);
       if(!groups.has(key))groups.set(key,{lat:r.lat,lon:r.lon,total:0,actives:0,rows:[]});
       const g=groups.get(key);g.total+=r.total;g.actives+=r.actives;g.rows.push(r);
     }
@@ -1252,18 +1252,26 @@ function lkNetRenderMap(response){
     if(!knownCoord(r))lkAdminSubsAppend(card,'p','Localisation non confirmée','muted tiny');
     $('lkNetMapList').append(card);
   }
-  let msg=total+' garderie'+(total===1?'':'s')+' cliente'+(total===1?'':'s')+' · '+localise+' localisée'+(localise===1?'':'s')+' approximativement · '+(total-localise)+' sans emplacement confirmé.';
+  let msg=total+' garderie'+(total===1?'':'s')+' cliente'+(total===1?'':'s')+' · '+localise+' localisée'+(localise===1?'':'s')+' sur la carte · '+(total-localise)+' sans emplacement confirmé.';
   if(!window.L){$('lkNetworkMap').textContent='Carte géographique indisponible. Les chiffres par secteur restent accessibles ci-dessous.';return msg;}
   const L=window.L;
-  const map=L.map($('lkNetworkMap'),{scrollWheelZoom:false}).setView([46.81,-71.21],8);
+  const map=L.map($('lkNetworkMap'),{scrollWheelZoom:true}).setView([46.81,-71.21],8);
   lkNetLeaflet=map;
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  // Les regroupements par zoom additionnent les garderies, sans déplacer les repères individuels.
+  const countIcon=n=>{
+    const size=Math.min(64,Math.max(38,34+Math.sqrt(n)*6));
+    return L.divIcon({className:'lk-network-bubble',html:String(n),iconSize:[size,size],iconAnchor:[size/2,size/2]});
+  };
+  const layer=(L.markerClusterGroup?L.markerClusterGroup({
+    showCoverageOnHover:false,maxClusterRadius:45,disableClusteringAtZoom:16,
+    iconCreateFunction:cluster=>countIcon(cluster.getAllChildMarkers().reduce((n,m)=>n+(m.options.lkNetworkCount||0),0))
+  }):L.layerGroup()).addTo(map);
   const points=[];
   for(const g of groups.values()){
-    const size=Math.min(64,Math.max(38,34+Math.sqrt(g.total)*6));
     const num=String(g.total);
-    const icon=L.divIcon({className:'lk-network-bubble',html:num,iconSize:[size,size],iconAnchor:[size/2,size/2]});
-    const marker=L.marker([g.lat,g.lon],{icon,keyboard:true,title:num+' garderies inscrites'}).addTo(map);
+    const icon=countIcon(g.total);
+    const marker=L.marker([g.lat,g.lon],{icon,keyboard:true,lkNetworkCount:g.total,title:num+' garderies inscrites'}).addTo(layer);
     const pop=document.createElement('div');pop.className='lk-network-popup';
     lkAdminSubsAppend(pop,'strong',num+' garderie'+(g.total===1?'':'s')+' inscrite'+(g.total===1?'':'s'));
     for(const r of g.rows)lkAdminSubsAppend(pop,'p',[r.ville,r.secteur==='Secteur non renseigné'?'':r.secteur].filter(Boolean).join(' — ')+' : '+r.total);
@@ -1271,8 +1279,8 @@ function lkNetRenderMap(response){
     marker.bindPopup(pop);
     points.push([g.lat,g.lon]);
   }
-  if(points.length>1)map.fitBounds(points,{padding:[30,30],maxZoom:10});
-  else if(points.length===1)map.setView(points[0],9);
+  if(points.length>1)map.fitBounds(points,{padding:[30,30],maxZoom:15});
+  else if(points.length===1)map.setView(points[0],15);
   setTimeout(()=>{if(lkNetLeaflet===map)map.invalidateSize();},120);
   return msg;
 }
