@@ -3860,7 +3860,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 .lk-month-card{border:1px solid #d5dfe9;border-radius:10px;background:#fff;overflow:hidden}
 .lk-month-head{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f5f8fc}
 .lk-month-open{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:0;background:transparent;color:#173a6e;font:inherit;font-weight:700;text-align:left;cursor:pointer;padding:10px 2px}
-.lk-month-name{flex:1;min-width:0}.lk-month-total{white-space:nowrap}.lk-month-arrow{color:#173a6e}
+.lk-month-name{min-width:0}.lk-month-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border-radius:999px;background:#173a6e;color:#fff;font-size:12px;font-weight:800;line-height:1;flex:none;font-variant-numeric:tabular-nums}.lk-month-count[data-empty="true"]{background:#778392;color:#fff}.lk-month-spacer{flex:1}.lk-month-total{white-space:nowrap}.lk-month-arrow{color:#173a6e}
 .lk-expense-icon{width:42px;min-width:42px;height:42px;display:inline-grid;place-items:center;border:1px solid #c7d6e5;border-radius:9px;background:white;font-size:20px;cursor:pointer;padding:0;margin:0;color:#173a6e}
 .lk-expense-icon:disabled,.lk-month-open:disabled{opacity:.48;cursor:not-allowed}
 .lk-expense-trash{color:#a52b2b;border-color:#edcaca}.lk-expense-icon:focus-visible,.lk-month-open:focus-visible{outline:3px solid #d4a84f;outline-offset:2px}
@@ -4232,10 +4232,10 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   const wrap=document.createElement('div');wrap.className='lk-month-card';monthGrid.append(wrap);
   const head=document.createElement('div');head.className='lk-month-head';wrap.append(head);
   const open=document.createElement('button');open.type='button';open.className='lk-month-open';open.setAttribute('aria-expanded','false');open.disabled=true;head.append(open);
-  add(open,'span','📁');add(open,'span',monthNames[m-1],'lk-month-name');const total=add(open,'span','—','lk-month-total'),arrow=add(open,'span','⌄','lk-month-arrow');
+  add(open,'span','📁');add(open,'span',monthNames[m-1],'lk-month-name');const badge=add(open,'span','—','lk-month-count');badge.dataset.empty='true';badge.title='Nombre de factures actives';add(open,'span','','lk-month-spacer');const total=add(open,'span','—','lk-month-total'),arrow=add(open,'span','⌄','lk-month-arrow');
   open.addEventListener('click',()=>toggleMonth(m));
   iconButton(head,'🖨','Imprimer le bilan de '+monthNames[m-1],()=>void printReport('month',m));
-  monthCards.push({m,wrap,open,total,arrow});
+  monthCards.push({m,wrap,open,total,arrow,badge});
  }
  function controls(){
   const chosen=permitted.includes(garden.value);
@@ -4254,7 +4254,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  }
  const current=(k,n)=>ctx()===k&&key===k&&seq===n&&visible();
  function cleanForm(){form.reset();date.value=localDate();}
- function clearData(){ready=false;count=0;activeCount=0;annual.replaceChildren();totals.replaceChildren();rows.replaceChildren();pager.hidden=true;detail.hidden=true;for(const m of monthCards){m.total.textContent='—';m.arrow.textContent='⌄';m.open.setAttribute('aria-expanded','false');}controls();}
+ function clearData(){ready=false;count=0;activeCount=0;annual.replaceChildren();totals.replaceChildren();rows.replaceChildren();pager.hidden=true;detail.hidden=true;for(const m of monthCards){m.total.textContent='—';m.badge.textContent='—';m.badge.dataset.empty='true';m.arrow.textContent='⌄';m.open.setAttribute('aria-expanded','false');}controls();}
  function reset(){
   seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
   garden.replaceChildren(new Option('Choisir une garderie',''));
@@ -4303,9 +4303,9 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    monthly.set(m,{total,n});
   }
   for(const c of monthCards){
-   const v=monthly.get(c.m);c.total.textContent=fmt(v?v.total:0);c.arrow.textContent=selectedMonth===c.m?'⌃':'⌄';
+   const v=monthly.get(c.m),qty=v?v.n:0;c.total.textContent=fmt(v?v.total:0);c.badge.textContent=String(qty);c.badge.dataset.empty=String(qty===0);c.badge.title=qty+' facture(s) active(s)';c.arrow.textContent=selectedMonth===c.m?'⌃':'⌄';
    c.open.setAttribute('aria-expanded',String(selectedMonth===c.m));
-   c.open.setAttribute('aria-label',monthNames[c.m-1]+', '+c.total.textContent+', '+(selectedMonth===c.m?'masquer':'afficher')+' les dépenses');
+   c.open.setAttribute('aria-label',monthNames[c.m-1]+', '+qty+' facture(s) active(s), '+c.total.textContent+', '+(selectedMonth===c.m?'masquer':'afficher')+' les dépenses');
   }
   if(selectedMonth===0){detail.hidden=true;activeCount=[...monthly.values()].reduce((n,r)=>n+r.n,0);ready=true;return;}
   monthCards[selectedMonth-1].wrap.append(detail);detail.hidden=false;
