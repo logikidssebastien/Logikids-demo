@@ -2801,6 +2801,35 @@ const lkInvoices=(()=>{
  let seq=0; const labels={brouillon:'Brouillon',validee:'Validée',transmise:'Transmise',payee:'Payée',annulee:'Annulée'};
  function el(tag,t,root=panel){const e=document.createElement(tag);e.textContent=t;root.append(e);return e;}
  function button(t,fn,root=panel){const b=el('button',t,root);b.type='button';b.className='action';b.onclick=fn;return b;}
+ async function invoicePrint(inv,title,lines,current,recordPrint){
+  if(!current()||!['responsable','parent'].includes(roleAccess))return;
+  const popup=window.open('','_blank');
+  if(!popup){lkToast('Autorisez la fenêtre d’impression.',false);return;}
+  try{popup.opener=null;}catch{}
+  const doc=popup.document,add=(parent,tag,t)=>{const e=doc.createElement(tag);if(t!==undefined)e.textContent=t;parent.append(e);return e;};
+  doc.title='LOGIKIDS — '+title;doc.documentElement.lang='fr-CA';
+  const status=add(doc.body,'p','Préparation du document…');
+  try{
+   if(recordPrint)await recordPrint();
+   if(!current()||popup.closed)throw Error('Session modifiée.');
+   let gardenName='Garderie — nom non disponible';
+   const g=await chatTimeout(sb.from('garderies').select('id,nom').eq('id',inv.garderie_id).maybeSingle(),12);
+   if(!current()||popup.closed)throw Error('Session modifiée.');
+   if(!g.error&&g.data?.id===inv.garderie_id&&typeof g.data.nom==='string'&&g.data.nom.trim())gardenName=g.data.nom;
+   add(doc.head,'style').textContent='@page{margin:15mm}body{font:14px Arial,sans-serif;color:#173a6e;margin:24px}header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #c59d47;padding:0 0 12px}header img{width:78px;height:auto}h1{font-size:24px;margin:0}h2{font-size:20px;margin:18px 0}p{margin:5px 0}table{width:100%;border-collapse:collapse;margin:12px 0}th,td{border-bottom:1px solid #d5dce5;text-align:left;padding:9px;vertical-align:top;overflow-wrap:anywhere}td:last-child,th:last-child{text-align:right}tr{break-inside:avoid}thead{display:table-header-group}button{background:#173a6e;color:white;border:0;border-radius:6px;padding:10px 15px;margin:12px 0;cursor:pointer}.note{font-size:12px;color:#52647c}@media print{body{margin:0}button{display:none!important}}';
+   status.remove();
+   const hdr=add(doc.body,'header'),logo=document.querySelector('.masthead-logo');
+   if(logo?.src?.startsWith('data:image/')){const img=add(hdr,'img');img.src=logo.src;img.alt='LOGIKIDS';}
+   const branding=add(hdr,'div');add(branding,'h1','LOGIKIDS');add(branding,'p',gardenName);add(branding,'p','Imprimé le '+new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+   add(doc.body,'h2',title);
+   add(doc.body,'p','PROTOTYPE — DOCUMENT NON OFFICIEL · DONNÉES FICTIVES').className='note';
+   const table=add(doc.body,'table'),thead=add(table,'thead'),tr=add(thead,'tr');add(tr,'th','Information');add(tr,'th','Détail');
+   const tbody=add(table,'tbody');for(const item of lines){const row=add(tbody,'tr');add(row,'td',String(item[0]));add(row,'td',String(item[1]));}
+   const btn=add(doc.body,'button','Imprimer / Enregistrer en PDF');btn.type='button';btn.onclick=()=>{if(!current()){popup.close();return;}popup.focus();popup.print();};
+   if(!current()||popup.closed)throw Error('Session modifiée.');
+   popup.focus();popup.print();
+  }catch(e){if(!popup.closed){doc.body.replaceChildren();add(doc.body,'p','Impression indisponible : '+(e.message||'Erreur'));const close=add(doc.body,'button','Fermer');close.onclick=()=>popup.close();}lkToast('Impression non terminée',false);}
+ }
  async function refresh(){const k=ctx(),n=++seq;panel.replaceChildren();panel.hidden=!k;if(!k)return;const dir=roleAccess==='responsable';el('h3',dir?'Factures sécurisées':'Mes factures');el('p','Prototype — données fictives uniquement.');button('Actualiser',refresh);const status=el('p','Chargement…');const current=()=>k===ctx()&&n===seq;
  try{const [f,c]=await Promise.all([sb.from('logikids_factures').select('*').order('numero',{ascending:false}),sb.from('logikids_enfants_secure').select('id,garderie_id,prenom')]);if(!current())return;if(f.error||c.error)throw f.error||c.error;const children=c.data||[];const name=id=>children.find(x=>x.id===id)?.prenom||'Enfant';
  if(dir){el('h3','Parent responsable du paiement');const [l,p]=await Promise.all([sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true),sb.from('logikids_parent_payeur').select('*')]);if(!current())return;if(l.error||p.error){el('p','Désignation indisponible : '+(l.error||p.error).message);}else{const links=l.data||[], ids=[...new Set(links.map(x=>x.parent_id))];let names=new Map();if(ids.length){const r=await sb.from('profiles').select('id,full_name').in('id',ids);if(!current())return;if(!r.error)names=new Map(r.data.map(x=>[x.id,x.full_name]));}for(const child of children){const row=el('div','',panel);row.className='item';el('strong',child.prenom,row);const sel=el('select','',row);sel.add(new Option('Choisir le parent payeur',''));for(const link of links.filter(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)){sel.add(new Option(names.get(link.parent_id)||'Parent — '+link.parent_id,link.parent_id));}sel.value=(p.data||[]).find(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)?.parent_id||'';button('Enregistrer le parent payeur',async()=>{if(!current()||!sel.value||!confirm('Désigner ce parent comme responsable du paiement ?'))return;const r=await sb.rpc('logikids_designer_payeur',{p_enfant_id:child.id,p_garderie_id:child.garderie_id,p_parent_id:sel.value});if(!current())return;lkToast(r.error?r.error.message:'Parent payeur enregistré',!r.error);if(!r.error)void refresh();},row);}}}
@@ -2839,6 +2868,13 @@ const lkInvoices=(()=>{
  details.addEventListener('toggle',()=>{if(details.open)void recordOpening();});
  const icon=(symbol,title,fn)=>{const btn=button(symbol,fn,head);btn.title=title;btn.setAttribute('aria-label',title);btn.style.cssText='padding:6px 9px;min-width:36px';return btn;};
  icon('👁','Consulter',()=>{details.open=!details.open;});
+ const canPrint=dir||(isParent&&!!inv.transmis_le&&['transmise','payee'].includes(inv.statut));
+ const basePrintRows=()=>[['Facture',inv.numero],['Enfant',name(inv.enfant_id)],['Période',inv.periode_debut+' au '+inv.periode_fin],['Statut',label]];
+ const recordForPrint=async()=>{if(isParent&&inv.transmis_le&&['transmise','payee'].includes(inv.statut)){
+   const r=await chatTimeout(sb.rpc('lk_consulter_facture',{p_facture_id:inv.id}),12);
+   if(r.error)throw Error('Consultation non confirmée.');if(current())void showReceipt();
+  }};
+ if(canPrint)icon('🖨','Imprimer cette facture',()=>void invoicePrint(inv,'Facture '+inv.numero,[...basePrintRows(),['Échéance',inv.date_echeance||'Non définie'],['Montant total',money(total)],['Montant payé',money(paid)],['Solde restant',money(balance)]],current,recordForPrint));
  const move=(dest,title,symbol)=>{const btn=icon(symbol,title,async()=>{if(!current()||btn.disabled||!confirm(title+' ?'))return;btn.disabled=true;try{const r=await sb.from('logikids_factures_personnelles').upsert({utilisateur_id:userId,facture_id:inv.id,emplacement:dest,modifie_le:new Date().toISOString()},{onConflict:'utilisateur_id,facture_id'});if(r.error)throw r.error;if(current()){lkToast('Facture déplacée dans votre espace personnel',true);void refresh();}}catch(e){if(current()){btn.disabled=false;lkToast(e.message,false);}}});};
  if(loc==='active')move('archive','Archiver dans mon espace','📁');else move('active','Restaurer dans mon espace','↩');
  if(loc!=='corbeille')move('corbeille','Mettre dans ma corbeille personnelle','🗑');
@@ -2858,15 +2894,7 @@ const lkInvoices=(()=>{
  const mode=modes[entry.mode_paiement]||entry.mode_paiement||'Mode non indiqué';
  const ligne=el('div','',history);ligne.className='row-controls';
  el('p',when+' — '+money(Number(entry.montant))+' — '+mode,ligne);
- if(dir||isParent){const b=button('📄 Reçu PDF',()=>{
- if(!current())return;
- const frame=document.createElement('iframe');frame.style.cssText='position:fixed;width:1px;height:1px;opacity:0;pointer-events:none';frame.title='Impression du reçu';document.body.append(frame);
- try{const doc=frame.contentDocument;doc.title='LOGIKIDS - Reçu de paiement';doc.documentElement.lang='fr-CA';doc.body.style.cssText='font-family:Arial,sans-serif;padding:35px;color:#10294e';
- const add=(tag,t)=>{const e=doc.createElement(tag);e.textContent=t;doc.body.append(e);};
- add('h1','LOGIKIDS');add('h2','Reçu de paiement');add('p','PROTOTYPE — DOCUMENT NON OFFICIEL');add('hr','');add('p','Facture : '+inv.numero);add('p','Enfant : '+name(inv.enfant_id));add('p','Date du versement : '+when);add('p','Mode de paiement : '+mode);add('h2','Montant reçu : '+money(Number(entry.montant)));add('p','Référence du versement : '+entry.id);add('hr','');
- frame.contentWindow.addEventListener('afterprint',()=>frame.remove(),{once:true});frame.contentWindow.focus();frame.contentWindow.print();
- }catch(e){frame.remove();lkToast('Impression indisponible : '+e.message,false);}
- },ligne);b.style.cssText='margin:0;padding:6px 10px';}
+ if(canPrint){const b=button('🖨',()=>void invoicePrint(inv,'Reçu de paiement',[...basePrintRows(),['Date du versement',when],['Mode de paiement',mode],['Montant reçu',money(Number(entry.montant))],['Référence du versement',entry.id]],current,recordForPrint),ligne);b.title='Imprimer le reçu';b.setAttribute('aria-label','Imprimer le reçu');b.style.cssText='margin:0;padding:6px 10px;min-width:36px';}
  }
  const recorded=entries.reduce((sum,e)=>sum+Number(e.montant),0);
  let regularised=0;
@@ -2875,7 +2903,16 @@ const lkInvoices=(()=>{
  if(rr.data){regularised=Number(rr.data.montant);el('p','Régularisation comptable : '+money(regularised)+' — '+rr.data.motif,history);el('p','Enregistrée le '+fmtReceipt(rr.data.date_regularisation)+' — date et mode du paiement original inconnus. Aucun nouveau paiement.',history);}
  else if(Number(inv.montant_paye??0)-recorded>0.005){const b=button('Régulariser un ancien paiement',async()=>{if(!current()||b.disabled)return;const motif=prompt('Motif de la régularisation (date et mode originaux inconnus)');if(!motif?.trim()||!confirm('Régulariser cet écart sans enregistrer de nouveau paiement ?'))return;b.disabled=true;try{const r=await sb.rpc('logikids_regulariser_paiement',{p_facture_id:inv.id,p_motif:motif.trim()});if(r.error)throw r.error;if(current()){lkToast('Régularisation enregistrée',true);void refresh();}}catch(e){if(current()){b.disabled=false;lkToast(e.message,false);}}},history);}
  }
- if(Math.abs(recorded+regularised-paid)>0.005)el('p','Attention : le total des versements accessibles ne correspond pas au montant payé. Historique incomplet.',history);
+ const incomplete=Math.abs(recorded+regularised-paid)>0.005;
+ if(incomplete)el('p','Attention : le total des versements accessibles ne correspond pas au montant payé. Historique incomplet.',history);
+ if(canPrint){
+  const items=[...basePrintRows(),['Montant de la facture',money(total)],['Montant payé selon la facture',money(paid)],['Solde restant',money(balance)]];
+  for(const entry of entries){const date=entry.date_paiement?new Date(entry.date_paiement):null;const when=date&&Number.isFinite(date.getTime())?fmtReceipt(date):'Date non disponible';items.push([when+' · '+(modes[entry.mode_paiement]||entry.mode_paiement||'Mode non indiqué'),money(Number(entry.montant))]);}
+  items.push(['Total des versements accessibles',money(recorded)]);
+  if(regularised)items.push(['Régularisation comptable (date/mode originaux inconnus)',money(regularised)]);
+  if(incomplete)items.push(['Attention','Historique incomplet : écart avec le montant payé de la facture.']);
+  const hp=button('🖨',()=>void invoicePrint(inv,'Historique des paiements',items,current,recordForPrint),history);hp.title='Imprimer l’historique des paiements';hp.setAttribute('aria-label','Imprimer l’historique des paiements');hp.style.cssText='margin:8px 0;padding:6px 10px;min-width:36px';
+ }
  }catch(e){if(!current())return;info.textContent='Historique indisponible : '+e.message;}
 
  if(dir){
