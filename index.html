@@ -436,6 +436,52 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
     <div id="roleNotice" class="role-note">Version de démonstration : les données locales ne sont pas un portail familial sécurisé. N'utilisez que des informations fictives.</div>
   </div>
 </section>
+<style>
+.lk-net-grid{display:grid;grid-template-columns:minmax(190px,1fr) minmax(200px,1.5fr);gap:22px;align-items:center}
+.lk-net-ring{--lk-pct:0%;width:170px;height:170px;margin:10px auto;display:grid;place-items:center;border-radius:50%;background:conic-gradient(#16803d var(--lk-pct),#e6ebf1 0)}
+.lk-net-ring-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;width:139px;height:139px;border-radius:50%;background:#fff;color:#102f60;text-align:center}
+.lk-net-ring-inner strong{font-size:31px;font-weight:850;line-height:1.25}
+.lk-net-ring-inner small{font-size:12px;color:#405b76;max-width:100px}
+.lk-net-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.lk-net-tile{border:1px solid #d5dfed;border-top:3px solid #c99b42;border-radius:12px;background:#f7faff;padding:12px;min-width:0}
+.lk-net-tile strong{display:block;font-size:24px;color:#102f60;margin-top:4px}
+.lk-net-tile span{font-size:12px;color:#3b5570}
+.lk-net-tile.good strong{color:#16803d}.lk-net-tile.bad strong{color:#b91c1c}
+.lk-net-chart{overflow-x:auto;min-height:170px}.lk-net-chart svg{display:block;width:100%;min-width:565px;height:auto}
+#lkNetworkMap{height:400px;z-index:1;border-radius:13px;background:#e9eff7;overflow:hidden}
+.lk-network-bubble{display:grid;place-items:center;border-radius:50%;background:#0f477d;color:white;border:3px solid #f2c66f;box-shadow:0 2px 5px #10325270;font-size:15px;font-weight:850}
+.lk-network-popup{min-width:150px}.lk-network-popup p{margin:6px 0}
+@media(max-width:650px){.lk-net-grid{grid-template-columns:1fr}.lk-net-ring{width:145px;height:145px}.lk-net-ring-inner{width:117px;height:117px}.lk-net-ring-inner strong{font-size:27px}#lkNetworkMap{height:340px}}
+</style>
+<section id="adminDashboard" class="page" aria-label="Tableau de bord général">
+  <h2>📊 Tableau de bord général</h2>
+  <div class="card">
+    <div class="flex"><button class="action" id="lkNetDashRefresh" type="button">Actualiser</button><button class="action secondary" id="lkNetGoMap" type="button">Carte du réseau</button></div>
+    <p class="muted" id="lkNetDashStatus" role="status" aria-live="polite">Accès réservé au super-administrateur.</p>
+    <div class="lk-net-grid">
+      <div><div class="lk-net-ring" id="lkNetRing" role="img" aria-label="Taux non disponible"><div class="lk-net-ring-inner"><strong id="lkNetRatio">—</strong><small>Accès actifs configurés</small></div></div></div>
+      <div id="lkNetMetrics" class="lk-net-metrics"></div>
+    </div>
+    <p id="lkNetTestCount" class="muted tiny"></p>
+    <p class="muted tiny">Les accès actifs et abonnements payants sont des statuts configurés, pas des paiements encaissés.</p>
+  </div>
+  <div class="card">
+    <h3>Évolution des inscriptions</h3>
+    <p class="muted tiny">Total cumulatif des garderies clientes, sur les douze derniers mois.</p>
+    <div id="lkNetChart" class="lk-net-chart"></div>
+  </div>
+</section>
+<section id="adminCarteReseau" class="page" aria-label="Carte du réseau LOGIKIDS">
+  <h2>🗺️ Carte du réseau LOGIKIDS</h2>
+  <div class="card">
+    <div class="flex"><button class="action" id="lkNetMapRefresh" type="button">Actualiser</button><button class="action secondary" id="lkNetGoDash" type="button">Tableau de bord général</button></div>
+    <p id="lkNetMapStatus" class="muted" role="status" aria-live="polite">Accès réservé au super-administrateur.</p>
+    <div id="lkNetworkMap" aria-label="Carte géographique approximative des garderies clientes"></div>
+    <p class="muted tiny">Les bulles indiquent les garderies inscrites par zone, et non les places disponibles. Les coordonnées sont approximatives; les garderies de test sont exclues.</p>
+    <h3>Garderies par secteur</h3>
+    <div id="lkNetMapList" class="role-grid"></div>
+  </div>
+</section>
 <style>#lkSubsEditor[hidden],#lkSubsLimit[hidden]{display:none!important}#lkSubsEditor{background:#f7faff;border-top:4px solid #c99b42}#lkSubsList article{overflow-wrap:anywhere}#lkSubsList article button{margin-top:8px}</style>
 <section id="adminAbonnements" class="page" aria-label="Abonnements des garderies">
   <h2>💳 Abonnements</h2>
@@ -846,7 +892,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 </script>
 <script>
 'use strict';
-const sections=[['carteGarderies','🗺️','Carte des garderies'],['roleAccueil','🛡️','Mon espace'],['adminAbonnements','💳','Abonnements'],['accueil','🏠','Tableau de bord'],['enfants','👶','Enfants'],['presences','🟢','Présences'],['presenceSecure','🟢','Présences et absences'],['journal','📖','Journal quotidien'],['journalFamille','📖','Journal de mon enfant'],['sacSecure','🎒','Sac à dos intelligent'],['menus','🍎','Menus et repas'],['parents','👨‍👩‍👧','Parents'],['calendrier','📅','Calendrier'],['depenses','💰','Comptabilité'],['facturation','🧾','Facturation'],['inscriptions','📝','Inscriptions'],['parametres','⚙️','Paramètres'],['contact','💬','Contacts'],['compte','🔐','Compte sécurisé']];
+const sections=[['carteGarderies','🗺️','Carte des garderies'],['roleAccueil','🛡️','Mon espace'],['adminAbonnements','💳','Abonnements'],['adminDashboard','📊','Tableau de bord général'],['adminCarteReseau','🗺️','Carte du réseau'],['accueil','🏠','Tableau de bord'],['enfants','👶','Enfants'],['presences','🟢','Présences'],['presenceSecure','🟢','Présences et absences'],['journal','📖','Journal quotidien'],['journalFamille','📖','Journal de mon enfant'],['sacSecure','🎒','Sac à dos intelligent'],['menus','🍎','Menus et repas'],['parents','👨‍👩‍👧','Parents'],['calendrier','📅','Calendrier'],['depenses','💰','Comptabilité'],['facturation','🧾','Facturation'],['inscriptions','📝','Inscriptions'],['parametres','⚙️','Paramètres'],['contact','💬','Contacts'],['compte','🔐','Compte sécurisé']];
 const cle='logikids_demo_v2',absenceCle='logikids_absences_demo_v1',contactCle='logikids_contact_demo_v1',messCle='logikids_messages_demo_v1',portailCle='logikids_portail_demo_v1',presenceCle='logikids_presences_demo_v1';
 const base=()=>({enfants:[],menus:[],journaux:[],evenements:[],depenses:[],attente:[],alimentation:[]});
 const $=id=>document.getElementById(id),safe=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),money=n=>new Intl.NumberFormat('fr-CA',{style:'currency',currency:'CAD'}).format(Number(n)||0),uid=()=>String(Date.now())+Math.random().toString(36).slice(2,7),get=f=>Object.fromEntries(new FormData(f)),today=()=>new Date().toLocaleDateString('en-CA');
@@ -872,7 +918,7 @@ $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
  return `<button class="key" type="button" data-page="${id}" aria-current="${id==='accueil'?'page':'false'}">${pictogramme}<span class="nav-label">${label}</span></button>`;
 }).join('');
-function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();if(id==='adminAbonnements')void lkAdminSubsRefresh();else lkAdminSubsClear();window.scrollTo({top:0,behavior:'smooth'})}
+function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();if(id==='adminAbonnements')void lkAdminSubsRefresh();else lkAdminSubsClear();if(id==='adminDashboard'||id==='adminCarteReseau')void lkNetRefresh(id);else lkNetClear();window.scrollTo({top:0,behavior:'smooth'})}
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)ouvrir(b.dataset.page)});
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
@@ -923,14 +969,14 @@ const roleDisplayNames={
 const rolePages={
   verification:['roleAccueil','compte'],
   inconnu:['roleAccueil','compte'],
-  superadmin:['roleAccueil','compte','adminAbonnements'],
+  superadmin:['roleAccueil','compte','adminAbonnements','adminDashboard','adminCarteReseau'],
   responsable:['roleAccueil','carteGarderies','accueil','enfants','presences','facturation','journal','menus','parents','calendrier','depenses','inscriptions','parametres','contact','compte','sacSecure','presenceSecure'],
   educatrice:['roleAccueil','carteGarderies','accueil','enfants','presences','facturation','journal','menus','calendrier','contact','compte','sacSecure','presenceSecure'],
   parent:['roleAccueil','carteGarderies','compte','journalFamille','sacSecure','presenceSecure','facturation']
 };
-function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
+function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements','adminDashboard','adminCarteReseau'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
-  superadmin:[['🏢','Garderies clientes','Liste des établissements dans le panneau Abonnements.',null],['💳','Abonnements','Consulter et personnaliser les réglages des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
+  superadmin:[['📊','Tableau de bord général','Suivre les inscriptions et le taux d’accès actifs configurés.','adminDashboard'],['🗺️','Carte du réseau','Consulter les garderies clientes par secteur.','adminCarteReseau'],['💳','Abonnements','Consulter et personnaliser les réglages des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
   responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['🧾','Facturation','Ententes, heures, parent payeur et factures.','facturation']],
   educatrice:[['🧾','Factures autorisées','Consulter uniquement les factures autorisées.','facturation'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
   parent:[['🧾','Mes factures','Consulter les factures qui vous sont destinées.','facturation'],['🟢','Présences et absences','Consulter et déclarer une absence.','presenceSecure'],['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos intelligent','Consulter les demandes autorisées.','sacSecure']],
@@ -1107,13 +1153,160 @@ $('lkSubsMode').addEventListener('change',lkAdminSubsModeChanged);
 $('lkSubsCancel').addEventListener('click',()=>{if(!lkAdminSubsSaving)lkAdminSubsCloseEditor();});
 $('lkSubsEditor').addEventListener('submit',e=>void lkAdminSubsSave(e));
 
+// LOGIKIDS — tableau de bord et carte du réseau (agrégats administrateur).
+let lkNetSequence=0,lkNetLeaflet=null;
+function lkNetClear(){
+  ++lkNetSequence;
+  $('lkNetRatio').textContent='—';$('lkNetRing').style.setProperty('--lk-pct','0%');
+  $('lkNetRing').setAttribute('aria-label','Taux non disponible');
+  $('lkNetMetrics').replaceChildren();$('lkNetChart').replaceChildren();$('lkNetTestCount').textContent='';
+  $('lkNetDashStatus').textContent='Accès réservé au super-administrateur.';
+  $('lkNetMapStatus').textContent='Accès réservé au super-administrateur.';
+  $('lkNetDashRefresh').disabled=false;$('lkNetMapRefresh').disabled=false;
+  $('lkNetMapList').replaceChildren();
+  if(lkNetLeaflet){try{lkNetLeaflet.remove();}catch(e){}lkNetLeaflet=null;}
+  $('lkNetworkMap').replaceChildren();
+}
+function lkNetAllowed(page){
+  return ['adminDashboard','adminCarteReseau'].includes(page)&&roleAccess==='superadmin'&&
+    $(page).classList.contains('active')&&!!sb&&!!chatUser?.id&&roleAccessUser===chatUser.id;
+}
+function lkNetCount(value){
+  const n=Number(value);if(!Number.isSafeInteger(n)||n<0)throw new Error('Statistique invalide');return n;
+}
+function lkNetTile(label,n,cls=''){
+  const box=document.createElement('div');box.className='lk-net-tile '+cls;
+  const text=document.createElement('span');text.textContent=label;
+  const val=document.createElement('strong');val.textContent=n.toLocaleString('fr-CA');
+  box.append(text,val);$('lkNetMetrics').append(box);
+}
+function lkNetDrawChart(rows){
+  if(!Array.isArray(rows)||rows.length!==12)throw Error('Historique invalide');
+  const vals=rows.map(r=>({mois:String(r.mois),n:lkNetCount(r.inscriptions)}));
+  if(vals.some(r=>!/^[0-9]{4}-[0-9]{2}$/.test(r.mois)))throw Error('Mois invalide');
+  const max=Math.max(1,...vals.map(v=>v.n)), w=720,h=230,left=46,right=26,top=26,bottom=43;
+  const px=i=>left+i*(w-left-right)/(vals.length-1),py=n=>top+(max-n)/max*(h-top-bottom);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('role','img');
+  svg.setAttribute('aria-label','Inscriptions cumulatives : '+vals.map(v=>v.mois+' : '+v.n).join(', '));
+  const node=(tag,attrs={},text=null,parent=svg)=>{
+    const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+    for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));
+    if(text!==null)e.textContent=text;parent.append(e);return e;
+  };
+  const ticks=[...new Set([0,Math.round(max/2),max])];
+  for(const t of ticks){
+    node('line',{x1:left,x2:w-right,y1:py(t),y2:py(t),stroke:'#d9e3ee','stroke-dasharray':'4 4'});
+    node('text',{x:left-8,y:py(t)+4,fill:'#536b83','font-size':12,'text-anchor':'end'},String(t));
+  }
+  const pts=vals.map((v,i)=>px(i)+','+py(v.n)).join(' ');
+  node('polyline',{points:px(0)+','+py(0)+' '+pts+' '+px(vals.length-1)+','+py(0),fill:'#e7eff9',stroke:'none'});
+  node('polyline',{points:pts,fill:'none',stroke:'#175488','stroke-width':3,'stroke-linejoin':'round','stroke-linecap':'round'});
+  vals.forEach((v,i)=>{
+    const dot=node('circle',{cx:px(i),cy:py(v.n),r:4,fill:'#175488',stroke:'#fff','stroke-width':1.5});
+    node('title',{},v.mois+' : '+v.n+' garderies',dot);
+    const label=new Intl.DateTimeFormat('fr-CA',{month:'short',timeZone:'UTC'}).format(new Date(v.mois+'-15T12:00:00Z'));
+    node('text',{x:px(i),y:h-18,fill:'#536b83','font-size':11,'text-anchor':'middle'},label);
+  });
+  const end=vals[vals.length-1];node('text',{x:px(vals.length-1)-2,y:Math.max(14,py(end.n)-10),fill:'#175488','font-size':13,'font-weight':'bold','text-anchor':'end'},String(end.n));
+  $('lkNetChart').append(svg);
+}
+function lkNetRenderStats(r){
+  if(!r||typeof r!=='object')throw Error('Statistiques indisponibles');
+  const total=lkNetCount(r.total),actives=lkNetCount(r.actives),inactives=lkNetCount(r.inactives),gratuits=lkNetCount(r.gratuits),payants=lkNetCount(r.payants_configures),internes=lkNetCount(r.internes);
+  if(actives+inactives!==total||gratuits+payants>actives)throw Error('Statistiques incohérentes');
+  const pct=total?actives/total*100:0;
+  $('lkNetRatio').textContent=total?(new Intl.NumberFormat('fr-CA',{maximumFractionDigits:1}).format(pct)+' %'):'—';
+  $('lkNetRing').style.setProperty('--lk-pct',pct+'%');
+  $('lkNetRing').setAttribute('aria-label',total?actives+' sur '+total+' garderies avec accès configuré actif':'Aucune garderie cliente');
+  lkNetTile('Garderies inscrites',total);
+  lkNetTile('Garderies actives (configurées)',actives,'good');
+  lkNetTile('Garderies inactives (configurées)',inactives,'bad');
+  lkNetTile('Abonnements gratuits enregistrés',gratuits);
+  lkNetTile('Abonnements payants configurés',payants);
+  if(actives-gratuits-payants>0)lkNetTile('Autres accès actifs',actives-gratuits-payants);
+  $('lkNetTestCount').textContent=internes+' garderie'+(internes===1?'':'s')+' de test exclue'+(internes===1?'':'s')+' des statistiques.';
+  lkNetDrawChart(r.evolution);
+}
+function lkNetRenderMap(response){
+  if(!Array.isArray(response))throw Error('Carte indisponible');
+  const rows=response.map(r=>({
+    ville:String(r.ville||'Ville non renseignée'),secteur:String(r.secteur||'Secteur non renseigné'),
+    total:lkNetCount(r.total),actives:lkNetCount(r.actives),
+    lat:r.latitude==null?null:Number(r.latitude),lon:r.longitude==null?null:Number(r.longitude)
+  }));
+  const groups=new Map();let total=0,localise=0;
+  const knownCoord=r=>r.lat!==null&&r.lon!==null&&Number.isFinite(r.lat)&&Number.isFinite(r.lon)&&Math.abs(r.lat)<=90&&Math.abs(r.lon)<=180&&!(r.lat===0&&r.lon===0)&&(r.ville!=='Ville non renseignée'||r.secteur!=='Secteur non renseigné');
+  for(const r of rows){
+    if(r.actives>r.total)throw Error('Carte incohérente');
+    total+=r.total;
+    if(knownCoord(r)){
+      localise+=r.total;const key=r.lat.toFixed(1)+','+r.lon.toFixed(1);
+      if(!groups.has(key))groups.set(key,{lat:r.lat,lon:r.lon,total:0,actives:0,rows:[]});
+      const g=groups.get(key);g.total+=r.total;g.actives+=r.actives;g.rows.push(r);
+    }
+    const card=document.createElement('article');card.className='role-card';
+    lkAdminSubsAppend(card,'h3',r.ville);
+    if(r.secteur!=='Secteur non renseigné')lkAdminSubsAppend(card,'p',r.secteur);
+    lkAdminSubsAppend(card,'p',r.total+' inscrite'+(r.total===1?'':'s')+' · '+r.actives+' active'+(r.actives===1?'':'s')+' (configurée'+(r.actives===1?'':'s')+')');
+    if(!knownCoord(r))lkAdminSubsAppend(card,'p','Localisation non confirmée','muted tiny');
+    $('lkNetMapList').append(card);
+  }
+  let msg=total+' garderie'+(total===1?'':'s')+' cliente'+(total===1?'':'s')+' · '+localise+' localisée'+(localise===1?'':'s')+' approximativement · '+(total-localise)+' sans emplacement confirmé.';
+  if(!window.L){$('lkNetworkMap').textContent='Carte géographique indisponible. Les chiffres par secteur restent accessibles ci-dessous.';return msg;}
+  const L=window.L;
+  const map=L.map($('lkNetworkMap'),{scrollWheelZoom:false}).setView([46.81,-71.21],8);
+  lkNetLeaflet=map;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:12,attribution:'© OpenStreetMap contributors'}).addTo(map);
+  const points=[];
+  for(const g of groups.values()){
+    const size=Math.min(64,Math.max(38,34+Math.sqrt(g.total)*6));
+    const num=String(g.total);
+    const icon=L.divIcon({className:'lk-network-bubble',html:num,iconSize:[size,size],iconAnchor:[size/2,size/2]});
+    const marker=L.marker([g.lat,g.lon],{icon,keyboard:true,title:num+' garderies inscrites'}).addTo(map);
+    const pop=document.createElement('div');pop.className='lk-network-popup';
+    lkAdminSubsAppend(pop,'strong',num+' garderie'+(g.total===1?'':'s')+' inscrite'+(g.total===1?'':'s'));
+    for(const r of g.rows)lkAdminSubsAppend(pop,'p',[r.ville,r.secteur==='Secteur non renseigné'?'':r.secteur].filter(Boolean).join(' — ')+' : '+r.total);
+    lkAdminSubsAppend(pop,'p',g.actives+' accès actifs configurés','muted tiny');
+    marker.bindPopup(pop);
+    points.push([g.lat,g.lon]);
+  }
+  if(points.length>1)map.fitBounds(points,{padding:[30,30],maxZoom:10});
+  else if(points.length===1)map.setView(points[0],9);
+  setTimeout(()=>{if(lkNetLeaflet===map)map.invalidateSize();},120);
+  return msg;
+}
+async function lkNetRefresh(page){
+  lkNetClear();
+  if(!lkNetAllowed(page))return;
+  const isMap=page==='adminCarteReseau';
+  const status=$(isMap?'lkNetMapStatus':'lkNetDashStatus'),button=$(isMap?'lkNetMapRefresh':'lkNetDashRefresh');
+  const token=lkNetSequence,who=chatUser.id;
+  const valid=()=>token===lkNetSequence&&lkNetAllowed(page)&&chatUser.id===who;
+  status.textContent='Chargement…';button.disabled=true;
+  try{
+    const res=await chatTimeout(sb.rpc(isMap?'logikids_admin_carte_reseau':'logikids_admin_statistiques'),14);
+    if(!valid())return;if(res.error)throw res.error;
+    if(isMap)status.textContent=lkNetRenderMap(res.data);
+    else{lkNetRenderStats(res.data);status.textContent='Statistiques actualisées depuis Supabase.';}
+  }catch(e){
+    if(!valid())return;
+    lkNetClear();status.textContent='Consultation impossible. Vérifiez votre connexion et réessayez.';
+  }finally{if(valid())button.disabled=false;}
+}
+$('lkNetDashRefresh').addEventListener('click',()=>void lkNetRefresh('adminDashboard'));
+$('lkNetMapRefresh').addEventListener('click',()=>void lkNetRefresh('adminCarteReseau'));
+$('lkNetGoMap').addEventListener('click',()=>ouvrir('adminCarteReseau'));
+$('lkNetGoDash').addEventListener('click',()=>ouvrir('adminDashboard'));
+
 function roleAccessUpdate(role, detail=''){
   roleAccess=role;
   lkAdminSubsClear();
+  lkNetClear();
   document.body.dataset.accessRole=role;
   const names={demo:'Démonstration',verification:'Vérification du rôle',inconnu:'Rôle non confirmé',superadmin:'Super-administrateur LOGIKIDS',responsable:'Administrateur de garderie',educatrice:'Éducatrice / Personnel autorisé',parent:'Parent'};
   const explanations={
-    superadmin:'Votre compte est identifié comme super-administrateur. Vous pouvez consulter les abonnements et modifier leurs options individuelles.',
+    superadmin:'Votre compte est identifié comme super-administrateur. Vous pouvez suivre le réseau, consulter les abonnements et modifier leurs options individuelles.',
     responsable:'Vous disposez du tableau de gestion de la garderie. Les modules actuels restent des démonstrations locales.',
     educatrice:'Votre espace de travail présente les outils quotidiens; les fonctions de direction sont masquées dans cette version.',
     parent:'Bienvenue sur votre espace parent. Pour le moment, seule la messagerie sécurisée peut utiliser des données réelles.',
@@ -1150,7 +1343,7 @@ function roleAccessUpdate(role, detail=''){
   const ordered=cartes.filter(c=>c[3]).map(c=>c[3]);
   const priority=['roleAccueil',...new Set(ordered.filter(id=>role!=='responsable'||id!=='facturation'))];
   for(const b of keys){const entry=cartes.find(c=>c[3]===b.dataset.page);const label=b.querySelector('.nav-label');if(label)label.textContent=entry?entry[1]:(sections.find(c=>c[0]===b.dataset.page)?.[2]||label.textContent);}
-  const rank=b=>b.dataset.page==='carteGarderies'?0:['accueil','roleAccueil'].includes(b.dataset.page)?1:2;
+  const rank=b=>['carteGarderies','adminDashboard'].includes(b.dataset.page)?0:['accueil','roleAccueil'].includes(b.dataset.page)?1:2;
   const lang=document.documentElement.lang||'fr';
   keys.sort((a,b)=>rank(a)-rank(b)||(a.querySelector('.nav-label')?.textContent||'').localeCompare(b.querySelector('.nav-label')?.textContent||'',lang,{sensitivity:'base'}));
   keys.forEach(b=>nav.append(b));
@@ -1161,7 +1354,7 @@ function roleAccessUpdate(role, detail=''){
   $('roleNotice').textContent=role==='superadmin'?'Réglages individuels des abonnements disponibles. Leur application aux comptes et les paiements restent à raccorder. Aucune donnée privée des familles n’est présentée.':
     'Mode prototype : les modules enfants, journal, présences, facturation et portail parents stockent encore des essais locaux. Seule la messagerie privée a été reliée au service sécurisé. Ne saisissez aucune donnée réelle d’enfant.';
   const visible=document.querySelector('.page.active');
-  if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');else if(visible?.id==='adminAbonnements'&&role==='superadmin')void lkAdminSubsRefresh();window.lkChildrenSecureSync?.();
+  if(visible&&!roleAccessPermits(visible.id))ouvrir(role==='demo'?'accueil':'roleAccueil');else if(visible?.id==='adminAbonnements'&&role==='superadmin')void lkAdminSubsRefresh();else if(['adminDashboard','adminCarteReseau'].includes(visible?.id)&&role==='superadmin')void lkNetRefresh(visible.id);window.lkChildrenSecureSync?.();
 }
 $('roleCards').addEventListener('click',e=>{const b=e.target.closest('[data-role-target]');if(b)ouvrir(b.dataset.roleTarget);});
 async function roleAccessResolve(user){
@@ -2160,7 +2353,7 @@ async function initSecureService(){
  try{
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
   sb.auth.onAuthStateChange((event)=>{
-    if(event==='SIGNED_OUT')lkAdminSubsClear();
+    if(event==='SIGNED_OUT'){lkAdminSubsClear();lkNetClear();}
     if(event==='PASSWORD_RECOVERY'){$('recoverCard').classList.remove('hidden');ouvrir('compte');authStatus('Choisis ton nouveau mot de passe dans le formulaire.','good');}
     if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){clearTimeout(authEventTimer);authEventTimer=setTimeout(()=>refreshAuthUI(),180);}
   });
