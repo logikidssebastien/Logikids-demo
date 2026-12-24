@@ -3916,12 +3916,13 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <span id="lkExpensePage"></span>
  <button type="button" class="action secondary" id="lkExpenseNext">Suivant</button>
  </div>
- <p class="muted">Les dépenses annulées sont exclues des totaux. Le bouton Supprimer les range dans les archives sans effacer leur trace. La lecture OCR et la confirmation sont accessibles à la garderie de test. Les données non reconnues doivent être complétées manuellement.</p>`;
+ <p class="muted">Les dépenses annulées sont exclues des totaux. Le bouton Supprimer les range dans les archives sans effacer leur trace. La lecture OCR et la confirmation sont accessibles aux garderies pilotes. Utilisez uniquement des factures fictives. Les données non reconnues doivent être complétées manuellement.</p>`;
  section.append(card);
  const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
  const archives=$('lkExpenseShowArchives');
  const photoPanel=$('lkExpensePhoto'),photoCam=$('lkPhotoCamera'),photoImport=$('lkPhotoImport'),photoTake=$('lkPhotoTake'),photoChoose=$('lkPhotoChoose'),photoPreview=$('lkPhotoPreview'),photoFilename=$('lkPhotoFilename'),photoAnalyze=$('lkPhotoAnalyze'),photoClear=$('lkPhotoClear'),photoReview=$('lkPhotoReview'),photoDate=$('lkPhotoDate'),photoSupplier=$('lkPhotoSupplier'),photoCategory=$('lkPhotoCategory'),photoAmount=$('lkPhotoAmount'),photoConfirm=$('lkPhotoConfirm'),photoStatus=$('lkPhotoStatus'),photoQuota=$('lkPhotoQuota');
- const photoTest='9b81b14d-2243-4878-91cf-e450ec2ec426';
+ const photoPilotes=new Set(['9b81b14d-2243-4878-91cf-e450ec2ec426','87165a28-58b3-40c6-b9cd-c8f968fe6a31']);
+ const photoPilotAllowed=()=>photoPilotes.has(garden.value)&&permitted.includes(garden.value);
  let photoFile=null,photoUrl='',photoId='',photoAnalyzed=false,photoOCR=null;
  const pendingRows=$('lkPendingRows'),pendingStatus=$('lkPendingStatus'),pendingReload=$('lkPendingReload');
  const pendingUUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -4031,16 +4032,16 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   photoDate.value=v.date_depense;photoSupplier.value=v.fournisseur;photoCategory.value=v.categorie;photoAmount.value=v.montant===null?'':String(v.montant);
   photoAnalyzed=true;photoReview.hidden=false;
  }
- function pendingAllowed(){return !!ctx()&&visible()&&ready&&!busy&&!saving&&garden.value===photoTest&&permitted.includes(photoTest);}
+ function pendingAllowed(){return !!ctx()&&visible()&&ready&&!busy&&!saving&&photoPilotAllowed();}
  async function loadPending(){
-  const k=ctx(),n=seq;
+  const k=ctx(),n=seq,gid=garden.value;
   if(!pendingAllowed()||!current(k,n))return;
   const pseq=++pendingSeq;
   pendingLoading=true;pendingRows.replaceChildren();pendingMsg('Chargement des factures…');photoControls();
-  const p=new FormData();p.append('action','attente');p.append('garderie_id',photoTest);
+  const p=new FormData();p.append('action','attente');p.append('garderie_id',gid);
   try{
    const r=await photoRequest(p);
-   if(!current(k,n)||garden.value!==photoTest||pseq!==pendingSeq)return;
+   if(!current(k,n)||garden.value!==gid||pseq!==pendingSeq)return;
    if(!Array.isArray(r.factures))throw Error('Liste non confirmée.');
    for(const a of r.factures){
     const v=a.resultat;
@@ -4048,7 +4049,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
     const item=document.createElement('div');item.className='item';
     add(item,'strong',v.fournisseur||'Fournisseur à compléter');add(item,'p',(v.date_depense||'Date à compléter')+' — '+v.categorie);add(item,'p',v.montant===null?'Montant à compléter':fmt(Number(v.montant)));if(v.source!=='ocr_local')add(item,'p','Ancienne simulation : ne pas utiliser comme facture réelle.');
     const b=add(item,'button','Reprendre','action secondary lk-pending-resume');b.type='button';
-    b.addEventListener('click',()=>void resumePending(a.id));
+    b.addEventListener('click',()=>{if(current(k,n)&&garden.value===gid)void resumePending(a.id);});
     pendingRows.append(item);
    }
    const total=pendingRows.children.length;
@@ -4057,17 +4058,17 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   finally{if(current(k,n)&&pseq===pendingSeq){pendingLoading=false;photoControls();}}
  }
  async function resumePending(id){
-  const k=ctx(),n=seq;
+  const k=ctx(),n=seq,gid=garden.value;
   if(!pendingAllowed()||!current(k,n)||photoFile||photoId||pendingLoading||!pendingUUID.test(id))return;
   saving=true;controls();pendingMsg('Récupération de la facture…');
-  const p=new FormData();p.append('action','reprendre');p.append('garderie_id',photoTest);p.append('analyse_id',id);
+  const p=new FormData();p.append('action','reprendre');p.append('garderie_id',gid);p.append('analyse_id',id);
   let failed=false;
   try{
    const r=await photoRequest(p);
-   if(!current(k,n)||garden.value!==photoTest)return;
+   if(!current(k,n)||garden.value!==gid)return;
    if(r.id!==id||r.statut!=='analysee'||typeof r.photo_url!=='string')throw Error('Facture non confirmée.');
    const url=new URL(r.photo_url);
-   const expected='/storage/v1/object/sign/logikids-factures-depenses/'+photoTest+'/'+id+'.';
+   const expected='/storage/v1/object/sign/logikids-factures-depenses/'+gid+'/'+id+'.';
    if(url.origin!==new URL(SUPABASE_URL).origin||!['jpg','png','webp'].some(ext=>url.pathname===expected+ext))throw Error('Adresse de photo invalide.');
    clearPhoto();photoResult(r.resultat);photoId=id;
    photoPreview.src=url.href;photoPreview.hidden=false;
@@ -4088,7 +4089,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   if(clearQuota)photoQuota.textContent='';
  }
  function photoControls(){
-  const allowed=!!ctx()&&visible()&&permitted.includes(garden.value)&&garden.value===photoTest;
+  const allowed=!!ctx()&&visible()&&photoPilotAllowed();
   const blocked=!allowed||!ready||busy||saving;
   photoPanel.hidden=!allowed;
   photoCam.disabled=photoImport.disabled=photoTake.disabled=photoChoose.disabled=blocked||!!photoId;
@@ -4111,7 +4112,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   return r.data;
  }
  function photoSelect(input){
-  if(busy||saving||!ready||garden.value!==photoTest||!permitted.includes(photoTest)||!ctx()||!visible()||photoId)return;
+  if(busy||saving||!ready||!photoPilotAllowed()||!ctx()||!visible()||photoId)return;
   const f=input.files?.[0];if(!f)return;
   clearPhoto();
   if(f.size>8*1024*1024||f.size<12||!['image/jpeg','image/png','image/webp'].includes(f.type)){
@@ -4133,32 +4134,32 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   void loadPending();
  });
  photoAnalyze.addEventListener('click',async()=>{
-  const k=ctx(),n=seq;
-  if(!k||!current(k,n)||!ready||busy||saving||garden.value!==photoTest||!permitted.includes(photoTest)||!photoFile||photoAnalyzed)return;
+  const k=ctx(),n=seq,gid=garden.value;
+  if(!k||!current(k,n)||!ready||busy||saving||!photoPilotAllowed()||!photoFile||photoAnalyzed)return;
   if(!photoId)photoId=crypto.randomUUID();
   const id=photoId,p=new FormData();
-  p.append('action','analyser');p.append('garderie_id',photoTest);p.append('analyse_id',id);p.append('photo',photoFile);
+  p.append('action','analyser');p.append('garderie_id',gid);p.append('analyse_id',id);p.append('photo',photoFile);
   saving=true;controls();photoMsg('Préparation de la lecture OCR…');
   try{
    if(photoOCR===null){
     let readResult;
-    try{readResult=await recognizeReceipt(photoFile,()=>current(k,n)&&photoId===id&&garden.value===photoTest);}
+    try{readResult=await recognizeReceipt(photoFile,()=>current(k,n)&&photoId===id&&garden.value===gid);}
     catch{readResult=blankOcr();}
-    if(!current(k,n)||photoId!==id||garden.value!==photoTest)return;
+    if(!current(k,n)||photoId!==id||garden.value!==gid)return;
     photoOCR=readResult;
    }
-   if(!current(k,n)||photoId!==id||garden.value!==photoTest)return;
+   if(!current(k,n)||photoId!==id||garden.value!==gid)return;
    p.append('ocr_resultat',JSON.stringify(photoOCR));
    photoMsg('Enregistrement sécurisé de la photo et des informations…');
    const r=await photoRequest(p);
-   if(!current(k,n)||garden.value!==photoTest||photoId!==id)return;
+   if(!current(k,n)||garden.value!==gid||photoId!==id)return;
    if(r.id!==id||!['analysee','confirmee'].includes(r.statut))throw Error('Analyse non confirmée.');
    if(r.quota&&Number.isSafeInteger(Number(r.quota.utilisees))&&r.quota.utilisees!==undefined){
     const limit=r.quota.limite===null?'illimité':String(r.quota.limite);
     photoQuota.textContent='Analyses utilisées ce mois : '+r.quota.utilisees+' / '+limit;
    }
    if(r.statut==='confirmee'){
-    clearPhoto();saving=false;controls();await refresh(photoTest,0,'✓ Facture déjà comptabilisée.');return;
+    clearPhoto();saving=false;controls();await refresh(gid,0,'✓ Facture déjà comptabilisée.');return;
    }
    if(r.resultat?.source!=='ocr_local')throw Error('Le serveur ne confirme pas la lecture OCR. Vérifiez la mise à jour Supabase.');
    photoResult(r.resultat);
@@ -4168,19 +4169,19 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  });
  photoReview.addEventListener('submit',async e=>{
   e.preventDefault();
-  const k=ctx(),n=seq,id=photoId;
-  if(!k||!current(k,n)||!ready||busy||saving||garden.value!==photoTest||!permitted.includes(photoTest)||!photoAnalyzed||!id||!photoReview.reportValidity())return;
+  const k=ctx(),n=seq,id=photoId,gid=garden.value;
+  if(!k||!current(k,n)||!ready||busy||saving||!photoPilotAllowed()||!photoAnalyzed||!id||!photoReview.reportValidity())return;
   const p=new FormData();
-  p.append('action','confirmer');p.append('garderie_id',photoTest);p.append('analyse_id',id);
+  p.append('action','confirmer');p.append('garderie_id',gid);p.append('analyse_id',id);
   p.append('date_depense',photoDate.value);p.append('fournisseur',photoSupplier.value.trim());
   p.append('categorie',photoCategory.value);p.append('montant',photoAmount.valueAsNumber.toFixed(2));
   saving=true;controls();photoMsg('Confirmation en cours…');
   try{
    const r=await photoRequest(p);
-   if(!current(k,n)||garden.value!==photoTest||photoId!==id)return;
+   if(!current(k,n)||garden.value!==gid||photoId!==id)return;
    if(r.statut!=='confirmee'||typeof r.depense_id!=='string')throw Error('Confirmation non reçue.');
    clearPhoto();saving=false;controls();lkToast('Facture test comptabilisée.',true);
-   await refresh(photoTest,0,'✓ Facture test comptabilisée. Les totaux sont mis à jour.');
+   await refresh(gid,0,'✓ Facture test comptabilisée. Les totaux sont mis à jour.');
   }catch(e){if(current(k,n)&&photoId===id)photoMsg(e.message||'Confirmation non reçue. Réessayez avec la même demande.','error');}
   finally{if(current(k,n)){saving=false;controls();}}
  });
@@ -4325,6 +4326,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    garden.replaceChildren(new Option('Choisir une garderie',''),...choices.map(r=>new Option(choices.filter(x=>x.nom===r.nom).length>1?r.nom+' ('+r.id.slice(0,8)+')':r.nom,r.id)));
    if(permitted.includes(preferred))garden.value=preferred;
    else if(choices.length===1)garden.value=choices[0].id;
+   if(garden.value!==preferred&&(photoFile||photoId))clearPhoto(true);
    if(!permitted.length){msg('Aucune garderie autorisée visible.','error');return;}
    await readGarden(k,n,garden.value);
    if(current(k,n)&&restoreNotice&&ready)msg(restoreNotice,'ok');
