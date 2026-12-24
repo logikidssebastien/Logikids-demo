@@ -3855,6 +3855,20 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 #lkExpenseRows button.lk-expense-photo-close:focus-visible{outline:3px solid #c99b42;outline-offset:2px}
 
 
+
+#lkExpenseMonths{display:grid;gap:8px;margin:14px 0}
+.lk-month-card{border:1px solid #d5dfe9;border-radius:10px;background:#fff;overflow:hidden}
+.lk-month-head{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f5f8fc}
+.lk-month-open{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:0;background:transparent;color:#173a6e;font:inherit;font-weight:700;text-align:left;cursor:pointer;padding:10px 2px}
+.lk-month-name{flex:1;min-width:0}.lk-month-total{white-space:nowrap}.lk-month-arrow{color:#173a6e}
+.lk-expense-icon{width:42px;min-width:42px;height:42px;display:inline-grid;place-items:center;border:1px solid #c7d6e5;border-radius:9px;background:white;font-size:20px;cursor:pointer;padding:0;margin:0;color:#173a6e}
+.lk-expense-icon:disabled,.lk-month-open:disabled{opacity:.48;cursor:not-allowed}
+.lk-expense-trash{color:#a52b2b;border-color:#edcaca}.lk-expense-icon:focus-visible,.lk-month-open:focus-visible{outline:3px solid #d4a84f;outline-offset:2px}
+.lk-expense-row-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
+#lkExpenseDetails{padding:12px}.lk-expense-annual-head,.lk-expense-day-head{display:flex;align-items:center;gap:8px;justify-content:space-between}.lk-expense-day-head{margin:12px 0 4px;font-weight:700;color:#173a6e}
+#lkExpenseAnnual .lk-expense-total{margin:0}
+#lkExpenseDetails[hidden]{display:none!important}
+@media(max-width:480px){.lk-month-head{gap:5px;padding:5px 7px}.lk-month-open{gap:6px;font-size:14px}.lk-month-total{font-size:14px}.lk-expense-icon{width:38px;min-width:38px;height:38px}.lk-month-name{overflow-wrap:anywhere}}
 </style>
 <script>
 /* LOGIKIDS — dépenses de direction, Supabase, pagination et totaux serveur. */
@@ -3910,25 +3924,27 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <p id="lkExpenseStatus" class="lk-expense-status" role="status" aria-live="polite"></p>
  <button class="action secondary" id="lkExpenseReload" type="button">Actualiser</button>
  <h3>Bilans comptables</h3>
- <div style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0">
- <div style="flex:1;min-width:120px"><label for="lkExpenseYear">Année</label><select id="lkExpenseYear" disabled></select></div>
- <div style="flex:2;min-width:160px"><label for="lkExpenseMonth">Période</label><select id="lkExpenseMonth" disabled><option value="0">Année complète</option></select></div>
- </div>
+ <label for="lkExpenseYear">Année</label><select id="lkExpenseYear" disabled></select>
  <p class="muted">Les dépenses et leurs photos sont classées selon la date d’achat, même si elles sont ajoutées plus tard.</p>
  <div id="lkExpenseAnnual" aria-live="polite"></div>
+ <h3>Dépenses par mois</h3>
+ <div id="lkExpenseMonths"></div>
+ <div id="lkExpenseDetails" hidden>
  <div id="lkExpenseTotals" aria-live="polite"></div>
- <h3>Historique des dépenses</h3><label class="lk-expense-archive-toggle"><input id="lkExpenseShowArchives" type="checkbox" disabled> Afficher les archives</label><div id="lkExpenseRows"></div>
+ <label class="lk-expense-archive-toggle"><input id="lkExpenseShowArchives" type="checkbox" disabled> Afficher les archives</label><div id="lkExpenseRows"></div>
  <div id="lkExpensePager" class="lk-expense-pager" hidden>
  <button type="button" class="action secondary" id="lkExpensePrev">Précédent</button>
  <span id="lkExpensePage"></span>
  <button type="button" class="action secondary" id="lkExpenseNext">Suivant</button>
  </div>
- <p class="muted">Les dépenses annulées sont exclues des totaux. Le bouton Supprimer les range dans les archives sans effacer leur trace. La lecture OCR et la confirmation sont accessibles aux garderies pilotes. Utilisez uniquement des factures fictives. Les données non reconnues doivent être complétées manuellement.</p>`;
+ <button id="lkExpenseHideMonth" type="button" class="action secondary">⌃ Masquer les factures</button>
+ </div>
+ <p class="muted">Les dépenses supprimées sont exclues des totaux et conservées dans les archives. La lecture OCR et la confirmation sont accessibles aux garderies pilotes. Utilisez uniquement des factures fictives. Les données non reconnues doivent être complétées manuellement.</p>`;
  section.append(card);
  const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
- const archives=$('lkExpenseShowArchives'),yearSelect=$('lkExpenseYear'),monthSelect=$('lkExpenseMonth'),annual=$('lkExpenseAnnual');
+ const archives=$('lkExpenseShowArchives'),yearSelect=$('lkExpenseYear'),annual=$('lkExpenseAnnual'),monthGrid=$('lkExpenseMonths'),detail=$('lkExpenseDetails'),hideMonth=$('lkExpenseHideMonth');
  const monthNames=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
- monthNames.forEach((m,i)=>monthSelect.add(new Option(m,String(i+1))));
+ const monthCards=[];
  let selectedYear='',selectedMonth=0,observedYear='';
  const photoPanel=$('lkExpensePhoto'),photoCam=$('lkPhotoCamera'),photoImport=$('lkPhotoImport'),photoTake=$('lkPhotoTake'),photoChoose=$('lkPhotoChoose'),photoPreview=$('lkPhotoPreview'),photoFilename=$('lkPhotoFilename'),photoAnalyze=$('lkPhotoAnalyze'),photoClear=$('lkPhotoClear'),photoReview=$('lkPhotoReview'),photoDate=$('lkPhotoDate'),photoSupplier=$('lkPhotoSupplier'),photoCategory=$('lkPhotoCategory'),photoAmount=$('lkPhotoAmount'),photoConfirm=$('lkPhotoConfirm'),photoStatus=$('lkPhotoStatus'),photoQuota=$('lkPhotoQuota');
  const photoPilotes=new Set(['9b81b14d-2243-4878-91cf-e450ec2ec426','87165a28-58b3-40c6-b9cd-c8f968fe6a31']);
@@ -4205,6 +4221,22 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  const fmt=v=>moneyFmt.format(v);
  const add=(parent,tag,value,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=value;parent.append(el);return el;};
  function msg(t,state='pending'){status.textContent=t;status.dataset.state=state;}
+ function iconButton(parent,symbol,label,fn,extra=''){
+  const b=add(parent,'button',symbol,'lk-expense-icon '+extra);b.type='button';b.title=label;b.setAttribute('aria-label',label);b.disabled=true;if(fn)b.addEventListener('click',fn);return b;
+ }
+ function toggleMonth(m){
+  if(busy||saving||!ready)return;
+  selectedMonth=selectedMonth===m?0:m;archives.checked=false;void refresh(garden.value);
+ }
+ for(let m=1;m<=12;m++){
+  const wrap=document.createElement('div');wrap.className='lk-month-card';monthGrid.append(wrap);
+  const head=document.createElement('div');head.className='lk-month-head';wrap.append(head);
+  const open=document.createElement('button');open.type='button';open.className='lk-month-open';open.setAttribute('aria-expanded','false');open.disabled=true;head.append(open);
+  add(open,'span','📁');add(open,'span',monthNames[m-1],'lk-month-name');const total=add(open,'span','—','lk-month-total'),arrow=add(open,'span','⌄','lk-month-arrow');
+  open.addEventListener('click',()=>toggleMonth(m));
+  iconButton(head,'🖨','Imprimer le bilan de '+monthNames[m-1],()=>void printReport('month',m));
+  monthCards.push({m,wrap,open,total,arrow});
+ }
  function controls(){
   const chosen=permitted.includes(garden.value);
   garden.disabled=busy||saving||!permitted.length;
@@ -4215,18 +4247,19 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   next.disabled=busy||saving||(page+1)*pageSize>=count;
   archives.disabled=busy||saving||!chosen;
   yearSelect.disabled=busy||saving||!chosen||!ready;
-  monthSelect.disabled=yearSelect.disabled;
+  for(const b of card.querySelectorAll('.lk-month-open,.lk-expense-icon'))b.disabled=yearSelect.disabled;
+  hideMonth.disabled=yearSelect.disabled;
   for(const button of rows.querySelectorAll(".lk-expense-cancel,.lk-expense-archive,.lk-expense-view-photo"))button.disabled=busy||saving||!ready;
   photoControls();
  }
  const current=(k,n)=>ctx()===k&&key===k&&seq===n&&visible();
  function cleanForm(){form.reset();date.value=localDate();}
- function clearData(){ready=false;count=0;activeCount=0;annual.replaceChildren();totals.replaceChildren();rows.replaceChildren();pager.hidden=true;controls();}
+ function clearData(){ready=false;count=0;activeCount=0;annual.replaceChildren();totals.replaceChildren();rows.replaceChildren();pager.hidden=true;detail.hidden=true;for(const m of monthCards){m.total.textContent='—';m.arrow.textContent='⌄';m.open.setAttribute('aria-expanded','false');}controls();}
  function reset(){
   seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
   garden.replaceChildren(new Option('Choisir une garderie',''));
   archives.checked=false;selectedYear=localDate().slice(0,4);observedYear=selectedYear;selectedMonth=0;
-  yearSelect.replaceChildren(new Option(selectedYear,selectedYear));monthSelect.value='0';
+  yearSelect.replaceChildren(new Option(selectedYear,selectedYear));
   cleanForm();clearPhoto(true);clearPending();clearData();msg('');controls();
  }
  function periodBounds(y,m){
@@ -4238,7 +4271,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  function selectPurchaseDay(day){
   if(/^\d{4}-\d{2}-\d{2}$/.test(day)){selectedYear=day.slice(0,4);selectedMonth=Number(day.slice(5,7));}
  }
- function display(result,summary,historyCount,annualSummary){
+ function display(result,summary,historyCount,annualSummary,monthlySummary){
   if(!Array.isArray(result)||!Array.isArray(summary)||!Number.isSafeInteger(historyCount)||historyCount<0)throw Error('Réponse non confirmée');
   const byCat=new Map();let grand=0;count=historyCount;activeCount=0;
   for(const r of summary){
@@ -4255,30 +4288,53 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    if(!categories.includes(r.categorie)||annualCats.has(r.categorie)||!Number.isFinite(value)||value<0||!Number.isSafeInteger(n)||n<1)throw Error('Bilan annuel non confirmé');
    annualCats.add(r.categorie);annualTotal+=value;
   }
-  if(selectedMonth!==0){
-   add(annual,'strong','Total annuel '+selectedYear+' : '+fmt(annualTotal),'lk-expense-total');
+  {
+   const head=document.createElement('div');head.className='lk-expense-annual-head';annual.append(head);
+   add(head,'strong','Total annuel '+selectedYear+' : '+fmt(annualTotal),'lk-expense-total');
+   iconButton(head,'🖨','Imprimer le bilan annuel',()=>void printReport('year',0));
    const annualChips=document.createElement('div');annualChips.className='lk-expense-chips';annual.append(annualChips);
    for(const c of categories){const r=annualSummary.find(x=>x.categorie===c);add(annualChips,'span',c+' : '+fmt(r?Number(r.total):0),'pill');}
   }
+  if(!Array.isArray(monthlySummary))throw Error('Bilans mensuels non confirmés');
+  const monthly=new Map();
+  for(const r of monthlySummary){
+   const m=Number(r.mois),total=Number(r.total),n=Number(r.nombre);
+   if(!Number.isInteger(m)||m<1||m>12||monthly.has(m)||!Number.isFinite(total)||total<0||!Number.isSafeInteger(n)||n<1)throw Error('Bilan mensuel non confirmé');
+   monthly.set(m,{total,n});
+  }
+  for(const c of monthCards){
+   const v=monthly.get(c.m);c.total.textContent=fmt(v?v.total:0);c.arrow.textContent=selectedMonth===c.m?'⌃':'⌄';
+   c.open.setAttribute('aria-expanded',String(selectedMonth===c.m));
+   c.open.setAttribute('aria-label',monthNames[c.m-1]+', '+c.total.textContent+', '+(selectedMonth===c.m?'masquer':'afficher')+' les dépenses');
+  }
+  if(selectedMonth===0){detail.hidden=true;activeCount=[...monthly.values()].reduce((n,r)=>n+r.n,0);ready=true;return;}
+  monthCards[selectedMonth-1].wrap.append(detail);detail.hidden=false;
   totals.replaceChildren();
-  add(totals,'strong',(selectedMonth===0?'Total annuel '+selectedYear:'Total '+monthNames[selectedMonth-1]+' '+selectedYear)+' : '+fmt(grand),'lk-expense-total');
+  add(totals,'strong','Total '+monthNames[selectedMonth-1]+' '+selectedYear+' : '+fmt(grand),'lk-expense-total');
   const chips=document.createElement('div');chips.className='lk-expense-chips';totals.append(chips);
   for(const c of categories){add(chips,'span',c+' : '+fmt(byCat.get(c)||0),'pill');}
   rows.replaceChildren();
+  let lastDay='';
   for(const r of result){
    if(r.garderie_id!==garden.value||typeof r.archivee!=='boolean'||(r.archivee&&(!archives.checked||r.annule_le===null))||!categories.includes(r.categorie)||typeof r.fournisseur!=='string'||!Number.isFinite(Number(r.montant)))throw Error('Historique non confirmé');
+   if(r.date_depense!==lastDay){
+    lastDay=r.date_depense;const heading=document.createElement('div');heading.className='lk-expense-day-head';rows.append(heading);
+    add(heading,'span',r.date_depense);const day=r.date_depense;iconButton(heading,'🖨','Imprimer les dépenses du '+day,()=>void printReport('day',day));
+   }
    const item=document.createElement('div');item.className='item';
    add(item,'strong',r.fournisseur);add(item,'p',r.date_depense+' — '+r.categorie);
    add(item,'strong',fmt(Number(r.montant)));
+   const actions=document.createElement('div');actions.className='lk-expense-row-actions';item.append(actions);
+   iconButton(actions,'🖨','Imprimer cette facture',()=>void printReport('invoice',r));
    if(typeof r.photo_path==='string'&&r.photo_path.startsWith(r.garderie_id+'/')){
-    const view=add(item,'button','Voir la photo','action secondary lk-expense-view-photo');view.type='button';view.disabled=true;
+    const view=iconButton(actions,'👁','Voir la photo',null,'lk-expense-view-photo');
     view.setAttribute('aria-expanded','false');
     let frame=null,opening=false;
     const closePhoto=()=>{
      if(!frame)return;
      const img=frame.querySelector('img');if(img)img.removeAttribute('src');
      frame.remove();frame=null;
-     view.textContent='Voir la photo';view.setAttribute('aria-expanded','false');
+     view.title='Voir la photo';view.setAttribute('aria-label','Voir la photo');view.setAttribute('aria-expanded','false');
      if(item.isConnected&&!view.disabled)view.focus();
     };
     view.addEventListener('click',async()=>{
@@ -4295,7 +4351,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
       const close=add(frame,'button','×','lk-expense-photo-close');close.type='button';close.title='Fermer la photo';close.setAttribute('aria-label','Fermer la photo');
       close.addEventListener('click',closePhoto);
       frame.prepend(img);item.append(frame);
-      view.textContent='Masquer la photo';view.setAttribute('aria-expanded','true');
+      view.title='Masquer la photo';view.setAttribute('aria-label','Masquer la photo');view.setAttribute('aria-expanded','true');
       img.src=result.data.signedUrl;
      }catch(e){if(current(k,n))msg('Photo indisponible.','error');}
      finally{opening=false;if(current(k,n))controls();}
@@ -4311,16 +4367,9 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
      const archivedDate=new Date(r.archive_le);
      if(typeof r.archive_le!=='string'||!Number.isFinite(archivedDate.getTime()))throw Error('Archivage non confirmé');
      add(item,'p','Archivée le '+new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(archivedDate),'lk-expense-archived-label');
-    }else{
-     const archive=add(item,'button','Supprimer','action secondary lk-expense-archive');
-     archive.type='button';archive.disabled=true;
-     archive.addEventListener('click',()=>void archiveExpense(r));
     }
-   }else{
-    const cancel=add(item,'button','Annuler la dépense','action secondary lk-expense-cancel');
-    cancel.type='button';cancel.disabled=true;
-    cancel.addEventListener('click',()=>void cancelExpense(r));
    }
+   if(!r.archivee)iconButton(actions,'🗑','Supprimer cette dépense',()=>void deleteExpense(r),'lk-expense-trash');
    rows.append(item);
   }
   if(!result.length)add(rows,'p',count?'L’historique a changé. Actualisez pour revenir à la première page.':'Aucune dépense enregistrée.','muted');
@@ -4344,20 +4393,22 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   const min=Math.min(...years),max=Math.max(...years);
   yearSelect.replaceChildren();
   for(let y=max;y>=min;y--){const v=String(y).padStart(4,'0');yearSelect.add(new Option(v,v));}
-  yearSelect.value=selectedYear;monthSelect.value=String(selectedMonth);
+  yearSelect.value=selectedYear;
   const [debut,fin]=periodBounds(selectedYear,selectedMonth);
   const [anDebut,anFin]=periodBounds(selectedYear,0);
   let query=sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,cree_le,annule_le,motif_annulation,archivee,archive_le,photo_path',{count:'exact'}).eq('garderie_id',gid).gte('date_depense',debut).lt('date_depense',fin);
   if(!archives.checked)query=query.eq('archivee',false);
   const summary=(a,b)=>chatTimeout(sb.rpc('lk_totaux_depenses_periode',{p_garderie_id:gid,p_debut:a,p_fin:b}),12);
-  const [hist,sum,yearSum]=await Promise.all([
-   chatTimeout(query.order('date_depense',{ascending:false}).order('cree_le',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize-1),12),
-   summary(debut,fin),
-   selectedMonth===0?Promise.resolve(null):summary(anDebut,anFin)
+  const [hist,sum,yearSum,monthSum]=await Promise.all([
+   selectedMonth===0?Promise.resolve({data:[],count:0}):chatTimeout(query.order('date_depense',{ascending:false}).order('cree_le',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize-1),12),
+   selectedMonth===0?Promise.resolve({data:[]}):summary(debut,fin),
+   summary(anDebut,anFin),
+   chatTimeout(sb.rpc('lk_bilans_mensuels',{p_garderie_id:gid,p_debut:anDebut,p_fin:anFin}),12)
   ]);
   if(!current(k,n)||garden.value!==gid)return;
-  if(hist.error||sum.error||yearSum?.error)throw Error('Impossible de confirmer les dépenses et les bilans.');
-  display(hist.data,sum.data,hist.count,yearSum?yearSum.data:sum.data);msg(activeCount+' dépense(s) active(s) · '+(count-activeCount)+(archives.checked?' annulée(s), archives comprises.':' annulée(s) non archivée(s).'),'ok');
+  if(hist.error||sum.error||yearSum.error||monthSum.error)throw Error('Impossible de confirmer les dépenses et les bilans.');
+  display(hist.data,sum.data,hist.count,yearSum.data,monthSum.data);
+  msg(selectedMonth===0?activeCount+' dépense(s) active(s) dans l’année.':activeCount+' dépense(s) active(s) · '+(count-activeCount)+' supprimée(s) affichée(s).','ok');
  }
  async function refresh(preferred=garden.value,requestedPage=0,restoreNotice=''){
   const k=ctx();
@@ -4389,46 +4440,116 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   }catch(e){if(current(k,n)){clearData();msg(e.message||'Lecture impossible. Actualisez avant de continuer.','error');}}
   finally{if(current(k,n)){busy=false;controls();if(pendingAllowed())void loadPending();}}
  }
- async function cancelExpense(r){
-  const k=ctx(),gid=garden.value,n=seq;
-  if(!k||!current(k,n)||!ready||busy||saving||r.garderie_id!==gid||r.annule_le!==null||!permitted.includes(gid))return;
-  const answer=window.prompt('Annulation définitive de '+r.fournisseur+' ('+fmt(Number(r.montant))+'). Indiquez le motif pour confirmer :');
-  if(answer===null)return;
-  const reason=answer.trim();
-  if(reason.length<3||reason.length>200){msg('Indiquez un motif de 3 à 200 caractères.','error');return;}
-  if(!current(k,n)||!ready||saving||busy)return;
-  saving=true;controls();msg('Annulation en cours…');
+
+ async function printReport(kind,value){
+  const k=ctx(),n=seq,gid=garden.value,year=selectedYear;
+  if(!k||!current(k,n)||!ready||busy||saving||!permitted.includes(gid))return;
+  const popup=window.open('','_blank');
+  if(!popup){msg('Autorisez la fenêtre d’impression de votre navigateur.','error');return;}
+  const doc=popup.document;
+  try{popup.opener=null;}catch{}
+  doc.title='LOGIKIDS — Impression';
+  const el=(parent,tag,t)=>{const x=doc.createElement(tag);if(t!==undefined)x.textContent=t;parent.append(x);return x;};
+  const css=el(doc.head,'style');
+  css.textContent='@page{margin:15mm}*{box-sizing:border-box}body{font:14px Arial,sans-serif;color:#182d46;margin:24px}header{display:flex;align-items:center;gap:12px;border-bottom:2px solid #b59b61;padding-bottom:12px}header img{width:78px;max-height:65px;object-fit:contain}h1{font-size:24px;margin:0;color:#173a6e}h2{font-size:20px;margin:20px 0 8px}h3{font-size:17px;margin:16px 0 8px}p{margin:5px 0}table{width:100%;border-collapse:collapse;margin:10px 0 16px}th,td{border-bottom:1px solid #ccd5df;padding:7px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eef2f7}td:last-child,th:last-child{text-align:right}thead{display:table-header-group}tr{break-inside:avoid}button{padding:10px 16px;margin:16px 0;color:white;background:#173a6e;border:0;border-radius:6px;cursor:pointer}img.receipt{display:block;max-width:100%;max-height:650px;object-fit:contain;break-inside:avoid;margin:14px auto}.note{color:#53657a;font-size:12px}@media print{body{margin:0}button{display:none!important}}';
+  const waiting=el(doc.body,'p','Préparation du document…');
+  const guard=()=>{if(popup.closed||!current(k,n)||garden.value!==gid||year!==selectedYear)throw Error('Session ou garderie modifiée. Relancez l’impression.');};
+  const request=async q=>{const r=await chatTimeout(q,15);guard();if(r.error)throw Error('Données d’impression indisponibles.');return r.data;};
+  const sum=(a,b)=>request(sb.rpc('lk_totaux_depenses_periode',{p_garderie_id:gid,p_debut:a,p_fin:b}));
+  const monthly=(a,b)=>request(sb.rpc('lk_bilans_mensuels',{p_garderie_id:gid,p_debut:a,p_fin:b}));
+  async function list(a,b,day){
+   const all=[];const size=200;
+   while(true){
+    let q=sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,annule_le,archivee').eq('garderie_id',gid).is('annule_le',null).eq('archivee',false);
+    q=day?q.eq('date_depense',day):q.gte('date_depense',a).lt('date_depense',b);
+    const data=await request(q.order('date_depense',{ascending:true}).order('id',{ascending:true}).range(all.length,all.length+size-1));
+    if(!Array.isArray(data))throw Error('Historique incomplet.');
+    for(const r of data){if(r.garderie_id!==gid||r.annule_le!==null||r.archivee!==false||typeof r.fournisseur!=='string'||!Number.isFinite(Number(r.montant)))throw Error('Donnée non confirmée.');all.push(r);}
+    if(data.length<size)break;
+   }
+   return all;
+  }
+  const table=(heads,lines)=>{
+   const t=el(doc.body,'table'),th=el(t,'thead'),tr=el(th,'tr');heads.forEach(x=>el(tr,'th',x));
+   const body=el(t,'tbody');for(const row of lines){const r=el(body,'tr');row.forEach(x=>el(r,'td',String(x)));}return t;
+  };
+  const headline=(label,total)=>el(doc.body,'h3',label+' : '+fmt(total));
+  const catRows=summary=>categories.map(c=>[c,fmt(Number(summary.find(x=>x.categorie===c)?.total||0))]);
+  const amount=summary=>summary.reduce((total,r)=>total+Number(r.total),0);
+  const gardenName=garden.options[garden.selectedIndex]?.textContent||'Garderie';
   try{
-   const result=await chatTimeout(sb.from('logikids_depenses').update({motif_annulation:reason}).eq('id',r.id).eq('garderie_id',gid).is('annule_le',null).select('id,annule_le').single(),12);
-   if(!current(k,n))return;
-   if(result.error||result.data?.id!==r.id||!result.data.annule_le)throw Error('Annulation non confirmée.');
-   saving=false;
-   lkToast('Dépense annulée avec succès.',true);
-   await refresh(gid,page,'✓ Dépense annulée. Les totaux sont mis à jour.');
-  }catch(e){
-   if(current(k,n)){saving=false;clearData();msg('Annulation non confirmée. Actualisez l’historique avant de réessayer.','error');controls();}
-  }finally{if(current(k,n)){saving=false;controls();}}
+   let title='',summary=[],monthData=[],items=[],invoice=null,photoUrl='';
+   if(kind==='year'){
+    title='Bilan annuel '+year;const [a,b]=periodBounds(year,0);
+    [summary,monthData]=await Promise.all([sum(a,b),monthly(a,b)]);
+   }else if(kind==='month'){
+    title='Bilan '+monthNames[value-1]+' '+year;const [a,b]=periodBounds(year,value);
+    [summary,items]=await Promise.all([sum(a,b),list(a,b)]);
+   }else if(kind==='day'){
+    if(!/^d{4}-d{2}-d{2}$/.test(value))throw Error('Date invalide.');
+    title='Dépenses du '+value;items=await list(null,null,value);
+   }else if(kind==='invoice'){
+    if(value.garderie_id!==gid)throw Error('Facture non autorisée.');
+    invoice=await request(sb.from('logikids_depenses').select('id,garderie_id,date_depense,fournisseur,categorie,montant,annule_le,archivee,photo_path').eq('garderie_id',gid).eq('id',value.id).single());
+    if(!invoice||invoice.garderie_id!==gid)throw Error('Facture non confirmée.');
+    title='Justificatif de dépense';
+    if(typeof invoice.photo_path==='string'&&invoice.photo_path.startsWith(gid+'/')){
+     const signed=await request(sb.storage.from('logikids-factures-depenses').createSignedUrl(invoice.photo_path,120));
+     if(!signed?.signedUrl)throw Error('Photo indisponible.');
+     photoUrl=signed.signedUrl;
+    }
+   }else throw Error('Type de document inconnu.');
+   guard();
+   if(!Array.isArray(summary)||!Array.isArray(monthData)||!Array.isArray(items))throw Error('Document incomplet.');
+   waiting.remove();
+   const hdr=el(doc.body,'header'),logo=document.querySelector('.masthead-logo');
+   if(logo?.src?.startsWith('data:image/')){const img=el(hdr,'img');img.src=logo.src;img.alt='LOGIKIDS';}
+   const meta=el(hdr,'div');el(meta,'h1','LOGIKIDS');el(meta,'p',gardenName);el(meta,'p','Imprimé le '+localDate());
+   el(doc.body,'h2',title);el(doc.body,'p','Mode essai — données fictives.','');
+   if(kind==='year'||kind==='month'){
+    headline('Total des dépenses actives',amount(summary));
+    table(['Catégorie','Montant'],catRows(summary));
+   }
+   if(kind==='year'){
+    table(['Mois','Dépenses actives','Montant'],monthNames.map((m,i)=>{const r=monthData.find(x=>Number(x.mois)===i+1);return [m,r?Number(r.nombre):0,fmt(Number(r?.total||0))];}));
+   }
+   if(kind==='month'||kind==='day'){
+    if(kind==='day')headline('Total de la journée',items.reduce((t,r)=>t+Number(r.montant),0));
+    el(doc.body,'h3','Dépenses actives ('+items.length+')');
+    table(['Date','Fournisseur','Catégorie','Montant'],items.map(r=>[r.date_depense,r.fournisseur,r.categorie,fmt(Number(r.montant))]));
+   }
+   if(invoice){
+    table(['Information','Détail'],[['Date d’achat',invoice.date_depense],['Fournisseur',invoice.fournisseur],['Catégorie',invoice.categorie],['Montant',fmt(Number(invoice.montant))],['Statut',invoice.annule_le?'Supprimée / annulée':'Active']]);
+    if(photoUrl){
+     const img=el(doc.body,'img');img.className='receipt';img.alt='Photo de la facture';
+     await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Photo trop longue à charger.')),15000);img.onload=()=>{clearTimeout(timeout);resolve();};img.onerror=()=>{clearTimeout(timeout);reject(Error('Photo indisponible.'));};img.src=photoUrl;});
+    }else el(doc.body,'p','Aucune photo jointe à cette dépense.');
+   }
+   const note=el(doc.body,'p','Les dépenses annulées ou supprimées sont exclues des bilans. Ce document constitue un relevé de dépenses, et non une déclaration fiscale.');note.className='note';
+   guard();
+   const button=el(doc.body,'button','Imprimer / Enregistrer en PDF');
+   button.addEventListener('click',()=>{try{guard();popup.focus();popup.print();}catch(e){popup.close();}});
+   popup.focus();popup.print();
+  }catch(e){if(!popup.closed){doc.body.replaceChildren();el(doc.body,'p',e.message||'Impression indisponible.');const b=el(doc.body,'button','Fermer');b.addEventListener('click',()=>popup.close());}msg('Impression non terminée.','error');}
  }
- async function archiveExpense(r){
+ async function deleteExpense(r){
   const k=ctx(),gid=garden.value,n=seq;
-  if(!k||!current(k,n)||!ready||busy||saving||r.garderie_id!==gid||r.annule_le===null||r.archivee!==false||!permitted.includes(gid))return;
-  if(!window.confirm('Supprimer '+r.fournisseur+' de la liste principale ? La dépense annulée restera accessible dans les archives.'))return;
-  if(!current(k,n)||!ready||saving||busy)return;
-  saving=true;controls();msg('Archivage en cours…');
+  if(!k||!current(k,n)||!ready||busy||saving||r.garderie_id!==gid||r.archivee||!permitted.includes(gid))return;
+  if(!window.confirm('Supprimer '+r.fournisseur+' ('+fmt(Number(r.montant))+') ? Le montant sera retiré des bilans.'))return;
+  if(!current(k,n)||!ready||busy||saving)return;
+  saving=true;controls();msg('Suppression en cours…');
   try{
-   const result=await chatTimeout(sb.from('logikids_depenses').update({archivee:true}).eq('id',r.id).eq('garderie_id',gid).eq('archivee',false).not('annule_le','is',null).select('id,archivee,archive_le').single(),12);
+   const result=await chatTimeout(sb.rpc('lk_supprimer_depense',{p_garderie_id:gid,p_depense_id:r.id}),12);
    if(!current(k,n))return;
-   if(result.error||result.data?.id!==r.id||result.data.archivee!==true||!result.data.archive_le)throw Error('Archivage non confirmé.');
-   saving=false;archives.checked=false;
-   lkToast('Dépense archivée avec succès.',true);
-   await refresh(gid,0,'✓ Dépense retirée de la liste. Elle reste accessible dans les archives.');
-  }catch(e){
-   if(current(k,n)){saving=false;clearData();msg('Archivage non confirmé. Actualisez et vérifiez les archives.','error');controls();}
-  }finally{if(current(k,n)){saving=false;controls();}}
+   if(result.error||result.data!==true)throw Error('Suppression non confirmée.');
+   saving=false;archives.checked=false;lkToast('Dépense supprimée.',true);
+   await refresh(gid,0,'✓ Dépense supprimée. Les bilans sont mis à jour.');
+  }catch(e){if(current(k,n)){saving=false;clearData();msg('Suppression non confirmée. Actualisez avant de réessayer.','error');}}
+  finally{if(current(k,n)){saving=false;controls();}}
  }
  garden.addEventListener('change',()=>{archives.checked=false;selectedYear=localDate().slice(0,4);selectedMonth=0;cleanForm();clearPhoto(true);void refresh(garden.value);});
- yearSelect.addEventListener('change',()=>{selectedYear=yearSelect.value;void refresh(garden.value);});
- monthSelect.addEventListener('change',()=>{selectedMonth=Number(monthSelect.value);void refresh(garden.value);});
+ yearSelect.addEventListener('change',()=>{selectedYear=yearSelect.value;selectedMonth=0;archives.checked=false;void refresh(garden.value);});
+ hideMonth.addEventListener('click',()=>toggleMonth(selectedMonth));
  archives.addEventListener('change',()=>void refresh(garden.value));
  reload.addEventListener('click',()=>{cleanForm();void refresh();});
  prev.addEventListener('click',()=>{if(page>0)void refresh(garden.value,page-1);});
