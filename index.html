@@ -3547,7 +3547,7 @@ const lkCarte=(()=>{
 // Registre des enfants : ajout et modification par la direction, aucun transfert des données locales.
 (()=>{
  const section=$('enfants'),privateBox=$('lkChildSecure'),local=$('lkChildLocal'),intro=$('lkChildSecureIntro'),status=$('lkChildSecureStatus'),rows=$('lkChildSecureRows'),nav=$('lkChildSecureNav'),previous=$('lkChildPrev'),next=$('lkChildNext'),pageLabel=$('lkChildPage'),reload=$('lkChildReload');
- let key='',epoch=0,page=0,busy=false,editRecord=null,saving=false,addChoices=[],readyGarderies=new Set(),garderieConfigs=new Map(),view='tous';
+ let key='',epoch=0,page=0,busy=false,editRecord=null,saving=false,addChoices=[],readyGarderies=new Set(),garderieConfigs=new Map(),demoChildren=new Set(),view='tous';
  const editPanel=$('lkChildEditPanel'),editForm=$('lkChildEditForm'),nameInput=$('lkChildEditName'),birthInput=$('lkChildEditBirth'),entryInput=$('lkChildEditEntry'),saveButton=$('lkChildEditSave'),cancelButton=$('lkChildEditCancel'),editStatus=$('lkChildEditStatus'),feedback=$('lkChildEditFeedback');
  const addButton=$('lkChildAdd'),editTitle=$('lkChildEditTitle'),editHint=$('lkChildEditHint'),garderieWrap=$('lkChildGarderieWrap'),garderieSelect=$('lkChildGarderie');
  const managePanel=$('lkChildManagePanel'),manageForm=$('lkChildManageForm'),manageName=$('lkChildManageName'),manageAction=$('lkChildManageAction'),manageDateWrap=$('lkChildManageDateWrap'),manageDate=$('lkChildManageDate'),manageHint=$('lkChildManageHint'),manageSave=$('lkChildManageSave'),manageCancel=$('lkChildManageCancel'),manageStatus=$('lkChildManageStatus');
@@ -3580,7 +3580,7 @@ const lkCarte=(()=>{
   saveButton.disabled=false;cancelButton.disabled=false;reload.disabled=busy;garderieWrap.hidden=true;garderieSelect.required=false;garderieSelect.replaceChildren();updateAdd();
  }
  function sync(){
-  const k=context();if(k!==key){key=k;epoch++;setView('tous');busy=false;addChoices=[];readyGarderies.clear();garderieConfigs.clear();closeEdit();feedback.textContent='';rows.replaceChildren();status.textContent='';nav.hidden=true;reload.disabled=false;}
+  const k=context();if(k!==key){key=k;epoch++;setView('tous');busy=false;addChoices=[];readyGarderies.clear();garderieConfigs.clear();demoChildren.clear();closeEdit();feedback.textContent='';rows.replaceChildren();status.textContent='';nav.hidden=true;reload.disabled=false;}
   local.hidden=roleAccess!=='demo';privateBox.hidden=!k;filterWrap.hidden=!k||roleAccess!=='responsable';
   if(k)intro.textContent=roleAccess==='responsable'?'Registre relié à Supabase. La direction peut ajouter, modifier et gérer les inscriptions. Les nouveaux dossiers restent à vérifier. Utilisez des renseignements fictifs durant les essais.':'Liste des enfants autorisés, en lecture seulement.';
   return k;
@@ -3594,7 +3594,8 @@ const lkCarte=(()=>{
   const cols=direction?['Prénom','Inscription','Allergies','Action','Dossier']:['Prénom','Allergies'];
   for(const name of cols){const th=element('th',name,hr);th.scope='col';}
   const body=element('tbody','',table);
-  for(const item of items){const tr=element('tr','',body);element('td',typeof item.prenom==='string'&&item.prenom?item.prenom:'Prénom non renseigné',tr);
+  for(const item of items){const tr=element('tr','',body);const childCell=element('td',typeof item.prenom==='string'&&item.prenom?item.prenom:'Prénom non renseigné',tr);
+   if(direction){const c=garderieConfigs.get(item.garderie_id),name=c?.nom_public||addChoices.find(x=>x.id===item.garderie_id)?.nom;if(name){const label=element('small',name,childCell);label.className='lk-child-daycare-name';}if(demoChildren.has(item.id)){const label=element('small','Dossier fictif',childCell);label.className='lk-child-demo-label';}}
    if(direction){
     const td=element('td','',tr),state=element('span',labels[item.statut_inscription]||'À confirmer',td);state.className='lk-child-state';state.dataset.state=item.statut_inscription||'a_verifier';
     if(!item.date_naissance||!item.date_entree){const tag=element('span',' · Dossier incomplet',td);tag.style.color='#895b08';}
@@ -3663,9 +3664,9 @@ const lkCarte=(()=>{
   editHint.textContent+=' Départ prévu : '+dateText(item.date_depart)+' · Sortie : '+dateText(item.date_sortie)+'.';openChildDialog(editPanel);reload.disabled=true;previous.disabled=true;next.disabled=true;nameInput.focus();
  }
  function managementOptions(item){
-  const ready=readyGarderies.has(item.garderie_id),pending=['a_verifier','en_attente'].includes(item.statut_inscription);
+  const ready=readyGarderies.has(item.garderie_id),pending=['a_verifier','en_attente'].includes(item.statut_inscription),config=garderieConfigs.get(item.garderie_id),demo=demoChildren.has(item.id)&&config?.mode_demo===true&&config.calcul_automatique===false;
   if(item.statut_inscription==='annule')return [{id:'reactiver',label:'Réactiver l’inscription',enabled:!item.date_depart&&!item.date_sortie}];
-  if(pending)return [{id:'confirmer',label:'Confirmer l’inscription',enabled:ready&&!!item.date_naissance&&!!item.date_entree&&!item.date_depart&&!item.date_sortie},{id:'annuler',label:'Annuler le dossier',enabled:true}];
+  if(pending)return [{id:'confirmer',label:demo?'Confirmer l’inscription fictive':'Confirmer l’inscription',demo,enabled:(ready||demo)&&!!item.date_naissance&&!!item.date_entree&&!item.date_depart&&!item.date_sortie},{id:'annuler',label:'Annuler le dossier',enabled:true}];
   if(['accepte','actif'].includes(item.statut_inscription)&&!item.date_sortie)return [{id:'planifier',label:item.date_depart?'Modifier le départ prévu':'Planifier un départ',enabled:ready&&!!item.date_entree},{id:'retirer_planification',label:'Retirer le départ prévu',enabled:ready&&!!item.date_depart},{id:'terminer',label:'Confirmer un départ définitif',enabled:ready&&!!item.date_entree}];
   return [];
  }
@@ -3686,10 +3687,10 @@ const lkCarte=(()=>{
   const item=editRecord;if(!item?.managing)return;
   const choice=item.options.find(o=>o.id===manageAction.value),dateNeeded=['planifier','terminer'].includes(choice?.id);
   manageDateWrap.hidden=!dateNeeded;manageDate.required=dateNeeded;manageDate.min=item.date_entree||'';manageDate.max=choice?.id==='terminer'?dateToday():'';
-  manageSave.disabled=saving||!choice?.enabled;manageSave.textContent=choice?.id==='confirmer'?'Confirmer l’inscription':choice?.id==='reactiver'?'Réactiver':choice?.id==='terminer'?'Confirmer le départ':choice?.id==='annuler'?'Annuler l’inscription':'Enregistrer';
+  manageSave.disabled=saving||!choice?.enabled;manageSave.textContent=choice?.id==='confirmer'?(choice.demo?'Confirmer l’essai':'Confirmer l’inscription'):choice?.id==='reactiver'?'Réactiver':choice?.id==='terminer'?'Confirmer le départ':choice?.id==='annuler'?'Annuler l’inscription':'Enregistrer';
   for(const b of manageChoices.children){b.disabled=saving;b.setAttribute('aria-pressed',String(b.dataset.action===choice?.id));}
   const hints={reactiver:item.date_depart||item.date_sortie?'Ce dossier comporte une date de départ ou de sortie. La réinscription après un départ doit être traitée séparément.':'Le dossier revient au statut À confirmer. Les renseignements et les historiques sont conservés. La confirmation de l’inscription et le contrôle de capacité restent nécessaires.',confirmer:'Confirme la réservation après contrôle de capacité. Le dossier devient accepté.',annuler:'Le dossier sera conservé dans l’historique avec le statut Annulé.',planifier:'La date indique le premier jour où l’enfant ne fréquentera plus la garderie.',retirer_planification:'La place restera réservée; la capacité sera vérifiée.',terminer:'Le dossier sera terminé et conservé dans l’historique. La date ne peut pas être future.'};
-  manageHint.textContent=choice&&!choice.enabled?managementBlockReason(item,choice):hints[choice?.id]||'Choisissez l’action souhaitée.';
+  manageHint.textContent=choice&&!choice.enabled?managementBlockReason(item,choice):choice?.demo?'Activation fictive réservée à ce dossier de démonstration. Aucune inscription réelle ni notification au parent ne sera envoyée.':hints[choice?.id]||'Choisissez l’action souhaitée.';
  }
  function startManagement(item,intent){
   if(!key||key!==context()||roleAccess!=='responsable'||busy||saving||editRecord)return;
@@ -3712,11 +3713,11 @@ const lkCarte=(()=>{
   const k=key,n=epoch,valid=()=>k===context()&&n===epoch&&editRecord===item&&section.classList.contains('active');
   saving=true;manageSave.disabled=true;manageCancel.disabled=true;manageAction.disabled=true;manageDate.disabled=true;syncManagementDate();manageStatus.textContent='Enregistrement…';
   try{
-   const result=await chatTimeout(action==='reactiver'?sb.rpc('lk_reactiver_inscription',{p_enfant_id:item.id}):action==='confirmer'?sb.rpc('lk_confirmer_inscription',{p_enfant_id:item.id,p_ancienne_naissance:item.date_naissance,p_ancienne_entree:item.date_entree,p_ancien_statut:item.statut_inscription}):sb.rpc('lk_gerer_depart_enfant',{p_enfant_id:item.id,p_action:action,p_date:needsDate?date:null,p_ancien_statut:item.statut_inscription,p_ancienne_entree:item.date_entree??null,p_ancien_depart:item.date_depart??null,p_ancienne_sortie:item.date_sortie??null}));
+   const result=await chatTimeout(action==='reactiver'?sb.rpc('lk_reactiver_inscription',{p_enfant_id:item.id}):action==='confirmer'&&chosen.demo?sb.rpc('lk_confirmer_inscription_demo',{p_enfant_id:item.id}):action==='confirmer'?sb.rpc('lk_confirmer_inscription',{p_enfant_id:item.id,p_ancienne_naissance:item.date_naissance,p_ancienne_entree:item.date_entree,p_ancien_statut:item.statut_inscription}):sb.rpc('lk_gerer_depart_enfant',{p_enfant_id:item.id,p_action:action,p_date:needsDate?date:null,p_ancien_statut:item.statut_inscription,p_ancienne_entree:item.date_entree??null,p_ancien_depart:item.date_depart??null,p_ancienne_sortie:item.date_sortie??null}));
    if(!valid())return;
    if(result.error||String(result.data)!==String(item.id))throw Error('Action non confirmée');
    const messages={reactiver:'Inscription réactivée — à confirmer.',confirmer:'Inscription confirmée.',annuler:'Dossier annulé et conservé.',planifier:'Départ prévu enregistré.',retirer_planification:'Départ prévu retiré.',terminer:'Départ définitif enregistré.'};
-   closeEdit();if(view!=='tous'){if(action==='reactiver')setView('inscriptions');else if(action==='annuler'||action==='terminer')setView('archives');else if(action==='confirmer')setView(childView({...item,statut_inscription:'accepte'}));else if(action==='planifier')setView(childView({...item,date_depart:date}));else if(action==='retirer_planification')setView(childView({...item,date_depart:null}));}feedback.textContent=messages[action];lkToast(feedback.textContent,true);await refresh();
+   closeEdit();if(view!=='tous'){if(action==='reactiver')setView('inscriptions');else if(action==='annuler'||action==='terminer')setView('archives');else if(action==='confirmer')setView(childView({...item,statut_inscription:'accepte'}));else if(action==='planifier')setView(childView({...item,date_depart:date}));else if(action==='retirer_planification')setView(childView({...item,date_depart:null}));}feedback.textContent=action==='confirmer'&&chosen.demo?'Inscription fictive confirmée.':messages[action];lkToast(feedback.textContent,true);await refresh();
   }catch(e){if(valid()){manageStatus.textContent='Action non confirmée. Vérifiez la capacité, les autorisations et le dossier. Fermez puis actualisez avant de réessayer.';lkToast(manageStatus.textContent,false);}}
   finally{if(valid()){saving=false;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;syncManagementDate();}}
  };
@@ -3761,7 +3762,7 @@ const lkCarte=(()=>{
  async function refresh(){
   const k=sync();if(!k||busy||editRecord||!section.classList.contains('active'))return;
   const n=++epoch,user=chatUser.id,role=roleAccess,direction=role==='responsable',current=()=>k===context()&&n===epoch&&section.classList.contains('active');
-  busy=true;addChoices=[];readyGarderies.clear();garderieConfigs.clear();updateAdd();reload.disabled=true;previous.disabled=true;next.disabled=true;status.textContent='Chargement des dossiers autorisés…';rows.replaceChildren();nav.hidden=true;
+  busy=true;addChoices=[];readyGarderies.clear();garderieConfigs.clear();demoChildren.clear();updateAdd();reload.disabled=true;previous.disabled=true;next.disabled=true;status.textContent='Chargement des dossiers autorisés…';rows.replaceChildren();nav.hidden=true;
   try{
    const membership=await chatTimeout(sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',user));
    if(!current())return;if(membership.error)throw membership.error;
@@ -3776,10 +3777,13 @@ const lkCarte=(()=>{
    const items=q.data||[];
    if(items.some(x=>!ids.includes(x.garderie_id)))throw Error('Rattachement non confirmé');
    if(direction){
-    const configs=await chatTimeout(sb.from('logikids_carte_garderies').select('garderie_id,mode_demo,calcul_automatique').in('garderie_id',ids)).catch(()=>({error:true}));
+    const configs=await chatTimeout(sb.from('logikids_carte_garderies').select('garderie_id,nom_public,mode_demo,calcul_automatique').in('garderie_id',ids)).catch(()=>({error:true}));
     if(!current())return;
     if(!configs.error)for(const c of configs.data||[])if(ids.includes(c.garderie_id)){garderieConfigs.set(c.garderie_id,c);if(c.mode_demo===false&&c.calcul_automatique===true)readyGarderies.add(c.garderie_id);}
-    if(ids.length===1)addChoices=[{id:ids[0],nom:'Ma garderie'}];
+    const demos=await chatTimeout(sb.from('lk_enfants_demonstration').select('enfant_id,garderie_id').in('garderie_id',ids)).catch(()=>({error:true}));
+    if(!current())return;
+    if(!demos.error)for(const d of demos.data||[]){const c=garderieConfigs.get(d.garderie_id);if(ids.includes(d.garderie_id)&&c?.mode_demo===true&&c.calcul_automatique===false)demoChildren.add(d.enfant_id);}
+    if(ids.length===1)addChoices=[{id:ids[0],nom:garderieConfigs.get(ids[0])?.nom_public||'Ma garderie'}];
     else{
      const names=await chatTimeout(sb.from('garderies').select('id,nom').in('id',ids)).catch(()=>({error:true}));
      if(!current())return;
@@ -3794,7 +3798,7 @@ const lkCarte=(()=>{
  window.lkChildrenSecureRefresh=refresh;
  window.lkChildrenSecureSync=()=>{const changed=key!==context();sync();if(changed&&section.classList.contains('active'))void refresh();};
  reload.onclick=()=>void refresh();previous.onclick=()=>{if(!busy&&page>0){page--;void refresh();}};next.onclick=()=>{if(!busy&&!next.disabled){page++;void refresh();}};
- new MutationObserver(()=>{if(!section.classList.contains('active')){epoch++;busy=false;addChoices=[];readyGarderies.clear();garderieConfigs.clear();closeEdit();feedback.textContent='';rows.replaceChildren();nav.hidden=true;reload.disabled=false;}else void refresh();}).observe(section,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(!section.classList.contains('active')){epoch++;busy=false;addChoices=[];readyGarderies.clear();garderieConfigs.clear();demoChildren.clear();closeEdit();feedback.textContent='';rows.replaceChildren();nav.hidden=true;reload.disabled=false;}else void refresh();}).observe(section,{attributes:true,attributeFilter:['class']});
  sync();
 })();
 
@@ -4918,5 +4922,9 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
 #lkChildSecure .lk-child-table .lk-child-state{display:inline-block}
 #lkChildSecure .lk-child-command:focus-visible,#lkChildSecure .lk-child-pencil:focus-visible{outline:2px solid #d4a84e;outline-offset:3px}
 @media(max-width:600px){#lkChildSecure .lk-child-table td,#lkChildSecure .lk-child-table th{padding:8px 4px;font-size:12px}#lkChildSecure .lk-child-command{padding:7px 8px;font-size:12px}#lkChildSecure .lk-child-pencil{padding:4px 7px}}
+</style>
+<style id="lkChildDaycareLabel">
+#lkChildSecure .lk-child-daycare-name,#lkChildSecure .lk-child-demo-label{display:block;font-size:11px;font-weight:600;line-height:1.3;color:#536882;max-width:180px;overflow-wrap:anywhere;margin-top:3px}
+#lkChildSecure .lk-child-demo-label{color:#895a13}
 </style>
 </body></html>
