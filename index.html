@@ -584,6 +584,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 #presenceSecure .lk-p-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,auto) 44px;gap:7px;align-items:center;padding:6px 9px;border-bottom:1px solid #e0e7ef}
 #presenceSecure .lk-p-line:last-child{border-bottom:0}
 #presenceSecure .lk-p-name,#presenceSecure .lk-p-edit{border:0;background:transparent;color:#173a6e;box-shadow:none;margin:0;min-height:42px;padding:5px 0;cursor:pointer;text-align:left;font:inherit;font-weight:700;overflow-wrap:anywhere}
+#presenceSecure .lk-p-name[aria-pressed="true"]{color:#173a6e;background:#f8ebc9;border-radius:6px;padding:5px 7px}
 #presenceSecure .lk-p-edit{text-align:center;font-size:20px;width:42px}
 #presenceSecure .lk-p-status{display:inline-block;text-align:center;padding:5px 8px;border-radius:99px;font-size:12px;font-weight:750;white-space:nowrap}
 #presenceSecure .lk-p-status[data-state="arrive"]{background:#d9f2df;color:#126337}
@@ -2794,7 +2795,7 @@ const lkPresence=(()=>{
  const list=el('div','','lk-p-list');rows.append(list);
  const views=new Map();
  let opened='';
- function toggleDetail(id,force=false){for(const [key,v] of views){const show=key===id&&(force||opened!==id);v.detail.hidden=!show;v.name.setAttribute('aria-expanded',String(show));}opened=force||opened!==id?id:'';}
+ function toggleDetail(id,force=false){for(const [key,v] of views){const show=key===id&&(force||opened!==id);v.detail.hidden=!show;v.edit.setAttribute('aria-expanded',String(show));}opened=force||opened!==id?id:'';}
  function makeButton(label,cls,enabled,fn){const b=el('button',label,cls);b.type='button';b.disabled=!enabled;b.addEventListener('click',()=>{if(!b.disabled&&!busy&&ctx===context()&&day===date.value)fn();});return b;}
  function actions(target,record){target.replaceChildren();const p=record?.p,child=record?.child,a=record?.a||[],todayStaff=!!child&&staff()&&day===today();
   const payload=child?{enfant_id:child.id,garderie_id:child.garderie_id,jour:day}:null;
@@ -2805,15 +2806,15 @@ const lkPresence=(()=>{
   );
   if(!staff()) {target.children[0].hidden=true;target.children[1].hidden=true;}
  }
- function choose(id){selectedId=id;select.value=id;actions(topActions,records.find(r=>r.child.id===id));}
- select.addEventListener('change',()=>choose(select.value));
+ function closeDetails(){for(const v of views.values()){v.detail.hidden=true;v.edit.setAttribute('aria-expanded','false');}opened='';}
+ function choose(id){if(selectedId!==id)closeDetails();selectedId=id;select.value=id;for(const [key,v] of views)v.name.setAttribute('aria-pressed',String(key===id));actions(topActions,records.find(r=>r.child.id===id));}
+ select.addEventListener('change',()=>{closeDetails();choose(select.value);});
  for(const record of records){
   const {child,p,a,state}=record,payload={enfant_id:child.id,garderie_id:child.garderie_id,jour:day};
-  const row=el('div','','lk-p-line'),name=el('button',child.prenom,'lk-p-name');name.type='button';name.setAttribute('aria-expanded','false');
+  const row=el('div','','lk-p-line'),name=el('button',child.prenom,'lk-p-name');name.type='button';name.title='Sélectionner '+child.prenom;
   const pill=el('span',labels[state],'lk-p-status');pill.dataset.state=state;
-  const edit=el('button',roleAccess==='responsable'&&p?.arrivee?'✎':'⌄','lk-p-edit');edit.type='button';edit.title=roleAccess==='responsable'&&p?.arrivee?'Corriger les heures':'Voir les détails';edit.setAttribute('aria-label',edit.title+' — '+child.prenom);
+  const edit=el('button',roleAccess==='responsable'&&p?.arrivee?'✎':'⌄','lk-p-edit');edit.type='button';edit.title=roleAccess==='responsable'&&p?.arrivee?'Corriger les heures':'Voir les détails';edit.setAttribute('aria-label',edit.title+' — '+child.prenom);edit.setAttribute('aria-expanded','false');
   const detail=el('div','','lk-p-detail');detail.hidden=true;
-  const rowActions=el('div','','lk-p-actions');detail.append(rowActions);
   detail.append(el('p','Arrivée : '+fmt(p?.arrivee)+' — Départ : '+fmt(p?.depart)+(p?.duree_minutes!=null?' — Total : '+Math.floor(p.duree_minutes/60)+' h '+p.duree_minutes%60+' min':'')));
   for(const x of a)detail.append(el('p','Absence ('+x.periode+') : '+x.motif));
  if(roleAccess==='responsable'&&p?.arrivee){
@@ -2828,10 +2829,10 @@ const lkPresence=(()=>{
  function buildAbsence(){ const form=document.createElement('form');form.innerHTML='<label>Période</label><select name="periode"><option value="journee">Journée</option><option value="am">Avant-midi</option><option value="pm">Après-midi</option></select><label>Motif</label><input name="motif" required maxlength="500"><button class="action secondary" type="submit">Déclarer une absence</button>';form.addEventListener('submit',e=>{e.preventDefault();const v=get(form);if(!v.motif.trim())return;void write(()=>sb.from('logikids_absences_secure').insert({...payload,periode:v.periode,motif:v.motif.trim()}).select('id').single(),ctx,day);});form.hidden=true;detail.append(form);return form;
 }
 
-  const form=buildAbsence();views.set(child.id,{detail,name,form});
-  name.addEventListener('click',()=>{choose(child.id);toggleDetail(child.id);});
-  edit.addEventListener('click',()=>{choose(child.id);toggleDetail(child.id,true);const d=detail.querySelector('details');if(d)d.open=true;});
-  row.append(name,pill,edit,detail);list.append(row);actions(rowActions,record);
+  const form=buildAbsence();views.set(child.id,{detail,name,edit,form});
+  name.addEventListener('click',()=>{closeDetails();choose(child.id);select.scrollIntoView({block:'nearest',behavior:'smooth'});select.focus({preventScroll:true});});
+  edit.addEventListener('click',()=>{choose(child.id);toggleDetail(child.id);const d=detail.querySelector('details');if(d&&!detail.hidden)d.open=true;});
+  row.append(name,pill,edit,detail);list.append(row);
  }
  if(!records.length)list.append(el('p','Aucun enfant autorisé.'));
  choose(selectedId);
