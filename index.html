@@ -4831,4 +4831,51 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 #facturation .lk-bill-correction{display:grid;gap:6px}
 #facturation .lk-bill-correction input{width:100%;box-sizing:border-box}
 </style>
+
+<style id="lkVisualHierarchy20261227">
+/* LOGIKIDS — hiérarchie visuelle uniforme, sans modification des données. */
+main h2{font-size:24px;font-weight:850;color:#0c2248;line-height:1.25}
+main h3{font-size:22px;font-weight:800;color:#0c2248;line-height:1.3;overflow-wrap:anywhere}
+main h4{font-size:18px;font-weight:800;color:#0c2248;line-height:1.35;overflow-wrap:anywhere}
+main label{font-size:15px;font-weight:700;color:#182e4c}
+main summary{font-size:16px;font-weight:750;color:#0c2248;line-height:1.4;overflow-wrap:anywhere}
+main th{font-weight:800;color:#0c2248}
+main .card > h3{margin-bottom:12px}
+/* Les petites cartes et les panneaux sur fond foncé restent lisibles. */
+main .role-card h3{font-size:18px;font-weight:800}
+main .lk-network h3{color:#f2d18d;font-size:20px;font-weight:800}
+main .checks label{font-weight:600}
+main .lk-network th,main .lk-network label{color:#fff}
+/* Sections principales de facturation, y compris les titres ajoutés dynamiquement. */
+#facturation > .card > h3,
+#facturation #lkBillContracts > summary{
+  font-size:22px;font-weight:800;color:#0c2248;
+  line-height:1.3;border-bottom:2px solid #d4a84e;padding-bottom:9px;
+}
+#facturation .lk-bill-fold > summary{
+  display:block;list-style:none;cursor:pointer;color:#0c2248;
+  font-size:18px;font-weight:800;
+}
+#facturation .lk-bill-fold > summary::-webkit-details-marker{display:none}
+#facturation .lk-bill-fold > summary::marker{content:""}
+#facturation .lk-bill-fold > summary::after{
+  content:"";display:inline-block;width:7px;height:7px;
+  border-right:2px solid currentColor;border-bottom:2px solid currentColor;
+  margin-left:11px;vertical-align:4px;transform:rotate(45deg)
+}
+#facturation .lk-bill-fold[open] > summary::after{transform:rotate(225deg);vertical-align:0}
+#facturation .lk-bill-fold > summary:focus-visible{outline:2px solid #a77922;outline-offset:3px}
+#facturation #lkBillContracts > summary{margin-bottom:0}
+#facturation #lkBillContracts[open] > summary{margin-bottom:10px}
+#facturation .lk-bill-total{font-weight:850;color:#0c2248}
+#lkExpenseMonthsToggle{color:#0c2248;font-weight:800}
+main .lk-expense-total{font-weight:850;color:#0c2248}
+/* Les titres s'adaptent à l'écran; aucun changement de largeur des tableaux. */
+@media(max-width:600px){
+  main h2{font-size:22px}
+  main h3,#facturation > .card > h3,#facturation #lkBillContracts > summary{font-size:20px}
+  main h4,main .role-card h3{font-size:17px}
+  main label{font-size:14px}
+}
+</style>
 </body></html>
