@@ -3598,7 +3598,7 @@ const lkCarte=(()=>{
     if(['accepte','actif'].includes(item.statut_inscription)&&((item.date_depart&&item.date_depart<=dateToday())||(item.date_sortie&&item.date_sortie<=dateToday()))){const tag=element('span',' · Départ à confirmer',td);tag.style.color='#895b08';}
     const allergyCell=element('td','',tr);renderAllergyCell(allergyCell,item,allergies.get(item.id));
     const action=element('td','',tr);const b=element('button','Modifier',action);b.type='button';b.className='action secondary';b.onclick=()=>startEdit(item);
-    if(['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription)){const m=element('button','Gérer',action);m.type='button';m.className='action secondary';m.style.marginLeft='6px';m.onclick=()=>startManagement(item);}
+    if(managementOptions(item).length){const m=element('button','Gérer',action);m.type='button';m.className='action secondary';m.style.marginLeft='6px';m.onclick=()=>startManagement(item);}
    }else{renderAllergyCell(element('td','',tr),item,allergies.get(item.id));}
   }
  }
@@ -3657,6 +3657,7 @@ const lkCarte=(()=>{
  }
  function managementOptions(item){
   const ready=readyGarderies.has(item.garderie_id),pending=['a_verifier','en_attente'].includes(item.statut_inscription);
+  if(item.statut_inscription==='annule')return [{id:'reactiver',label:'Réactiver l’inscription',enabled:!item.date_depart&&!item.date_sortie}];
   if(pending)return [{id:'confirmer',label:'Confirmer l’inscription',enabled:ready&&!!item.date_naissance&&!!item.date_entree&&!item.date_depart&&!item.date_sortie},{id:'annuler',label:'Annuler le dossier',enabled:true}];
   if(['accepte','actif'].includes(item.statut_inscription)&&!item.date_sortie)return [{id:'planifier',label:item.date_depart?'Modifier le départ prévu':'Planifier un départ',enabled:ready&&!!item.date_entree},{id:'retirer_planification',label:'Retirer le départ prévu',enabled:ready&&!!item.date_depart},{id:'terminer',label:'Confirmer un départ définitif',enabled:ready&&!!item.date_entree}];
   return [];
@@ -3667,8 +3668,8 @@ const lkCarte=(()=>{
   manageDateWrap.hidden=!dateNeeded;manageDate.required=dateNeeded;manageDate.min=item.date_entree||'';manageDate.max=choice?.id==='terminer'?dateToday():'';
   manageSave.disabled=saving||!choice?.enabled;
   const base=readyGarderies.has(item.garderie_id)?'':'Confirmation et départs indisponibles en démonstration ou sans calcul automatique confirmé. ';
-  const hints={confirmer:'Confirme la réservation après contrôle de capacité. Le dossier devient accepté.',annuler:'Le dossier sera conservé dans l’historique avec le statut Annulé.',planifier:'La date indique le premier jour où l’enfant ne fréquentera plus la garderie.',retirer_planification:'La place restera réservée; la capacité sera vérifiée.',terminer:'Le dossier sera terminé et conservé dans l’historique. La date ne peut pas être future.'};
-  manageHint.textContent=base+(hints[choice?.id]||(!item.date_naissance||!item.date_entree?'Complétez les dates avant de confirmer une inscription.':'Choisissez l’action souhaitée.'));
+  const hints={reactiver:item.date_depart||item.date_sortie?'Ce dossier comporte une date de départ ou de sortie. La réinscription après un départ doit être traitée séparément.':'Le dossier revient au statut À vérifier. Les renseignements et les historiques sont conservés. La confirmation de l’inscription et le contrôle de capacité restent nécessaires.',confirmer:'Confirme la réservation après contrôle de capacité. Le dossier devient accepté.',annuler:'Le dossier sera conservé dans l’historique avec le statut Annulé.',planifier:'La date indique le premier jour où l’enfant ne fréquentera plus la garderie.',retirer_planification:'La place restera réservée; la capacité sera vérifiée.',terminer:'Le dossier sera terminé et conservé dans l’historique. La date ne peut pas être future.'};
+  manageHint.textContent=(choice?.id==='reactiver'?'':base)+(hints[choice?.id]||(!item.date_naissance||!item.date_entree?'Complétez les dates avant de confirmer une inscription.':'Choisissez l’action souhaitée.'));
  }
  function startManagement(item){
   if(!key||key!==context()||roleAccess!=='responsable'||busy||saving||editRecord)return;
@@ -3685,15 +3686,16 @@ const lkCarte=(()=>{
   if(saving||!item?.managing||key!==context()||roleAccess!=='responsable')return;
   const chosen=item.options.find(x=>x.id===manageAction.value);if(!chosen?.enabled)return;
   const action=chosen.id,date=manageDate.value||null,needsDate=['planifier','terminer'].includes(action);
+  if(action==='reactiver'&&!window.confirm('Réactiver le dossier de '+(item.prenom||'cet enfant')+' et le remettre au statut À vérifier ? Aucune place ne sera réservée avant confirmation de l’inscription.'))return;
   if(needsDate&&(!date||!item.date_entree||date<=item.date_entree||(action==='planifier'?date<=dateToday():date>dateToday()))){manageStatus.textContent='Vérifiez la date : premier jour sans fréquentation, après la date d’entrée.';return;}
   const k=key,n=epoch,valid=()=>k===context()&&n===epoch&&editRecord===item&&section.classList.contains('active');
   saving=true;manageSave.disabled=true;manageCancel.disabled=true;manageAction.disabled=true;manageDate.disabled=true;manageStatus.textContent='Enregistrement…';
   try{
-   const result=await chatTimeout(action==='confirmer'?sb.rpc('lk_confirmer_inscription',{p_enfant_id:item.id,p_ancienne_naissance:item.date_naissance,p_ancienne_entree:item.date_entree,p_ancien_statut:item.statut_inscription}):sb.rpc('lk_gerer_depart_enfant',{p_enfant_id:item.id,p_action:action,p_date:needsDate?date:null,p_ancien_statut:item.statut_inscription,p_ancienne_entree:item.date_entree??null,p_ancien_depart:item.date_depart??null,p_ancienne_sortie:item.date_sortie??null}));
+   const result=await chatTimeout(action==='reactiver'?sb.rpc('lk_reactiver_inscription',{p_enfant_id:item.id}):action==='confirmer'?sb.rpc('lk_confirmer_inscription',{p_enfant_id:item.id,p_ancienne_naissance:item.date_naissance,p_ancienne_entree:item.date_entree,p_ancien_statut:item.statut_inscription}):sb.rpc('lk_gerer_depart_enfant',{p_enfant_id:item.id,p_action:action,p_date:needsDate?date:null,p_ancien_statut:item.statut_inscription,p_ancienne_entree:item.date_entree??null,p_ancien_depart:item.date_depart??null,p_ancienne_sortie:item.date_sortie??null}));
    if(!valid())return;
    if(result.error||String(result.data)!==String(item.id))throw Error('Action non confirmée');
-   const messages={confirmer:'Inscription confirmée.',annuler:'Dossier annulé et conservé.',planifier:'Départ prévu enregistré.',retirer_planification:'Départ prévu retiré.',terminer:'Départ définitif enregistré.'};
-   closeEdit();if(action==='annuler'||action==='terminer')setView('archives');else if(action==='confirmer')setView(childView({...item,statut_inscription:'accepte'}));else if(action==='planifier')setView(childView({...item,date_depart:date}));else if(action==='retirer_planification')setView(childView({...item,date_depart:null}));feedback.textContent=messages[action];lkToast(feedback.textContent,true);await refresh();
+   const messages={reactiver:'Inscription réactivée — à vérifier.',confirmer:'Inscription confirmée.',annuler:'Dossier annulé et conservé.',planifier:'Départ prévu enregistré.',retirer_planification:'Départ prévu retiré.',terminer:'Départ définitif enregistré.'};
+   closeEdit();if(action==='reactiver')setView('inscriptions');else if(action==='annuler'||action==='terminer')setView('archives');else if(action==='confirmer')setView(childView({...item,statut_inscription:'accepte'}));else if(action==='planifier')setView(childView({...item,date_depart:date}));else if(action==='retirer_planification')setView(childView({...item,date_depart:null}));feedback.textContent=messages[action];lkToast(feedback.textContent,true);await refresh();
   }catch(e){if(valid()){manageStatus.textContent='Action non confirmée. Vérifiez la capacité, les autorisations et le dossier. Fermez puis actualisez avant de réessayer.';lkToast(manageStatus.textContent,false);}}
   finally{if(valid()){saving=false;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;syncManagementDate();}}
  };
