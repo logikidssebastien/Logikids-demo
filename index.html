@@ -3894,6 +3894,10 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
 
 
 #lkExpenseMonths{display:grid;gap:8px;margin:14px 0}
+#lkExpenseMonths[hidden]{display:none!important}
+#lkExpenseMonthsToggle{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:9px 0;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;text-align:left;cursor:pointer;box-shadow:none}
+#lkExpenseMonthsToggle:focus-visible{outline:3px solid #d4a84f;outline-offset:3px;border-radius:5px}
+#lkExpenseMonthsCaret{color:#173a6e;font-size:22px;line-height:1;flex:none}
 .lk-month-card{border:1px solid #d5dfe9;border-radius:10px;background:#fff;overflow:hidden}
 .lk-month-head{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#f5f8fc}
 .lk-month-open{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:0;background:transparent;color:#173a6e;font:inherit;font-weight:700;text-align:left;cursor:pointer;padding:10px 2px}
@@ -3964,8 +3968,8 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <label for="lkExpenseYear">Année</label><select id="lkExpenseYear" disabled></select>
  <p class="muted">Les dépenses et leurs photos sont classées selon la date d’achat, même si elles sont ajoutées plus tard.</p>
  <div id="lkExpenseAnnual" aria-live="polite"></div>
- <h3>Dépenses par mois</h3>
- <div id="lkExpenseMonths"></div>
+ <h3><button id="lkExpenseMonthsToggle" type="button" aria-expanded="false" aria-controls="lkExpenseMonths"><span>Dépenses par mois</span><span id="lkExpenseMonthsCaret" aria-hidden="true">⌄</span></button></h3>
+ <div id="lkExpenseMonths" hidden></div>
  <div id="lkExpenseDetails" hidden>
  <div id="lkExpenseTotals" aria-live="polite"></div>
  <label class="lk-expense-archive-toggle"><input id="lkExpenseShowArchives" type="checkbox" disabled> Afficher les archives</label><div id="lkExpenseRows"></div>
@@ -3980,6 +3984,13 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  section.append(card);
  const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
  const archives=$('lkExpenseShowArchives'),yearSelect=$('lkExpenseYear'),annual=$('lkExpenseAnnual'),monthGrid=$('lkExpenseMonths'),detail=$('lkExpenseDetails'),hideMonth=$('lkExpenseHideMonth');
+ const monthsToggle=$('lkExpenseMonthsToggle'),monthsCaret=$('lkExpenseMonthsCaret');
+ function setMonthsExpanded(expanded){
+  monthGrid.hidden=!expanded;
+  monthsToggle.setAttribute('aria-expanded',String(expanded));
+  monthsCaret.textContent=expanded?'⌃':'⌄';
+ }
+ monthsToggle.addEventListener('click',()=>setMonthsExpanded(monthGrid.hidden));
  const monthNames=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
  const monthCards=[];
  let selectedYear='',selectedMonth=0,observedYear='';
@@ -4295,7 +4306,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  function reset(){
   seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
   garden.replaceChildren(new Option('Choisir une garderie',''));
-  archives.checked=false;selectedYear=localDate().slice(0,4);observedYear=selectedYear;selectedMonth=0;
+  archives.checked=false;selectedYear=localDate().slice(0,4);observedYear=selectedYear;selectedMonth=0;setMonthsExpanded(false);
   yearSelect.replaceChildren(new Option(selectedYear,selectedYear));
   cleanForm();clearPhoto(true);clearPending();clearData();msg('');controls();
  }
@@ -4306,7 +4317,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
   return m===0?[stamp(n,1),stamp(n+1,1)]:[stamp(n,m),stamp(n+(m===12?1:0),m===12?1:m+1)];
  }
  function selectPurchaseDay(day){
-  if(/^\d{4}-\d{2}-\d{2}$/.test(day)){selectedYear=day.slice(0,4);selectedMonth=Number(day.slice(5,7));}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(day)){selectedYear=day.slice(0,4);selectedMonth=Number(day.slice(5,7));setMonthsExpanded(true);}
  }
  function display(result,summary,historyCount,annualSummary,monthlySummary){
   if(!Array.isArray(result)||!Array.isArray(summary)||!Number.isSafeInteger(historyCount)||historyCount<0)throw Error('Réponse non confirmée');
