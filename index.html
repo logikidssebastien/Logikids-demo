@@ -2856,7 +2856,7 @@ const lkAbsenceBadge=(()=>{
  new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(()=>{if(!$('presenceSecure').classList.contains('active'))void refresh();},15000);setTimeout(refresh,0);return {refresh};
 })();
 (()=>{
-const page=$('facturation'), panel=document.createElement('div'); panel.className='card';
+const page=$('facturation'), panel=document.createElement('div'); panel.className='card';panel.id='lkBillingHoursPanel';
 const old=[...page.children].slice(1); page.children[0].after(panel);
 panel.innerHTML=`<h3>Heures et montants à facturer</h3><p class="hint">Prototype : données fictives uniquement. Aucun paiement ni facture officielle.</p><div class="lk-bill-period"><label for="lkBillPeriod">Période</label><select id="lkBillPeriod"><option value="last">Semaine précédente</option><option value="day">Aujourd’hui</option><option value="week" selected>Cette semaine</option><option value="fortnight">Deux semaines</option><option value="month">Ce mois-ci</option><option value="year">Cette année</option><option value="custom">Personnalisée</option></select><div class="lk-bill-nav"><button type="button" id="lkBillPrevPeriod" class="action secondary" aria-label="Période précédente">‹</button><span id="lkBillPeriodCaption"></span><button type="button" id="lkBillNextPeriod" class="action secondary" aria-label="Période suivante">›</button></div><div id="lkBillRange" class="lk-bill-range"><label>Du<input id="lkBillStart" type="date"></label><label>Au<input id="lkBillEnd" type="date"></label></div><div class="lk-bill-tools"><button type="button" class="action secondary" id="lkBillRefresh">Actualiser</button><button type="button" class="action secondary" id="lkBillCalc">Recalculer</button></div></div><p id="lkBillStatus" role="status" aria-live="polite"></p><div id="lkBillHours"></div><details class="lk-bill-fold" id="lkBillContracts"><summary>Contrats et tarifs</summary><form id="lkBillForm"><label>Enfant</label><select name="enfant" required></select><label>Mode de tarification</label><select name="mode"><option value="hebdomadaire">Forfait hebdomadaire</option><option value="journalier">Tarif journalier</option><option value="horaire">Tarif horaire</option></select><label>Tarif ($ CA)</label><input name="tarif" type="number" min="0" max="9999999999.99" step="0.01" required><label>Heures contractuelles par semaine</label><input name="heures" type="number" min="0" max="168" step="0.01" value="40" required><label>Date de début</label><input name="debut" type="date" required><label>Date de fin (facultative)</label><input name="fin" type="date"><button class="action" type="submit">Enregistrer l’entente</button><button class="action secondary" type="button" id="lkBillCancel">Nouvelle entente</button></form><div id="lkBillList"></div></details>`;
 const f=$('lkBillForm'), status=$('lkBillStatus'), list=$('lkBillList'), hours=$('lkBillHours');let children=[],ententes=[],editing=null,epoch=0,busy=false,calcSeq=0,loaded=false,correctionBusy=false,navMode="week";
@@ -2945,7 +2945,7 @@ new MutationObserver(navBilling).observe(document.body,{attributes:true,attribut
 
 
 const lkInvoices=(()=>{
- const page=$('facturation'), panel=document.createElement('div');panel.className='card';panel.hidden=true;page.querySelector('#lkBillStatus').closest('.card').after(panel);
+ const page=$('facturation'), panel=document.createElement('div');panel.className='card';panel.id='lkBillingInvoicePanel';panel.hidden=true;page.querySelector('#lkBillStatus').closest('.card').after(panel);
  const ctx=()=>sb&&chatUser?.id&&page.classList.contains('active')&&['responsable','educatrice','parent'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
  let seq=0; const labels={brouillon:'Brouillon',validee:'Validée',transmise:'Transmise',payee:'Payée',annulee:'Annulée'};
  function el(tag,t,root=panel){const e=document.createElement(tag);e.textContent=t;root.append(e);return e;}
@@ -2977,22 +2977,38 @@ const lkInvoices=(()=>{
    popup.ready();
   }catch(e){if(!popup.closed){doc.body.replaceChildren();add(doc.body,'p','Impression indisponible : '+(e.message||'Erreur'));popup.notReady();}lkToast('Impression non terminée',false);}
  }
- async function refresh(){const k=ctx(),n=++seq;panel.replaceChildren();panel.hidden=!k;if(!k)return;const dir=roleAccess==='responsable';el('h3',dir?'Factures sécurisées':'Mes factures');el('p','Prototype — données fictives uniquement.');button('Actualiser',refresh);const status=el('p','Chargement…');const current=()=>k===ctx()&&n===seq;
+ async function refresh(){const k=ctx(),n=++seq;panel.replaceChildren();panel.hidden=!k;if(!k)return;const dir=roleAccess==='responsable';const title=el('h3',dir?'Factures sécurisées':'Mes factures');title.id='lkBillingInvoiceHeading';el('p','Prototype — données fictives uniquement.');button('Actualiser',refresh);window.lkApplyBillingTabs?.();const status=el('p','Chargement…');const current=()=>k===ctx()&&n===seq;
  try{const [f,c]=await Promise.all([sb.from('logikids_factures').select('*').order('numero',{ascending:false}),sb.from('logikids_enfants_secure').select('id,garderie_id,prenom')]);if(!current())return;if(f.error||c.error)throw f.error||c.error;const children=c.data||[];const name=id=>children.find(x=>x.id===id)?.prenom||'Enfant';
- let payerPanel=null;if(dir){payerPanel=el('details','',panel);payerPanel.className='lk-bill-fold';el('summary','Parent responsable du paiement',payerPanel);const [l,p]=await Promise.all([sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true),sb.from('logikids_parent_payeur').select('*')]);if(!current())return;if(l.error||p.error){el('p','Désignation indisponible : '+(l.error||p.error).message,payerPanel);}else{const links=l.data||[], ids=[...new Set(links.map(x=>x.parent_id))];let names=new Map();if(ids.length){const r=await sb.from('profiles').select('id,full_name').in('id',ids);if(!current())return;if(!r.error)names=new Map(r.data.map(x=>[x.id,x.full_name]));}for(const child of children){const row=el('div','',payerPanel);row.className='item';el('strong',child.prenom,row);const sel=el('select','',row);sel.add(new Option('Choisir le parent payeur',''));for(const link of links.filter(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)){sel.add(new Option(names.get(link.parent_id)||'Parent — '+link.parent_id,link.parent_id));}sel.value=(p.data||[]).find(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)?.parent_id||'';button('Enregistrer le parent payeur',async()=>{if(!current()||!sel.value||!confirm('Désigner ce parent comme responsable du paiement ?'))return;const r=await sb.rpc('logikids_designer_payeur',{p_enfant_id:child.id,p_garderie_id:child.garderie_id,p_parent_id:sel.value});if(!current())return;lkToast(r.error?r.error.message:'Parent payeur enregistré',!r.error);if(!r.error)void refresh();},row);}}}
+ let payerPanel=null;if(dir){payerPanel=el('details','',panel);payerPanel.className='lk-bill-fold';payerPanel.dataset.lkBillView='payments';el('summary','Parent responsable du paiement',payerPanel);const [l,p]=await Promise.all([sb.from('logikids_liens_parent_enfant').select('enfant_id,garderie_id,parent_id,actif').eq('actif',true),sb.from('logikids_parent_payeur').select('*')]);if(!current())return;if(l.error||p.error){el('p','Désignation indisponible : '+(l.error||p.error).message,payerPanel);}else{const links=l.data||[], ids=[...new Set(links.map(x=>x.parent_id))];let names=new Map();if(ids.length){const r=await sb.from('profiles').select('id,full_name').in('id',ids);if(!current())return;if(!r.error)names=new Map(r.data.map(x=>[x.id,x.full_name]));}for(const child of children){const row=el('div','',payerPanel);row.className='item';el('strong',child.prenom,row);const sel=el('select','',row);sel.add(new Option('Choisir le parent payeur',''));for(const link of links.filter(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)){sel.add(new Option(names.get(link.parent_id)||'Parent — '+link.parent_id,link.parent_id));}sel.value=(p.data||[]).find(x=>x.enfant_id===child.id&&x.garderie_id===child.garderie_id)?.parent_id||'';button('Enregistrer le parent payeur',async()=>{if(!current()||!sel.value||!confirm('Désigner ce parent comme responsable du paiement ?'))return;const r=await sb.rpc('logikids_designer_payeur',{p_enfant_id:child.id,p_garderie_id:child.garderie_id,p_parent_id:sel.value});if(!current())return;lkToast(r.error?r.error.message:'Parent payeur enregistré',!r.error);if(!r.error)void refresh();},row);}}}
  const userId=chatUser.id;
  const personal=await sb.from('logikids_factures_personnelles').select('facture_id,emplacement').eq('utilisateur_id',userId);if(!current())return;if(personal.error)throw personal.error;
  const places=new Map(personal.data.map(x=>[x.facture_id,x.emplacement]));
  const location=x=>places.get(x.id)||(x.archive_le?'archive':'active');
  const invoices=f.data||[], active=invoices.filter(x=>location(x)==='active'), archived=invoices.filter(x=>location(x)==='archive'), trash=invoices.filter(x=>location(x)==='corbeille');
  status.textContent=invoices.length+' facture(s) accessible(s).';
- const activePanel=el('details','',panel);activePanel.className='lk-bill-fold';activePanel.open=!dir;el('summary','Factures actives ('+active.length+')',activePanel);
+ const activePanel=el('details','',panel);activePanel.className='lk-bill-fold';activePanel.dataset.lkBillView='invoices';activePanel.open=true;el('summary','Factures actives ('+active.length+')',activePanel);
  const paidRows=invoices.filter(x=>['validee','transmise','payee'].includes(x.statut));
  const valid=paidRows.every(x=>Number.isFinite(Number(x.montant))&&Number.isFinite(Number(x.montant_paye??0))&&Number.isFinite(Number(x.solde_restant??(Number(x.montant)-Number(x.montant_paye??0)))));
- if(valid){const totals=el('div','',panel);totals.className='lk-bill-paytotals';panel.insertBefore(totals,activePanel);for(const [label,value] of [['Paiements au dossier',paidRows.reduce((sum,x)=>sum+(x.statut==='payee'?Number(x.montant):Number(x.montant_paye??0)),0)],['Solde à recevoir',paidRows.reduce((sum,x)=>sum+(x.statut==='payee'?0:Number(x.solde_restant??(Number(x.montant)-Number(x.montant_paye??0)))),0)]]){const tile=el('div','',totals);el('span',label,tile);el('strong',money(value),tile);}el('p','Factures accessibles — toutes périodes',totals);}
+ if(valid){const totals=el('div','',panel);totals.className='lk-bill-paytotals';totals.dataset.lkBillView='summary';panel.insertBefore(totals,activePanel);for(const [label,value] of [['Paiements au dossier',paidRows.reduce((sum,x)=>sum+(x.statut==='payee'?Number(x.montant):Number(x.montant_paye??0)),0)],['Solde à recevoir',paidRows.reduce((sum,x)=>sum+(x.statut==='payee'?0:Number(x.solde_restant??(Number(x.montant)-Number(x.montant_paye??0)))),0)]]){const tile=el('div','',totals);el('span',label,tile);el('strong',money(value),tile);}el('p','Factures accessibles — toutes périodes',totals);}
  if(payerPanel)panel.append(payerPanel);
- const archivePanel=el('details','',panel);el('summary','Archives personnelles ('+archived.length+')',archivePanel);
- const trashPanel=el('details','',panel);el('summary','Corbeille personnelle ('+trash.length+')',trashPanel);
+ const archivePanel=el('details','',panel);archivePanel.dataset.lkBillView='archives';archivePanel.open=true;el('summary','Archives personnelles ('+archived.length+')',archivePanel);
+ const trashPanel=el('details','',panel);trashPanel.dataset.lkBillView='archives';el('summary','Corbeille personnelle ('+trash.length+')',trashPanel);
+ const paymentsPanel=el('div','',panel);paymentsPanel.dataset.lkBillView='payments';
+ const paymentLabel=el('label','Choisir une facture pour consulter ses versements',paymentsPanel);
+ const paymentSelect=el('select','',paymentLabel);paymentSelect.setAttribute('aria-label','Facture pour les paiements');paymentSelect.add(new Option('Choisir une facture',''));
+ const paymentItems=new Map();
+ const selectedPayment=page.dataset.lkBillingPayment||'';
+ function choosePayment(id){
+  if(!current())return;
+  const selected=paymentItems.has(id)?id:'';
+  page.dataset.lkBillingPayment=selected;paymentSelect.value=selected;
+  for(const [key,root] of paymentItems)root.hidden=key!==selected;
+ }
+ paymentSelect.onchange=()=>choosePayment(paymentSelect.value);
+ if(!invoices.length)el('p','Aucune facture accessible.',paymentsPanel);
+ for(const inv of [...active,...archived,...trash])paymentSelect.add(new Option('Facture '+inv.numero+' — '+name(inv.enfant_id)+' · '+money(Number(inv.montant)),inv.id));
+ const preferredPayment=invoices.some(x=>x.id===selectedPayment)?selectedPayment:(active[0]?.id||invoices[0]?.id||'');
+ paymentSelect.value=preferredPayment;
  const pagedGroups=[[active,activePanel],[archived,archivePanel],[trash,trashPanel]];
  const pageRows=new Map(); const invoicePagers=new Map();
  for(const [items,root] of pagedGroups){const controls=el('div','',root);controls.className='lk-pager';invoicePagers.set(root,controls);let pg=0;const count=Math.max(1,Math.ceil(items.length/10));const prev=button('‹',()=>{if(pg>0){pg--;update();}},controls);const indicator=el('span','',controls);const next=button('›',()=>{if(pg+1<count){pg++;update();}},controls);function update(){indicator.textContent=String(pg+1);indicator.title='Page '+(pg+1)+' sur '+count+' · '+items.length+' éléments';prev.disabled=pg===0;next.disabled=pg+1>=count;items.forEach((item,i)=>{const r=pageRows.get(item.id);if(r)r.style.display=Math.floor(i/10)===pg?'':'none';});}controls.hidden=false;update();items.forEach((item,i)=>pageRows.set(item.id,{initial:i>=10}));}
@@ -3033,7 +3049,11 @@ const lkInvoices=(()=>{
  el('p',inv.periode_debut+' au '+inv.periode_fin+' | '+label,details);
  el('p','Montant total : '+money(total),details);el('p','Montant payé : '+money(paid),details);el('p','Solde restant : '+money(balance),details);
  el('p','Échéance : '+(inv.date_echeance||'Non définie'),details);
- const history=el('div','',details);el('strong','Historique des paiements',history);
+ const paymentRoot=el('div','',paymentsPanel);paymentRoot.className='item';paymentRoot.hidden=inv.id!==preferredPayment;paymentItems.set(inv.id,paymentRoot);
+ el('h3','Facture '+inv.numero+' — '+name(inv.enfant_id),paymentRoot);
+ el('p','Montant total : '+money(total)+' · Payé : '+money(paid)+' · Solde : '+money(balance),paymentRoot);
+ const linkPayments=button('Voir les paiements',()=>{if(current()){choosePayment(inv.id);window.lkSelectBillingTab?.('payments');}},details);linkPayments.className='action secondary';
+ const history=el('div','',paymentRoot);el('strong','Historique des paiements',history);
  const info=el('p','Chargement…',history);
  try{
  const entries=[];for(let offset=0;;offset+=200){const r=await sb.from('logikids_paiements').select('id,montant,mode_paiement,date_paiement').eq('facture_id',inv.id).order('date_paiement').order('id').range(offset,offset+199);if(!current())return;if(r.error)throw r.error;entries.push(...r.data);if(r.data.length<200)break;}
@@ -3074,7 +3094,7 @@ const lkInvoices=(()=>{
  const action={brouillon:['Valider','logikids_valider_facture'],validee:['Transmettre','logikids_transmettre_facture']}[inv.statut];
  if(action){const b=button(action[0],async()=>{if(!current()||!confirm(action[0]+' cette facture ?'))return;b.disabled=true;const r=await sb.rpc(action[1],{p_facture_id:inv.id});if(!current())return;lkToast(r.error?r.error.message:'Facture mise à jour',!r.error);if(r.error)b.disabled=false;else void refresh();},details);}
  if(inv.statut==='transmise'&&balance>0){
- const form=el('div','',details);const amount=el('input','',form);amount.type='number';amount.min='0.01';amount.max=String(balance);amount.step='0.01';amount.placeholder='Montant reçu ($ CA)';amount.setAttribute('aria-label','Montant reçu');
+ const form=el('div','',paymentRoot);const amount=el('input','',form);amount.type='number';amount.min='0.01';amount.max=String(balance);amount.step='0.01';amount.placeholder='Montant reçu ($ CA)';amount.setAttribute('aria-label','Montant reçu');
  const mode=el('select','',form);mode.setAttribute('aria-label','Mode de paiement');mode.add(new Option('Choisir le mode de paiement',''));for(const [v,t] of [['interac','Virement Interac'],['carte','Carte'],['prelevement','Prélèvement'],['comptant','Comptant'],['cheque','Chèque'],['autre','Autre']])mode.add(new Option(t,v));
  const b=button('Enregistrer un paiement',async()=>{if(!current()||b.disabled)return;const m=Number(amount.value);if(!amount.value||!Number.isFinite(m)||m<=0||m>balance||!amount.checkValidity()||!mode.value){lkToast('Vérifiez le montant et le mode de paiement.',false);return;}if(!confirm('Confirmer la réception de '+money(m)+' ?'))return;b.disabled=true;try{const r=await sb.rpc('lk_enregistrer_paiement',{p_facture_id:inv.id,p_montant:m,p_mode:mode.value});if(r.error)throw r.error;if(current()){lkToast('Paiement enregistré. Solde : '+money(Number(r.data)),true);void refresh();}}catch(e){if(current()){b.disabled=false;lkToast('Paiement non confirmé : '+e.message,false);}}},form);
  }
@@ -5398,4 +5418,47 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
 #contrats .lk-draft-state{background:#fff0d5;color:#8a5008;font-weight:750}
 .lk-contract-notification-badge{flex-shrink:0} 
 </style>
+<style>
+#facturation .lk-billing-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+#facturation .lk-billing-tabs.lk-billing-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+#facturation .lk-billing-tabs[hidden],#facturation .lk-billing-tabs button[hidden]{display:none!important}
+#facturation .lk-billing-tab{min-height:58px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 6px;border:1px solid #a9bbd5;border-radius:12px;background:#f0f5fc;color:#102f60;font:inherit;font-weight:800;cursor:pointer}
+#facturation .lk-billing-tab span:first-child{font-size:21px}
+#facturation .lk-billing-tab[aria-pressed=true]{background:#173a6e;color:#fff;border-color:#173a6e;box-shadow:0 3px 0 #c99b42}
+#facturation[data-lk-billing-tab=hours] #lkBillingInvoicePanel{display:none!important}
+#facturation[data-lk-billing-tab=invoices] #lkBillingHoursPanel,#facturation[data-lk-billing-tab=payments] #lkBillingHoursPanel,#facturation[data-lk-billing-tab=archives] #lkBillingHoursPanel{display:none!important}
+#facturation[data-lk-billing-tab=invoices] #lkBillingInvoicePanel>[data-lk-bill-view]:not([data-lk-bill-view=invoices]):not([data-lk-bill-view=summary]),
+#facturation[data-lk-billing-tab=payments] #lkBillingInvoicePanel>[data-lk-bill-view]:not([data-lk-bill-view=payments]):not([data-lk-bill-view=summary]),
+#facturation[data-lk-billing-tab=archives] #lkBillingInvoicePanel>[data-lk-bill-view]:not([data-lk-bill-view=archives]){display:none!important}
+#facturation #lkBillingInvoicePanel [hidden]{display:none!important}
+#facturation #lkBillingInvoicePanel label{display:block;margin:10px 0 6px}
+#facturation #lkBillingInvoicePanel label select{display:block;width:100%;margin-top:5px}
+#facturation #lkBillingInvoicePanel button{margin-right:5px}
+@media(max-width:650px){#facturation .lk-billing-tabs{gap:5px}#facturation .lk-billing-tab{flex-direction:column;font-size:11px;line-height:1.2;min-height:66px;padding:7px 3px;gap:3px}#facturation .lk-billing-tab span:first-child{font-size:23px}}
+</style>
+<script>
+(function(){
+ const page=document.getElementById('facturation'),hours=document.getElementById('lkBillingHoursPanel'),invoice=document.getElementById('lkBillingInvoicePanel');
+ if(!page||!hours||!invoice)return;
+ const bar=document.createElement('div');bar.className='lk-billing-tabs';bar.setAttribute('role','group');bar.setAttribute('aria-label','Sections de la facturation');bar.hidden=true;hours.before(bar);
+ const labels=[['hours','🕒','Heures et montants'],['invoices','🧾','Factures'],['payments','💳','Paiements'],['archives','📁','Archives']];
+ const buttons=labels.map(([key,icon,label])=>{const b=document.createElement('button');b.type='button';b.className='lk-billing-tab';b.dataset.tab=key;const i=document.createElement('span');i.textContent=icon;i.setAttribute('aria-hidden','true');const t=document.createElement('span');t.textContent=label;b.append(i,t);bar.append(b);b.onclick=()=>select(key);return b;});
+ let selected='',lastUser='';
+ function select(key){if(!chatUser?.id||!['responsable','parent','educatrice'].includes(roleAccess))return;if(key==='hours'&&roleAccess!=='responsable')key='invoices';selected=key;apply();}
+ function apply(){
+  const user=chatUser?.id&&['responsable','parent','educatrice'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
+  if(user!==lastUser){lastUser=user;selected=roleAccess==='responsable'?'hours':'invoices';delete page.dataset.lkBillingPayment;}
+  bar.hidden=!user;if(!user){delete page.dataset.lkBillingTab;return;}
+  if(!selected||selected==='hours'&&roleAccess!=='responsable')selected=roleAccess==='responsable'?'hours':'invoices';
+  page.dataset.lkBillingTab=selected;
+  bar.classList.toggle('lk-billing-three',roleAccess!=='responsable');
+  buttons.forEach(b=>{b.hidden=b.dataset.tab==='hours'&&roleAccess!=='responsable';b.setAttribute('aria-pressed',String(b.dataset.tab===selected));});
+  const h=document.getElementById('lkBillingInvoiceHeading');if(h)h.textContent=selected==='payments'?'Paiements et soldes':selected==='archives'?'Archives et corbeille':roleAccess==='parent'?'Mes factures':'Factures sécurisées';
+ }
+ window.lkSelectBillingTab=select;window.lkApplyBillingTabs=apply;
+ new MutationObserver(apply).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ new MutationObserver(apply).observe(page,{attributes:true,attributeFilter:['class']});
+ apply();
+})();
+</script>
 </body></html>
