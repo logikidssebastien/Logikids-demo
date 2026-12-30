@@ -654,9 +654,9 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="card"><h3>Journaux enregistrés</h3><div id="listeJournaux"></div></div></section>
 <section id="menus" class="page">
 <h2>🍎 Menus et repas</h2>
-<div class="card" id="mealTrackingCard">
+<div class="card" id="mealTrackingCard" data-lk-module-view="meal">
 <h3>🥗 Alimentation de l'enfant — sélection rapide</h3>
-<p class="meal-intro">Cochez les aliments réellement mangés. Plusieurs choix sont possibles par catégorie. Vous pouvez aussi écrire un aliment qui manque dans la liste. La catégorie orange Déjeuner permet de choisir céréales, gruau ou rôties sans répéter les fruits et les yogourts qui figurent déjà dans leurs catégories. Toutes les catégories restent disponibles pour chaque repas. La création des recettes et le répertoire des menus restent disponibles plus bas sur cette page.</p>
+<p class="meal-intro">Cochez les aliments réellement mangés. Plusieurs choix sont possibles par catégorie. Vous pouvez aussi écrire un aliment qui manque dans la liste. La catégorie orange Déjeuner permet de choisir céréales, gruau ou rôties sans répéter les fruits et les yogourts qui figurent déjà dans leurs catégories. Toutes les catégories restent disponibles pour chaque repas. Les recettes et le répertoire sont accessibles dans les onglets.</p>
 <p class="meal-local-warning"><strong>Démonstration :</strong> utilisez seulement des enfants fictifs. Ce suivi est enregistré dans ce navigateur et visible dans l'aperçu du portail parents sur le même appareil. Il n'est pas encore partagé avec les comptes parents sécurisés via Supabase.</p>
 <form id="formAlimentEnfant">
 <div class="meal-form-grid">
@@ -685,12 +685,12 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <p id="lkMealSaveStatus" class="lk-meal-result" role="status" aria-live="polite" hidden></p>
 </form>
 </div>
-<div class="card"><h3>📋 Repas consommés — historique</h3><div id="listeAlimentEnfant"></div></div>
-<div class="card">
+<div class="card" data-lk-module-view="history"><h3>📋 Repas consommés — historique</h3><div id="listeAlimentEnfant"></div></div>
+<div class="card" data-lk-module-view="recipe">
 <h3>👨‍🍳 Créer une recette ou un menu</h3>
 <form id="formMenu"><label>Nom du plat</label><input name="plat" required><label>Ingrédients</label><textarea name="ingredients"></textarea><label>Préparation</label><textarea name="preparation"></textarea><label>Allergènes à vérifier</label><input name="allergenes"><button class="action">Enregistrer le menu</button></form>
 </div>
-<div class="card"><h3>📂 Répertoire de menus</h3><div id="listeMenus"></div></div>
+<div class="card" data-lk-module-view="catalog"><h3>📂 Répertoire de menus</h3><div id="listeMenus"></div></div>
 </section>
 <section id="parents" class="page"><h2>👨‍👩‍👧 Portail parents</h2><div class="hint">14 modules de démonstration : cliquez sur <strong>Ouvrir</strong> sous une icône. Les données ne sont visibles que sur cet appareil, sans authentification parent réelle.</div><div class="grid" id="apercuParents"></div>
 <div class="card module-parent" id="module-humeur"><h3 class="module-title">😊 Humeur du jour</h3><p class="muted">D'après les journaux quotidiens enregistrés (simulation).</p><div id="humeursParent"></div><button class="action secondary" data-go="journal" type="button">Enregistrer une humeur dans le journal</button></div>
@@ -4184,7 +4184,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  <p class="muted">Registre réservé à la direction. Utilisez uniquement des dépenses fictives pendant les essais.</p>
  <label for="lkExpenseGarden">Garderie</label>
  <select id="lkExpenseGarden" disabled><option value="">Choisir une garderie</option></select>
- <div id="lkExpensePhoto" hidden>
+ <div id="lkExpensePhoto" data-lk-module-view="photo" hidden>
  <div id="lkPendingPanel">
  <h4>Factures en attente</h4>
  <p class="muted">Retrouvez vos factures analysées depuis votre cellulaire ou votre ordinateur. Reprendre une facture ne consomme pas une nouvelle analyse.</p>
@@ -4214,7 +4214,8 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  </form>
  <p id="lkPhotoStatus" role="status" aria-live="polite"></p>
  </div>
- <form id="lkExpenseForm">
+ <p id="lkExpensePhotoUnavailable" data-lk-module-view="photo" class="muted">L’ajout par photo est réservé aux garderies pilotes. Choisissez une garderie admissible ou utilisez l’onglet Dépense manuelle.</p>
+ <form id="lkExpenseForm" data-lk-module-view="manual">
  <fieldset id="lkExpenseFields" disabled>
  <label for="lkExpenseDate">Date</label><input id="lkExpenseDate" name="jour" type="date" required>
  <label for="lkExpenseSupplier">Fournisseur</label><input id="lkExpenseSupplier" name="fournisseur" maxlength="200" required>
@@ -4225,13 +4226,11 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  </fieldset></form>
  <p id="lkExpenseStatus" class="lk-expense-status" role="status" aria-live="polite"></p>
  <button class="action secondary" id="lkExpenseReload" type="button">Actualiser</button>
- <h3>Bilans comptables</h3>
- <label for="lkExpenseYear">Année</label><select id="lkExpenseYear" disabled></select>
- <p class="muted">Les dépenses et leurs photos sont classées selon la date d’achat, même si elles sont ajoutées plus tard.</p>
- <div id="lkExpenseAnnual" aria-live="polite"></div>
- <h3><button id="lkExpenseMonthsToggle" type="button" aria-expanded="false" aria-controls="lkExpenseMonths"><span>Dépenses par mois</span><span id="lkExpenseMonthsCaret" aria-hidden="true">⌄</span></button></h3>
- <div id="lkExpenseMonths" hidden></div>
- <div id="lkExpenseDetails" hidden>
+ <div data-lk-module-view="report"><label for="lkExpenseYear">Année</label><select id="lkExpenseYear" disabled></select><p class="muted">Classement selon la date d’achat.</p></div>
+ <div id="lkExpenseAnnual" data-lk-module-view="annual" aria-live="polite"></div>
+ <h3 data-lk-module-view="monthly"><button id="lkExpenseMonthsToggle" type="button" aria-expanded="false" aria-controls="lkExpenseMonths"><span>Dépenses par mois</span><span id="lkExpenseMonthsCaret" aria-hidden="true">⌄</span></button></h3>
+ <div id="lkExpenseMonths" data-lk-module-view="monthly" hidden></div>
+ <div id="lkExpenseDetails" data-lk-module-view="monthly" hidden>
  <div id="lkExpenseTotals" aria-live="polite"></div>
  <label class="lk-expense-archive-toggle"><input id="lkExpenseShowArchives" type="checkbox" disabled> Afficher les archives</label><div id="lkExpenseRows"></div>
  <div id="lkExpensePager" class="lk-expense-pager" hidden>
@@ -4241,7 +4240,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  </div>
  <button id="lkExpenseHideMonth" type="button" class="action secondary">⌃ Masquer les factures</button>
  </div>
- <p class="muted">Les dépenses supprimées sont exclues des totaux et conservées dans les archives. La lecture OCR et la confirmation sont accessibles aux garderies pilotes. Utilisez uniquement des factures fictives. Les données non reconnues doivent être complétées manuellement.</p>`;
+ <p class="muted" data-lk-module-view="monthly">Les dépenses supprimées sont exclues des totaux et conservées dans les archives.</p>`;
  section.append(card);
  const garden=$('lkExpenseGarden'),form=$('lkExpenseForm'),fields=$('lkExpenseFields'),date=$('lkExpenseDate'),supplier=$('lkExpenseSupplier'),category=$('lkExpenseCategory'),amount=$('lkExpenseAmount'),save=$('lkExpenseSave'),reload=$('lkExpenseReload'),status=$('lkExpenseStatus'),totals=$('lkExpenseTotals'),rows=$('lkExpenseRows'),pager=$('lkExpensePager'),prev=$('lkExpensePrev'),next=$('lkExpenseNext'),pageLabel=$('lkExpensePage');
  const archives=$('lkExpenseShowArchives'),yearSelect=$('lkExpenseYear'),annual=$('lkExpenseAnnual'),monthGrid=$('lkExpenseMonths'),detail=$('lkExpenseDetails'),hideMonth=$('lkExpenseHideMonth');
@@ -4567,7 +4566,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  function reset(){
   seq++;busy=false;saving=false;ready=false;permitted=[];page=0;count=0;
   garden.replaceChildren(new Option('Choisir une garderie',''));
-  archives.checked=false;selectedYear=localDate().slice(0,4);observedYear=selectedYear;selectedMonth=0;setMonthsExpanded(false);
+  archives.checked=false;selectedYear=localDate().slice(0,4);observedYear=selectedYear;selectedMonth=0;setMonthsExpanded(card.dataset.lkModuleTab==='monthly');
   yearSelect.replaceChildren(new Option(selectedYear,selectedYear));
   cleanForm();clearPhoto(true);clearPending();clearData();msg('');controls();
  }
@@ -5459,6 +5458,67 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
  new MutationObserver(apply).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
  new MutationObserver(apply).observe(page,{attributes:true,attributeFilter:['class']});
  apply();
+})();
+</script>
+
+<style>
+/* Navigation compacte : même présentation que Facturation et Contrats. */
+.lk-module-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 16px}
+.lk-module-tabs.lk-module-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lk-module-tab{min-height:58px;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 6px;border:1px solid #a9bbd5;border-radius:12px;background:#f0f5fc;color:#102f60;font:inherit;font-weight:800;cursor:pointer}
+.lk-module-tab span:first-child{font-size:21px}
+.lk-module-tab[aria-pressed=true]{background:#173a6e;color:#fff;border-color:#173a6e;box-shadow:0 3px 0 #c99b42}
+#menus[data-lk-module-tab=meal]>[data-lk-module-view]:not([data-lk-module-view=meal]),
+#menus[data-lk-module-tab=history]>[data-lk-module-view]:not([data-lk-module-view=history]),
+#menus[data-lk-module-tab=recipe]>[data-lk-module-view]:not([data-lk-module-view=recipe]),
+#menus[data-lk-module-tab=catalog]>[data-lk-module-view]:not([data-lk-module-view=catalog]),
+#lkExpensesSecure[data-lk-module-tab=manual]>[data-lk-module-view]:not([data-lk-module-view=manual]),
+#lkExpensesSecure[data-lk-module-tab=photo]>[data-lk-module-view]:not([data-lk-module-view=photo]),
+#lkExpensesSecure[data-lk-module-tab=monthly]>[data-lk-module-view]:not([data-lk-module-view=monthly]):not([data-lk-module-view=report]),
+#lkExpensesSecure[data-lk-module-tab=annual]>[data-lk-module-view]:not([data-lk-module-view=annual]):not([data-lk-module-view=report]),
+#lkExpensePhoto:not([hidden]) + #lkExpensePhotoUnavailable{display:none!important}
+#depenses[data-lk-demo-tab=manual]>[data-lk-demo-view=history],
+#depenses[data-lk-demo-tab=history]>[data-lk-demo-view=manual],
+body[data-access-role]:not([data-access-role="demo"]) #depenses>.lk-module-tabs{display:none!important}
+@media(max-width:650px){.lk-module-tabs{gap:5px}.lk-module-tab{flex-direction:column;font-size:11px;line-height:1.2;min-height:66px;padding:7px 3px;gap:3px}.lk-module-tab span:first-child{font-size:23px}}
+</style>
+<script>
+(function(){
+ const byId=id=>document.getElementById(id);
+ function tabs(root,anchor,items,initial,opts={}){
+  if(!root||!anchor)return;
+  const bar=document.createElement('div');
+  bar.className='lk-module-tabs'+(items.length===2?' lk-module-two':'');
+  bar.setAttribute('role','group');bar.setAttribute('aria-label',opts.label||'Sections');
+  anchor.before(bar);
+  const buttons=items.map(([key,icon,label])=>{
+   const b=document.createElement('button');b.type='button';b.className='lk-module-tab';b.dataset.tab=key;
+   const i=document.createElement('span');i.textContent=icon;i.setAttribute('aria-hidden','true');
+   const t=document.createElement('span');t.textContent=label;b.append(i,t);bar.append(b);
+   b.addEventListener('click',()=>select(key));return b;
+  });
+  function select(key){
+   root.dataset[opts.dataKey||'lkModuleTab']=key;
+   buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===key)));
+   opts.onSelect?.(key);
+  }
+  select(initial);
+ }
+ const menus=byId('menus');
+ tabs(menus,byId('mealTrackingCard'),[
+  ['meal','🥗','Repas de l’enfant'],['history','📋','Historique des repas'],['recipe','👨‍🍳','Nouvelle recette'],['catalog','📁','Répertoire des menus']
+ ],'meal',{label:'Menus et repas'});
+ const expenses=byId('lkExpensesSecure');
+ tabs(expenses,byId('lkExpensePhoto'),[
+  ['manual','✏️','Dépense manuelle'],['photo','📷','Ajouter une facture'],['monthly','📅','Bilans mensuels'],['annual','📊','Bilan annuel']
+ ],'monthly',{label:'Comptabilité',onSelect:key=>{
+  if(key==='monthly'&&byId('lkExpenseMonths')?.hidden)byId('lkExpenseMonthsToggle')?.click();
+ }});
+ const demo=byId('depenses'),manual=byId('formDepense')?.closest('.card'),history=byId('totauxDepenses')?.closest('.card');
+ if(demo&&manual&&history){
+  manual.dataset.lkDemoView='manual';history.dataset.lkDemoView='history';
+  tabs(demo,manual,[['manual','✏️','Dépense manuelle'],['history','📊','Totaux et historique']],'history',{label:'Comptabilité de démonstration',dataKey:'lkDemoTab'});
+ }
 })();
 </script>
 </body></html>
