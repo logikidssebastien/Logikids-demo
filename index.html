@@ -685,7 +685,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <p id="lkMealSaveStatus" class="lk-meal-result" role="status" aria-live="polite" hidden></p>
 </form>
 </div>
-<div class="card" data-lk-module-view="history"><h3>📋 Repas consommés — historique</h3><div id="listeAlimentEnfant"></div></div>
+<div class="card" data-lk-module-view="history"><h3>📋 Suivi des repas par enfant</h3><div id="listeAlimentEnfant"></div></div>
 <div class="card" data-lk-module-view="recipe">
 <h3>👨‍🍳 Créer une recette ou un menu</h3>
 <form id="formMenu"><label>Nom du plat</label><input name="plat" required><label>Ingrédients</label><textarea name="ingredients"></textarea><label>Préparation</label><textarea name="preparation"></textarea><label>Allergènes à vérifier</label><input name="allergenes"><button class="action">Enregistrer le menu</button></form>
@@ -3200,12 +3200,143 @@ const staff=()=>['responsable','educatrice'].includes(roleAccess);
 const context=()=>sb&&chatUser?.id&&(staff()||roleAccess==='parent')?chatUser.id+':'+roleAccess:'';
 function msg(t,ok=false,pending=false){notice.hidden=!t;notice.textContent=t;notice.dataset.state=pending?'pending':ok?'ok':'error';}
 function node(tag,t){const x=document.createElement(tag);x.textContent=t;return x;}
-function paint(reads,links=[],names=new Map(),linksError=false){const root=staff()?list:parentBox;root.replaceChildren();if(!staff()){root.append(node('h3','🍎 Repas de mon enfant'));root.append(node('p','Après avoir consulté chaque repas, cliquez sur Confirmer la lecture pour transmettre votre confirmation à la garderie.'));}for(const r of rows){const item=node('div','');item.className='item';item.append(node('strong',(children.find(c=>c.id===r.enfant_id)?.prenom||'Mon enfant')+' · '+r.jour+' · '+(Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas)),node('p',r.aliments.join(', ')),node('p',r.quantite?'Quantité : '+r.quantite:'Quantité non renseignée'),node('p',r.observations||''));const rr=reads.filter(x=>x.evenement_id===r.evenement_id);if(staff()){if(linksError)item.append(node('p','Statuts individuels indisponibles.'));else {const parents=links.filter(x=>x.enfant_id===r.enfant_id&&x.garderie_id===r.garderie_id);if(!parents.length)item.append(node('p','Aucun parent autorisé visible.'));for(const p of parents){const v=rr.find(x=>x.utilisateur_id===p.parent_id);const label=names.get(p.parent_id)||('Parent '+p.parent_id);const line=node('p',label+' — '+(v?.confirme_le?'Lecture confirmée le '+new Date(v.confirme_le).toLocaleString('fr-CA'):v?'Consulté, confirmation en attente':'En attente de lecture'));line.style.color=v?.confirme_le?'#17633c':v?'#a05a00':'#b91c1c';item.append(line);}}const b=node('button','Modifier');b.type='button';b.disabled=!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour);if(b.disabled)b.title='Dossier non admissible en modification';b.onclick=()=>{if(!staff()||!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour))return;mealDate.value=r.jour;syncMealChoices(r.enfant_id);msg('');$('alimentMoment').value=Object.keys(moments).find(k=>moments[k]===r.repas);alimentsSelectionnes.clear();const extra=[];for(const a of r.aliments){const g=categoriesAlimentaires.find(g=>g.aliments.includes(a));if(g)alimentsSelectionnes.add(g.nom+'|'+a);else extra.push(a);}dessinerCasesAliments();$('alimentAutre').value=extra.join(', ');$('alimentNotes').value=r.observations||'';for(const radio of f.querySelectorAll('[name=quantite]'))radio.checked=radio.value===(['0','25','50','75','100'].includes(String(r.quantite||'').replace(/\s*%/,''))?String(r.quantite).replace(/\s*%/,''):'');f.scrollIntoView();};item.append(b);}else{const own=rr.find(x=>x.utilisateur_id===chatUser.id);const confirmed=!!own?.confirme_le;const b=node('button',confirmed?'✓ Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté');b.disabled=confirmed;b.style.cssText='padding:12px 18px;border-radius:10px;background:#17633c;color:white;font-weight:700;border:0';b.onclick=async()=>{const k=context();b.disabled=true;try{const z=own?await sb.rpc('logikids_confirmer_repas',{p_evenement_id:r.evenement_id}):await sb.rpc('logikids_confirmer_lecture_repas',{p_evenement_id:r.evenement_id});if(k!==context())return;if(z.error)throw z.error;lkToast(own?'Lecture confirmée.':'Consultation enregistrée.',true);await refresh();void window.lkRefreshBell?.();}catch(e){if(k===context()){b.disabled=false;lkToast('Action non enregistrée : '+e.message,false);}}};item.append(b);}root.append(item);}if(!rows.length)root.append(node('p','Aucun repas autorisé enregistré.'));}
+let activeMealPanel=null,mealDetailId='',mealHistoryState=null,lastMealPaint='',mealTrash=new Set(),mealTrashReady=false,mealTrashBusy=false,mealTrashRevision=0,editingMeal=null;
+const mealMoment=$('alimentMoment');
+const cancelEdit=node('button','Annuler la modification');cancelEdit.type='button';cancelEdit.className='action secondary';cancelEdit.hidden=true;mealSubmit.after(cancelEdit);
+function endMealEdit(reset=false){
+ editingMeal=null;mealDate.readOnly=false;sel.disabled=false;mealMoment.disabled=false;cancelEdit.hidden=true;mealSubmit.textContent="Enregistrer ce que l'enfant a mangé";
+ if(reset){f.reset();mealDate.value=mealToday();alimentsSelectionnes.clear();dessinerCasesAliments();syncMealChoices();msg('');}
+}
+cancelEdit.onclick=()=>endMealEdit(true);
+function editMeal(r){
+ if(!staff()||!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour))return;
+ const label=Object.keys(moments).find(k=>moments[k]===r.repas);if(!label)return;
+ endMealEdit();mealDate.value=r.jour;syncMealChoices(r.enfant_id);msg('');
+ mealMoment.value=label;$('alimentMenu').value='';alimentsSelectionnes.clear();
+ const extra=[];for(const a of r.aliments){const g=categoriesAlimentaires.find(g=>g.aliments.includes(a));if(g)alimentsSelectionnes.add(g.nom+'|'+a);else extra.push(a);}
+ dessinerCasesAliments();$('alimentAutre').value=extra.join(', ');$('alimentNotes').value=r.observations||'';
+ const qty=String(r.quantite??'').replace(/\s*%/,'').trim();for(const radio of f.querySelectorAll('[name=quantite]'))radio.checked=radio.value===qty;
+ if(!f.querySelector('[name=quantite]:checked'))f.querySelector('[name=quantite][value=""]').checked=true;
+ editingMeal={child:r.enfant_id,date:r.jour,moment:label};mealDate.readOnly=true;sel.disabled=true;mealMoment.disabled=true;mealSubmit.textContent='Enregistrer la modification';cancelEdit.hidden=false;
+ window.lkSelectMealTab?.('meal');$('mealTrackingCard').scrollIntoView({block:'start'});syncMealSubmit();
+}
+function mealButton(icon,label,callback,pressed){
+ const b=node('button',icon);b.type='button';b.className='lk-meal-icon';b.title=label;b.setAttribute('aria-label',label);if(pressed!==undefined)b.setAttribute('aria-expanded',String(pressed));b.onclick=callback;return b;
+}
+const eventKey=r=>String(r.evenement_id);
+async function changeMealTrash(r,remove){
+ if(!mealTrashReady||mealTrashBusy||!context())return;
+ if(remove&&!confirm('Placer ce repas dans votre corbeille personnelle ? Le repas original et les confirmations restent conservés.'))return;
+ const k=context(),id=chatUser.id,event=eventKey(r);mealTrashBusy=true;mealTrashRevision++;
+ renderMealHistory(true);
+ try{
+  const table=()=>sb.from('lk_repas_corbeille_personnelle'),match=q=>q.eq('utilisateur_id',id).eq('evenement_id',event);
+  const z=await chatTimeout(remove?table().insert({utilisateur_id:id,evenement_id:event}):match(table().delete()));
+  if(z.error)throw z.error;
+  const v=await chatTimeout(match(table().select('evenement_id')).maybeSingle());
+  if(v.error||Boolean(v.data)!==remove)throw Error('État non confirmé');
+  if(k!==context())return;
+  if(remove)mealTrash.add(event);else mealTrash.delete(event);
+  mealDetailId='';lkToast(remove?'Repas placé dans votre corbeille.':'Repas restauré.',true);
+ }catch(e){if(k===context())lkToast('Action non enregistrée. '+(e.message||''),false);}
+ finally{if(k===context()){mealTrashRevision++;mealTrashBusy=false;renderMealHistory(true);}}
+}
+function paint(reads,links=[],names=new Map(),linksError=false){
+ mealHistoryState={reads,links,names,linksError};renderMealHistory();
+}
+function renderMealHistory(force=false){
+ if(!mealHistoryState||!context())return;
+ const {reads,links,names,linksError}=mealHistoryState,isStaff=staff(),root=isStaff?list:parentBox,day=mealToday();
+ const stamp=JSON.stringify([context(),day,rows,children,reads,links,[...names],linksError,ready,[...mealTrash].sort(),mealTrashReady,mealTrashBusy]);
+ if(!force&&stamp===lastMealPaint)return;lastMealPaint=stamp;
+ root.replaceChildren();root.classList.add('lk-meal-compact');
+ if(!isStaff)root.append(node('h3','🍎 Repas de mon enfant'));
+ const heading=node('div','');heading.className='lk-meal-compact-head';heading.append(node('strong','Aujourd’hui'),node('span',day));root.append(heading);
+ if(!mealTrashReady){const err=node('p','Corbeille personnelle indisponible. Les repas restent consultables.');err.className='muted';root.append(err);}
+ const allowedChildren=children.filter(c=>!isStaff||mealEligible(c,day)||rows.some(r=>r.enfant_id===c.id)).sort((a,b)=>String(a.prenom||'').localeCompare(String(b.prenom||''),'fr-CA'));
+ // Only records returned by the existing authorized reads are ever rendered.
+ function actionDetail(r,rr){
+  const box=node('div','');box.className='lk-meal-compact-detail';
+  box.append(node('strong',Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas),node('p',(r.aliments||[]).join(', ')),node('p',r.quantite===null||r.quantite===undefined||r.quantite===''?'Quantité non renseignée':'Quantité : '+r.quantite));
+  if(r.observations)box.append(node('p',r.observations));
+  if(isStaff){
+   if(linksError)box.append(node('p','Statuts individuels indisponibles.'));
+   else{
+    const parents=links.filter(x=>x.enfant_id===r.enfant_id&&x.garderie_id===r.garderie_id);
+    if(!parents.length)box.append(node('p','Aucun parent autorisé visible.'));
+    for(const p of parents){const v=rr.find(x=>x.utilisateur_id===p.parent_id),line=node('p',(names.get(p.parent_id)||('Parent '+p.parent_id))+' — '+(v?.confirme_le?'Lecture confirmée le '+new Date(v.confirme_le).toLocaleString('fr-CA'):v?'Consulté, confirmation en attente':'En attente de lecture'));line.style.color=v?.confirme_le?'#17633c':v?'#a05a00':'#b91c1c';box.append(line);}
+   }
+  }
+  return box;
+ }
+ function mealLine(r,deleted=false){
+  const wrap=node('div','');wrap.className='lk-meal-entry';const line=node('div','');line.className='lk-meal-entry-line';
+  const rr=reads.filter(x=>x.evenement_id===r.evenement_id),own=rr.find(x=>x.utilisateur_id===chatUser.id),confirmed=!!own?.confirme_le;
+  const title=node('span',Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas);title.className='lk-meal-entry-name';line.append(title);
+  const actions=node('div','');actions.className='lk-meal-entry-actions';const expanded=mealDetailId===eventKey(r);
+  actions.append(mealButton('👁','Consulter le repas',()=>{mealDetailId=expanded?'':eventKey(r);renderMealHistory(true);},expanded));
+  if(isStaff&&!deleted){const edit=mealButton('✏️','Modifier le repas',()=>editMeal(r));edit.disabled=!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour);if(edit.disabled)edit.title='Dossier non admissible en modification';actions.append(edit);}
+  if(!isStaff&&!deleted){
+   const b=mealButton(confirmed?'✓':own?'Confirmer':'Lire',confirmed?'Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté',async()=>{
+    const k=context();b.disabled=true;
+    try{const z=own?await sb.rpc('logikids_confirmer_repas',{p_evenement_id:r.evenement_id}):await sb.rpc('logikids_confirmer_lecture_repas',{p_evenement_id:r.evenement_id});if(k!==context())return;if(z.error)throw z.error;lkToast(own?'Lecture confirmée.':'Consultation enregistrée.',true);await refresh();void window.lkRefreshBell?.();}
+    catch(e){if(k===context()){b.disabled=false;lkToast('Action non enregistrée : '+e.message,false);}}
+   });b.disabled=confirmed;actions.append(b);
+  }
+  const trash=mealButton(deleted?'↩':'🗑️',deleted?'Restaurer le repas':'Placer dans ma corbeille personnelle',()=>void changeMealTrash(r,!deleted));trash.disabled=!mealTrashReady||mealTrashBusy;actions.append(trash);
+  line.append(actions);wrap.append(line);if(expanded)wrap.append(actionDetail(r,rr));return wrap;
+ }
+ for(const child of allowedChildren){
+  const id=String(child.id),all=rows.filter(r=>String(r.enfant_id)===id),visible=all.filter(r=>!mealTrash.has(eventKey(r))),today=visible.filter(r=>r.jour===day);
+  const row=node('div','');row.className='lk-meal-child';const summary=node('div','');summary.className='lk-meal-child-row';
+  summary.append(node('strong',child.prenom||'Mon enfant'));
+  const openToday=activeMealPanel?.id===id&&activeMealPanel.mode==='today',openArchive=activeMealPanel?.id===id&&activeMealPanel.mode==='archive';
+  const toggle=(mode,opened)=>{
+   activeMealPanel=opened?null:{id,mode,date:mode==='archive'?(all.map(r=>r.jour).filter(d=>d<day).sort().at(-1)||day):day};mealDetailId='';renderMealHistory(true);
+  };
+  const daily=mealButton(today.length+' repas','Repas du jour de '+(child.prenom||'l’enfant'),()=>toggle('today',openToday),openToday);daily.classList.add('lk-meal-count');summary.append(daily);
+  const folder=mealButton('📁','Historique de '+(child.prenom||'l’enfant'),()=>toggle('archive',openArchive),openArchive);summary.append(folder);row.append(summary);
+  if(openToday||openArchive){
+   const panel=node('div','');panel.className='lk-meal-child-panel';
+   let chosen=day;
+   if(openArchive){
+    chosen=activeMealPanel.date||day;
+    const dateLine=node('div','');dateLine.className='lk-meal-date-line';
+    const dateInput=document.createElement('input');dateInput.type='date';dateInput.max=day;dateInput.value=chosen;dateInput.setAttribute('aria-label','Choisir une journée pour '+(child.prenom||'l’enfant'));dateInput.onchange=()=>{if(!dateInput.value||dateInput.value>day)return;activeMealPanel.date=dateInput.value;mealDetailId='';renderMealHistory(true);};
+    dateLine.append(node('strong','Historique'),dateInput);panel.append(dateLine);
+   }
+   const filtered=visible.filter(r=>r.jour===chosen);
+   if(filtered.length&&openArchive){
+    const print=mealButton('🖨️','Imprimer les repas de cette journée',()=>{
+     const k=context(),ids=new Set(filtered.map(eventKey));
+     const preview=window.lkDocumentPreview?.('Repas — '+(child.prenom||'Mon enfant'),()=>k===context()&&[...ids].every(id=>rows.some(r=>eventKey(r)===id))&&!filtered.some(r=>mealTrash.has(eventKey(r))));
+     if(!preview)return;
+     const doc=preview.document,body=doc.body;body.replaceChildren();
+     const style=doc.createElement('style');style.textContent='body{font:15px Arial,sans-serif;color:#173a6e;margin:28px}h1{border-bottom:2px solid #c99b42;padding-bottom:10px}section{border-bottom:1px solid #dce4ed;padding:10px 0;break-inside:avoid}p{margin:5px 0}footer{margin-top:20px;font-size:12px;color:#555}';doc.head.append(style);
+     const add=(parent,tag,t)=>{const el=doc.createElement(tag);el.textContent=t;parent.append(el);return el;};
+     add(body,'h1','LOGIKIDS — Repas');add(body,'p',(child.prenom||'Mon enfant')+' · '+chosen);
+     for(const r of filtered){const sect=add(body,'section','');add(sect,'strong',Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas);add(sect,'p',(r.aliments||[]).join(', '));add(sect,'p',r.quantite??'Quantité non renseignée');if(r.observations)add(sect,'p',r.observations);}
+     add(body,'footer','LOGIKIDS — Prototype de démonstration · '+day);preview.ready();
+    });
+    const dateLine=panel.querySelector('.lk-meal-date-line');dateLine?.append(print);
+   }
+   if(filtered.length)for(const r of filtered)panel.append(mealLine(r));
+   else {const empty=node('p','Aucun repas pour cette journée.');empty.className='muted';panel.append(empty);}
+   if(openArchive){
+    const trashRows=all.filter(r=>r.jour===chosen&&mealTrash.has(eventKey(r)));
+    if(trashRows.length){const heading=node('p','Corbeille personnelle ('+trashRows.length+')');heading.className='lk-meal-trash-title';panel.append(heading);for(const r of trashRows)panel.append(mealLine(r,true));}
+   }
+   row.append(panel);
+  }
+  root.append(row);
+ }
+ if(!allowedChildren.length)root.append(node('p','Aucun enfant autorisé dans ce dossier.'));
+}
 
 async function refresh(){
  const k=context();
  if(k!==key){
-  clearMealAllergy();key=k;seq++;busy=false;submitting=false;ready=false;eligibleGarderies.clear();rows=[];children=[];parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();availability.textContent='';msg('');f.reset();mealDate.value=mealToday();alimentsSelectionnes.clear();dessinerCasesAliments();syncMealSubmit();
+  clearMealAllergy();key=k;seq++;busy=false;submitting=false;ready=false;eligibleGarderies.clear();rows=[];children=[];activeMealPanel=null;mealDetailId='';mealHistoryState=null;lastMealPaint='';mealTrash.clear();mealTrashReady=false;mealTrashBusy=false;mealTrashRevision++;endMealEdit();parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();availability.textContent='';msg('');f.reset();mealDate.value=mealToday();alimentsSelectionnes.clear();dessinerCasesAliments();syncMealSubmit();
  }
  parentBox.hidden=roleAccess!=='parent';
  if(!k||busy)return;busy=true;const n=++seq;
@@ -3231,6 +3362,11 @@ async function refresh(){
    linksError=!!z.error;links=z.data||[];const ids=[...new Set(links.map(x=>x.parent_id))];
    if(ids.length){const p=await chatTimeout(sb.from('profiles').select('id,full_name').in('id',ids));if(n!==seq||k!==context())return;if(!p.error)names=new Map((p.data||[]).map(x=>[x.id,x.full_name]));}
   }
+  const revision=mealTrashRevision;
+  let trash=null;
+  try{trash=await chatTimeout(sb.from('lk_repas_corbeille_personnelle').select('evenement_id').eq('utilisateur_id',userId));}catch{}
+  if(n!==seq||k!==context())return;
+  if(revision===mealTrashRevision&&!mealTrashBusy){mealTrashReady=!!trash&&!trash.error;mealTrash=new Set(mealTrashReady?(trash.data||[]).map(x=>String(x.evenement_id)):[]);}
   paint(l.data||[],links,names,linksError);
  }catch(e){if(k===context()&&n===seq){ready=false;eligibleGarderies.clear();clearMealAllergy();if(staff())syncMealChoices();else parentBox.replaceChildren(node('p','Repas indisponibles.'));}}
  finally{if(n===seq)busy=false;}
@@ -3239,7 +3375,7 @@ f.addEventListener('submit',async e=>{
  if(roleAccess==='demo')return;
  e.preventDefault();e.stopImmediatePropagation();
  if(!staff()||!context()||submitting)return;
- const v=get(f),k=context(),child=children.find(c=>c.id===v.enfant);
+ const v=get(f),k=context();if(editingMeal){v.enfant=editingMeal.child;v.date=editingMeal.date;v.moment=editingMeal.moment;}const child=children.find(c=>c.id===v.enfant);
  if(!ready||!mealEligible(child,v.date)){msg('Enregistrement refusé : enfant non admissible pour cette date.');return;}
  const aliments=[...alimentsSelectionnes].map(s=>s.slice(s.indexOf('|')+1));
  if(v.autres.trim())aliments.push(...v.autres.split(',').map(s=>s.trim()).filter(Boolean));
@@ -3251,7 +3387,7 @@ f.addEventListener('submit',async e=>{
   const z=await chatTimeout(sb.rpc('logikids_enregistrer_repas',{p_enfant_id:v.enfant,p_jour:v.date,p_repas:moments[v.moment],p_aliments:aliments,p_quantite:quantite,p_observations:v.notes}));
   if(k!==context())return;
   if(z.error){msg('Enregistrement refusé : '+(z.error.message||'vérifiez les renseignements.'));return;}
-  msg('✓ Repas enregistré avec succès.',true);lkToast('Repas enregistré avec succès.',true);await refresh();
+   const modified=!!editingMeal;endMealEdit();msg(modified?'✓ Modification enregistrée.':'✓ Repas enregistré avec succès.',true);lkToast(modified?'Modification enregistrée.':'Repas enregistré avec succès.',true);await refresh();
  }catch(err){if(k===context())msg('Enregistrement non confirmé. Vérifiez l’historique avant de réessayer.');}
  finally{if(k===context()){submitting=false;syncMealSubmit();}}
 },true);
@@ -5502,10 +5638,10 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses>.lk-module-tabs{
    buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===key)));
    opts.onSelect?.(key);
   }
-  select(initial);
+  select(initial);return select;
  }
  const menus=byId('menus');
- tabs(menus,byId('mealTrackingCard'),[
+ window.lkSelectMealTab=tabs(menus,byId('mealTrackingCard'),[
   ['meal','🥗','Repas de l’enfant'],['history','📋','Historique des repas'],['recipe','👨‍🍳','Nouvelle recette'],['catalog','📁','Répertoire des menus']
  ],'meal',{label:'Menus et repas'});
  const expenses=byId('lkExpensesSecure');
@@ -5521,4 +5657,27 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses>.lk-module-tabs{
  }
 })();
 </script>
+
+<style>
+.lk-meal-compact-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 9px;background:#f0f5fc;border-radius:8px;color:#173a6e;font-size:13px}
+.lk-meal-child{border-bottom:1px solid #dce4ed;margin:0;padding:3px 0}
+.lk-meal-child-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px;align-items:center;min-height:43px;padding:2px 5px}
+.lk-meal-child-row strong{overflow-wrap:anywhere}
+.lk-meal-icon{font:inherit;font-size:13px;font-weight:700;line-height:1.15;min-height:35px;min-width:35px;padding:5px 8px;border:1px solid #bdcde1;border-radius:8px;background:#f4f7fc;color:#173a6e;cursor:pointer;margin:0}
+.lk-meal-icon[aria-expanded=true]{background:#173a6e;color:white;box-shadow:0 2px 0 #c99b42}
+.lk-meal-icon:disabled{opacity:.45;cursor:default}
+.lk-meal-count{min-width:76px}
+.lk-meal-child-panel{background:#f8fafc;border:1px solid #dce4ed;padding:5px 8px;margin:2px 4px 5px;border-radius:8px}
+.lk-meal-date-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.lk-meal-date-line input[type=date]{width:auto;max-width:100%;min-height:34px;padding:4px 7px;margin:0;font-size:14px}
+.lk-meal-entry{border-top:1px solid #dce4ed;padding:3px 0}
+.lk-meal-entry-line{display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap}
+.lk-meal-entry-name{font-weight:650;font-size:13px;overflow-wrap:anywhere}
+.lk-meal-entry-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.lk-meal-compact-detail{background:#fff;border-radius:7px;padding:8px;margin:5px 0;font-size:13px;overflow-wrap:anywhere}
+.lk-meal-compact-detail p,.lk-meal-child-panel p{margin:4px 0;font-size:13px}
+.lk-meal-trash-title{font-weight:700;color:#8b4234}
+#formAlimentEnfant [hidden]{display:none!important}
+@media(max-width:480px){.lk-meal-child-row{gap:4px;padding:2px}.lk-meal-icon{min-height:38px;padding:5px 6px}.lk-meal-entry-actions{gap:3px}}
+</style>
 </body></html>
