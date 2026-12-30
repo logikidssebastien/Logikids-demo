@@ -2012,9 +2012,9 @@ function factureDocument(f){
 }
 function preparerImpression(id){
  const f=billing.factures.find(x=>x.id===id);if(!f)return;
- const contenu=factureDocument(f),win=window.open('','_blank');
- if(!win){telecharger('LOGIKIDS-'+f.numero+'-DEMO.html',contenu,'text/html;charset=utf-8');alert('L’impression a été bloquée : un fichier HTML imprimable a été téléchargé.');return;}
- win.document.open();win.document.write(contenu);win.document.close();win.focus();setTimeout(()=>win.print(),400);
+ const contenu=factureDocument(f),win=window.lkDocumentPreview('Facture '+f.numero);
+ if(!win)return;
+ win.document.open();win.document.write(contenu);win.document.close();win.ready();
 }
 $('formBillingSettings').addEventListener('submit',e=>{
  e.preventDefault();const v=get(e.currentTarget);billing.reglages={nom:String(v.nom||'').trim(),adresse:String(v.adresse||'').trim(),telephone:String(v.telephone||'').trim(),courriel:String(v.courriel||'').trim(),frequence:v.frequence,tarification:v.tarification,tarif:dollars(v.tarif),alerte:Number(v.alerte)};
@@ -2951,9 +2951,8 @@ const lkInvoices=(()=>{
  function button(t,fn,root=panel){const b=el('button',t,root);b.type='button';b.className='action';b.onclick=fn;return b;}
  async function invoicePrint(inv,title,lines,current,recordPrint){
   if(!current()||!['responsable','parent'].includes(roleAccess))return;
-  const popup=window.open('','_blank');
-  if(!popup){lkToast('Autorisez la fenêtre d’impression.',false);return;}
-  try{popup.opener=null;}catch{}
+  const popup=window.lkDocumentPreview(title,current);
+  if(!popup)return;
   const doc=popup.document,add=(parent,tag,t)=>{const e=doc.createElement(tag);if(t!==undefined)e.textContent=t;parent.append(e);return e;};
   doc.title='LOGIKIDS — '+title;doc.documentElement.lang='fr-CA';
   const status=add(doc.body,'p','Préparation du document…');
@@ -2973,10 +2972,9 @@ const lkInvoices=(()=>{
    add(doc.body,'p','PROTOTYPE — DOCUMENT NON OFFICIEL · DONNÉES FICTIVES').className='note';
    const table=add(doc.body,'table'),thead=add(table,'thead'),tr=add(thead,'tr');add(tr,'th','Information');add(tr,'th','Détail');
    const tbody=add(table,'tbody');for(const item of lines){const row=add(tbody,'tr');add(row,'td',String(item[0]));add(row,'td',String(item[1]));}
-   const btn=add(doc.body,'button','Imprimer / Enregistrer en PDF');btn.type='button';btn.onclick=()=>{if(!current()){popup.close();return;}popup.focus();popup.print();};
    if(!current()||popup.closed)throw Error('Session modifiée.');
-   popup.focus();popup.print();
-  }catch(e){if(!popup.closed){doc.body.replaceChildren();add(doc.body,'p','Impression indisponible : '+(e.message||'Erreur'));const close=add(doc.body,'button','Fermer');close.onclick=()=>popup.close();}lkToast('Impression non terminée',false);}
+   popup.ready();
+  }catch(e){if(!popup.closed){doc.body.replaceChildren();add(doc.body,'p','Impression indisponible : '+(e.message||'Erreur'));popup.notReady();}lkToast('Impression non terminée',false);}
  }
  async function refresh(){const k=ctx(),n=++seq;panel.replaceChildren();panel.hidden=!k;if(!k)return;const dir=roleAccess==='responsable';el('h3',dir?'Factures sécurisées':'Mes factures');el('p','Prototype — données fictives uniquement.');button('Actualiser',refresh);const status=el('p','Chargement…');const current=()=>k===ctx()&&n===seq;
  try{const [f,c]=await Promise.all([sb.from('logikids_factures').select('*').order('numero',{ascending:false}),sb.from('logikids_enfants_secure').select('id,garderie_id,prenom')]);if(!current())return;if(f.error||c.error)throw f.error||c.error;const children=c.data||[];const name=id=>children.find(x=>x.id===id)?.prenom||'Enfant';
@@ -4671,10 +4669,9 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
  async function printReport(kind,value){
   const k=ctx(),n=seq,gid=garden.value,year=selectedYear;
   if(!k||!current(k,n)||!ready||busy||saving||!permitted.includes(gid))return;
-  const popup=window.open('','_blank');
-  if(!popup){msg('Autorisez la fenêtre d’impression de votre navigateur.','error');return;}
+  const popup=window.lkDocumentPreview('Document comptable',()=>current(k,n)&&garden.value===gid&&year===selectedYear);
+  if(!popup)return;
   const doc=popup.document;
-  try{popup.opener=null;}catch{}
   doc.title='LOGIKIDS — Impression';
   const el=(parent,tag,t)=>{const x=doc.createElement(tag);if(t!==undefined)x.textContent=t;parent.append(x);return x;};
   const css=el(doc.head,'style');
@@ -4754,10 +4751,8 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses > .card:not(#lkE
    }
    const note=el(doc.body,'p','Les dépenses annulées ou supprimées sont exclues des bilans. Ce document constitue un relevé de dépenses, et non une déclaration fiscale.');note.className='note';
    guard();
-   const button=el(doc.body,'button','Imprimer / Enregistrer en PDF');
-   button.addEventListener('click',()=>{try{guard();popup.focus();popup.print();}catch(e){popup.close();}});
-   popup.focus();popup.print();
-  }catch(e){if(!popup.closed){doc.body.replaceChildren();el(doc.body,'p',e.message||'Impression indisponible.');const b=el(doc.body,'button','Fermer');b.addEventListener('click',()=>popup.close());}msg('Impression non terminée.','error');}
+   popup.setTitle(title);popup.ready();
+  }catch(e){if(!popup.closed){doc.body.replaceChildren();el(doc.body,'p',e.message||'Impression indisponible.');popup.notReady();}msg('Impression non terminée.','error');}
  }
  async function deleteExpense(r){
   const k=ctx(),gid=garden.value,n=seq;
@@ -5037,7 +5032,7 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
  function editDraft(item,name,k,n){if(contractBusy||!config||!secure(k,billing)||n!==contractSeq)return;if(!children.some(x=>x.id===item.enfant_id)){msg(savedStatus,'Enfant indisponible pour la modification.');return;}if(config.type_places!=='mixte'&&config.type_places!==item.type_place){msg(savedStatus,'Le type de place de ce contrat n’est plus offert. Vérifiez les tarifs et horaires.');return;}if(editing&&!confirm('Abandonner la modification en cours ?'))return;setEditMode(item,name);const v=cf.elements;v.enfant.value=item.enfant_id;v.place.value=item.type_place;v.mode.value=item.mode_tarification;v.tarif.value=item.tarif;v.frequence.value=item.frequence;v.debut.value=item.date_debut;v.fin.value=item.date_fin||'';v.heures.value=item.heures_jour;v.extra.checked=Number(item.extra_propose)>0;for(const x of dayInputs)x.checked=!x.disabled&&item.jours.includes(Number(x.value));chooseTab('contracts');updatePreview();msg(cm,'Modification d’un contrat non signé. L’enregistrement utilisera les tarifs, horaires et règlements actuels.',true);formTitle.scrollIntoView({block:'start'});}
  async function removeDraft(item,k,gid,n){if(contractBusy||!secure(k,billing)||n!==contractSeq||gid!==cg.value)return;if(!confirm('Supprimer définitivement ce contrat non signé ? Aucune facture ne sera modifiée.'))return;contractBusy=true;updatePreview();try{const a=await sb.auth.getUser();if(a.error||a.data.user?.id!==k||!secure(k,billing)||n!==contractSeq||gid!==cg.value)throw Error('Session modifiée');const r=await sb.rpc('lk_supprimer_brouillon_contrat',{p_id:item.id,p_garderie:gid,p_version:item.modifie_le||item.cree_le});if(r.error||!r.data)throw r.error||Error('Suppression non confirmée');if(secure(k,billing)&&n===contractSeq&&gid===cg.value){await loadContracts();if(secure(k,billing)&&gid===cg.value)msg(savedStatus,'Contrat supprimé.',true);}}catch(err){if(secure(k,billing)&&n===contractSeq)msg(savedStatus,err.message);}finally{contractBusy=false;updatePreview();}}
  cf.addEventListener('input',updatePreview);cf.addEventListener('change',updatePreview);
- function printDraft(d,name,garden,immediate=false){const pop=window.open('','_blank');if(!pop){msg(cm,'Autorisez la fenêtre d’impression.');return;}try{pop.opener=null;}catch{}const doc=pop.document;doc.title='LOGIKIDS — Brouillon de contrat';doc.documentElement.lang='fr-CA';const add=(r,t,s)=>{const el=doc.createElement(t);el.textContent=s;r.append(el);return el;};add(doc.head,'style','body{font:15px Arial,sans-serif;color:#10294e;margin:30px}h1{border-bottom:2px solid #c99b42;padding-bottom:8px}td{padding:8px;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse}@media print{button{display:none}}');add(doc.body,'h1','LOGIKIDS — '+garden);add(doc.body,'h2','Brouillon de contrat de garde — non signé');const table=doc.createElement('table');doc.body.append(table);const fields=[['Enfant',name],['Type de place',placeLabels[d.type_place]],['Date de début',d.date_debut],['Date de fin',d.date_fin||'Sans date de fin'],['Jours réservés',d.jours.map(j=>names[j]).join(', ')],['Durée prévue par jour',d.heures_jour+' h'],['Mode de tarification',modeLabels[d.mode_tarification]],['Tarif',dollars(Number(d.tarif))+(d.type_place==='subventionnee'?' (tarif de '+d.date_debut.slice(0,4)+', assujetti à l’indexation applicable)':'')],['Fréquence de facturation',freqLabels[d.frequence]],['Montant convenu de référence',amountLabel(d.mode_tarification,d.tarif,d.jours.length,Number(d.heures_jour),d.frequence)],['Durée incluse',d.type_place==='subventionnee'?'Jusqu’à 10 h de garde continue':'Selon l’entente'],['Heures additionnelles',d.extra_propose>0?dollars(Number(d.extra_propose))+'/h proposée, sous réserve d’une entente particulière écrite':'Aucun frais additionnel proposé'],['Retards après fermeture',d.retard_conditions||'Non spécifiés'],['Horaire de la garderie',order.filter(j=>d.horaire[j]?.ouvert).map(j=>names[j]+' '+d.horaire[j].debut+' à '+d.horaire[j].fin).join(' · ')]];for(const [a,b] of fields){const tr=doc.createElement('tr');table.append(tr);add(tr,'td',a);add(tr,'td',b);}if(d.reglement_texte){add(doc.body,'h2',d.reglement_titre||'Règlements de la garderie');const t=add(doc.body,'p',d.reglement_texte);t.style.whiteSpace='pre-wrap';}else add(doc.body,'p','Aucun règlement joint à la création de ce brouillon.');add(doc.body,'h3','Signatures à obtenir');add(doc.body,'p','Parent : ____________________________________ Date : __________');add(doc.body,'p','Direction : _________________________________ Date : __________');add(doc.body,'p','Prototype : données fictives seulement. Ce brouillon ne remplace pas l’entente officielle, n’est pas signé et ne déclenche aucune facture.');const b=add(doc.body,'button','Imprimer / PDF');b.onclick=()=>pop.print();if(immediate){pop.focus();setTimeout(()=>{if(!pop.closed)pop.print();},150);}}
+ function printDraft(d,name,garden,immediate=false){const k=context(),n=contractSeq,gid=cg.value;const pop=window.lkDocumentPreview('Contrat — '+name,()=>secure(k,billing)&&n===contractSeq&&cg.value===gid);if(!pop)return;const doc=pop.document;doc.title='LOGIKIDS — Brouillon de contrat';doc.documentElement.lang='fr-CA';const add=(r,t,s)=>{const el=doc.createElement(t);el.textContent=s;r.append(el);return el;};add(doc.head,'style','body{font:15px Arial,sans-serif;color:#10294e;margin:30px}h1{border-bottom:2px solid #c99b42;padding-bottom:8px}td{padding:8px;border-bottom:1px solid #ddd}table{width:100%;border-collapse:collapse}@media print{button{display:none}}');add(doc.body,'h1','LOGIKIDS — '+garden);add(doc.body,'h2','Brouillon de contrat de garde — non signé');const table=doc.createElement('table');doc.body.append(table);const fields=[['Enfant',name],['Type de place',placeLabels[d.type_place]],['Date de début',d.date_debut],['Date de fin',d.date_fin||'Sans date de fin'],['Jours réservés',d.jours.map(j=>names[j]).join(', ')],['Durée prévue par jour',d.heures_jour+' h'],['Mode de tarification',modeLabels[d.mode_tarification]],['Tarif',dollars(Number(d.tarif))+(d.type_place==='subventionnee'?' (tarif de '+d.date_debut.slice(0,4)+', assujetti à l’indexation applicable)':'')],['Fréquence de facturation',freqLabels[d.frequence]],['Montant convenu de référence',amountLabel(d.mode_tarification,d.tarif,d.jours.length,Number(d.heures_jour),d.frequence)],['Durée incluse',d.type_place==='subventionnee'?'Jusqu’à 10 h de garde continue':'Selon l’entente'],['Heures additionnelles',d.extra_propose>0?dollars(Number(d.extra_propose))+'/h proposée, sous réserve d’une entente particulière écrite':'Aucun frais additionnel proposé'],['Retards après fermeture',d.retard_conditions||'Non spécifiés'],['Horaire de la garderie',order.filter(j=>d.horaire[j]?.ouvert).map(j=>names[j]+' '+d.horaire[j].debut+' à '+d.horaire[j].fin).join(' · ')]];for(const [a,b] of fields){const tr=doc.createElement('tr');table.append(tr);add(tr,'td',a);add(tr,'td',b);}if(d.reglement_texte){add(doc.body,'h2',d.reglement_titre||'Règlements de la garderie');const t=add(doc.body,'p',d.reglement_texte);t.style.whiteSpace='pre-wrap';}else add(doc.body,'p','Aucun règlement joint à la création de ce brouillon.');add(doc.body,'h3','Signatures à obtenir');add(doc.body,'p','Parent : ____________________________________ Date : __________');add(doc.body,'p','Direction : _________________________________ Date : __________');add(doc.body,'p','Prototype : données fictives seulement. Ce brouillon ne remplace pas l’entente officielle, n’est pas signé et ne déclenche aucune facture.');pop.ready();}
  async function openContracts(){const k=context(),n=++contractSeq;modern.hidden=!k;cf.hidden=true;cg.replaceChildren();draftList.replaceChildren();if(!secure(k,billing))return;try{const rows=await allowedGardens(k);if(!secure(k,billing)||n!==contractSeq)return;fillGardens(cg,rows,preferredGarden);await loadContracts();}catch(e){if(secure(k,billing)&&n===contractSeq)msg(cm,e.message);}}
  async function loadContracts(){const k=context(),gid=cg.value,n=++contractSeq;cf.hidden=true;config=null;setEditMode(null);draftList.replaceChildren();msg(savedStatus,'');if(!secure(k,billing)||!gid){msg(cm,'Choisissez une garderie.');msg(savedStatus,'Choisissez une garderie.');return;}msg(cm,'Chargement…',true);try{const [c,r,e,d]=await Promise.all([sb.from('lk_configuration_contrats').select('*').eq('garderie_id',gid).maybeSingle(),sb.from('lk_tarifs_reduits').select('*'),sb.from('logikids_enfants_secure').select('id,prenom,garderie_id').eq('garderie_id',gid).order('prenom'),sb.from('lk_brouillons_contrats').select('*').eq('garderie_id',gid).order('cree_le',{ascending:false}).limit(50)]);if(!secure(k,billing)||n!==contractSeq||cg.value!==gid)return;if(c.error||r.error||e.error||d.error)throw c.error||r.error||e.error||d.error;config=c.data;rates=r.data;children=e.data;for(const item of d.data){const row=node(draftList,'div');row.className='lk-saved-row';const name=children.find(x=>x.id===item.enfant_id)?.prenom||'Enfant';const info=node(row,'div');info.className='lk-saved-info';node(info,'strong',name);const state=node(info,'span','Non signé');state.className='lk-draft-state';node(info,'small','Début : '+item.date_debut+' · '+dollars(Number(item.tarif))+' '+modeLabels[item.mode_tarification]);const amount=node(info,'strong',amountLabel(item.mode_tarification,item.tarif,item.jours.length,Number(item.heures_jour),item.frequence));amount.className='lk-saved-amount';const actions=node(row,'div');actions.className='lk-saved-actions';for(const [icon,label,fn] of [['👁️','Voir',()=>printDraft(item,name,cg.selectedOptions[0].textContent)],['✏️','Modifier',()=>editDraft(item,name,k,n)],['🖨️','Imprimer / PDF',()=>printDraft(item,name,cg.selectedOptions[0].textContent,true)],['🗑️','Supprimer',()=>void removeDraft(item,k,gid,n)]]){const b=node(actions,'button');b.type='button';b.className='lk-saved-action';node(b,'span',icon).setAttribute('aria-hidden','true');node(b,'span',label);b.title=label;b.setAttribute('aria-label',label+' — '+name);b.onclick=()=>{if(!contractBusy&&secure(k,billing)&&n===contractSeq&&cg.value===gid)fn();};}}msg(savedStatus,d.data.length+' contrat(s) enregistré(s)'+(d.data.length===50?' · 50 plus récents':''),true);if(!d.data.length)node(draftList,'p','Aucun contrat enregistré.');if(!config){if(tabChoice==='contracts')chooseTab('settings');msg(cm,'Configurez d’abord les tarifs et les horaires.');return;}cf.reset();options(cf.elements.enfant,children.map(x=>[x.id,x.prenom]),'Choisir un enfant');for(const x of cf.querySelectorAll('[name=place]')){x.disabled=config.type_places!=='mixte'&&config.type_places!==x.value;x.checked=config.type_places===x.value;}cf.elements.mode.value=config.mode_prive;cf.elements.tarif.value=config.tarif_prive;cf.elements.frequence.value=config.frequence;cf.elements.debut.value=dayNow();cf.elements.heures.value='';for(const x of dayInputs){x.disabled=!config.horaire[x.value]?.ouvert;x.checked=false;}cf.hidden=false;msg(cm,'Les brouillons n’affectent pas les factures existantes.',true);updatePreview();}catch(e){if(secure(k,billing)&&n===contractSeq){msg(cm,'Contrats indisponibles : '+e.message);msg(savedStatus,'Contrats indisponibles : '+e.message);}}}
  cg.onchange=()=>{preferredGarden=cg.value;void loadContracts();};
@@ -5115,4 +5110,57 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
  #contrats .card{padding:10px!important}
 }
 </style>
+
+<style>
+#lkDocumentDialog{position:fixed;inset:0;margin:auto;width:min(880px,calc(100vw - 36px));height:min(760px,calc(100dvh - 42px));max-width:none;max-height:none;overflow:hidden;padding:0;border:1px solid #aabbd1;border-radius:14px;box-sizing:border-box;background:#fff;box-shadow:0 20px 75px #071a3680;color:#173a6e}
+#lkDocumentDialog[open]{display:flex;flex-direction:column}
+#lkDocumentDialog::backdrop{background:rgba(10,25,46,.55)}
+#lkDocumentDialog.lk-doc-expanded{width:calc(100vw - 12px);height:calc(100dvh - 12px);border-radius:8px}
+#lkDocumentDialog .lk-doc-toolbar{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#173a6e;color:white;border-bottom:3px solid #c99b42;flex:none}
+#lkDocumentDialog .lk-doc-title{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px}
+#lkDocumentDialog button.lk-doc-btn{min-height:42px;min-width:42px;padding:6px 10px;margin:0;border:1px solid #aab7cc;border-radius:8px;background:#fff;color:#173a6e;box-shadow:none;font:700 14px Arial,sans-serif;cursor:pointer}
+#lkDocumentDialog button.lk-doc-btn[disabled]{opacity:.45;cursor:default}
+#lkDocumentDialog button.lk-doc-close{font-size:23px;background:#fbe8e8;color:#921d1d}
+#lkDocumentDialog button.lk-doc-size{font-size:22px}
+#lkDocumentDialog iframe{flex:1;width:100%;min-height:0;border:0;display:block;background:white}
+@media(max-width:620px){#lkDocumentDialog{width:calc(100vw - 14px);height:calc(100dvh - 20px)}#lkDocumentDialog .lk-doc-toolbar{gap:4px;padding:6px}#lkDocumentDialog button.lk-doc-btn{min-width:42px;padding:5px;font-size:12px}#lkDocumentDialog button.lk-doc-close,#lkDocumentDialog button.lk-doc-size{font-size:22px}#lkDocumentDialog .lk-doc-title{font-size:13px}}
+</style>
+<script>
+(function(){
+ let latest=null;
+ window.lkDocumentPreview=function(title,allowed){
+  if(latest)latest.close();
+  const page=document.querySelector('.page.active'),user=typeof chatUser==='undefined'?null:chatUser?.id||null,role=typeof roleAccess==='undefined'?null:roleAccess;
+  const valid=()=>{try{return (!page||page.classList.contains('active'))&&(typeof chatUser==='undefined'||(chatUser?.id||null)===user)&&(typeof roleAccess==='undefined'||roleAccess===role)&&(!allowed||allowed());}catch{return false;}};
+  if(!valid())return null;
+  const dialog=document.createElement('dialog');dialog.id='lkDocumentDialog';dialog.setAttribute('aria-labelledby','lkDocCurrentTitle');
+  const bar=document.createElement('div');bar.className='lk-doc-toolbar';dialog.append(bar);
+  const heading=document.createElement('div');heading.className='lk-doc-title';heading.id='lkDocCurrentTitle';heading.textContent=title;bar.append(heading);
+  function control(text,label,cls){const b=document.createElement('button');b.type='button';b.className='lk-doc-btn '+cls;b.textContent=text;b.title=label;b.setAttribute('aria-label',label);bar.append(b);return b;}
+  const printButton=control('🖨 Imprimer / PDF','Imprimer ou enregistrer en PDF','lk-doc-print');printButton.disabled=true;
+  const expand=control('□','Agrandir la fenêtre','lk-doc-size');expand.setAttribute('aria-pressed','false');
+  const exit=control('×','Fermer la fenêtre','lk-doc-close');
+  const frame=document.createElement('iframe');frame.title='Aperçu du document';frame.setAttribute('sandbox','allow-same-origin allow-modals');frame.referrerPolicy='no-referrer';dialog.append(frame);
+  document.body.append(dialog);
+  const focusBefore=document.activeElement;
+  let closed=false,watch=null,observer=null,ready=false;
+  const close=()=>{if(closed)return;closed=true;clearInterval(watch);observer?.disconnect();try{if(dialog.open)dialog.close();}catch{}dialog.remove();if(latest===api)latest=null;if(focusBefore?.isConnected)focusBefore.focus({preventScroll:true});};
+  const api={document:frame.contentDocument,get closed(){return closed;},close,setTitle(t){if(!closed)heading.textContent=t;},ready(){if(closed||!valid()){close();return;}ready=true;printButton.disabled=false;},notReady(){ready=false;printButton.disabled=true;},focus(){if(!closed)dialog.focus();},print(){if(closed||!valid()){close();return;}if(!ready)return;try{frame.contentWindow.focus();frame.contentWindow.print();}catch{alert('Impression indisponible dans ce navigateur.');}}};
+  if(!api.document){close();return null;}
+  api.document.documentElement.lang='fr-CA';
+  exit.onclick=close;
+  expand.onclick=()=>{const full=dialog.classList.toggle('lk-doc-expanded');expand.textContent=full?'❐':'□';const label=full?'Réduire la fenêtre':'Agrandir la fenêtre';expand.title=label;expand.setAttribute('aria-label',label);expand.setAttribute('aria-pressed',String(full));};
+  printButton.onclick=()=>api.print();
+  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+  dialog.addEventListener('close',close);
+  try{dialog.showModal();}catch{close();alert('Aperçu indisponible dans ce navigateur.');return null;}
+  latest=api;
+  const check=()=>{if(!valid())close();};
+  observer=new MutationObserver(check);observer.observe(document.body,{attributes:true,attributeFilter:['data-access-role']});if(page)observer.observe(page,{attributes:true,attributeFilter:['class']});
+  watch=setInterval(check,400);
+  exit.focus({preventScroll:true});
+  return api;
+ };
+})();
+</script>
 </body></html>
