@@ -3200,7 +3200,7 @@ const staff=()=>['responsable','educatrice'].includes(roleAccess);
 const context=()=>sb&&chatUser?.id&&(staff()||roleAccess==='parent')?chatUser.id+':'+roleAccess:'';
 function msg(t,ok=false,pending=false){notice.hidden=!t;notice.textContent=t;notice.dataset.state=pending?'pending':ok?'ok':'error';}
 function node(tag,t){const x=document.createElement(tag);x.textContent=t;return x;}
-let activeMealPanel=null,mealDetailId='',mealHistoryState=null,lastMealPaint='',mealTrash=new Set(),mealTrashReady=false,mealTrashBusy=false,mealTrashRevision=0,editingMeal=null;
+let activeMealPanel=null,mealDetailId='',mealHistoryState=null,lastMealPaint='',mealTrash=new Set(),mealPermanent=new Set(),mealTrashReady=false,mealTrashBusy=false,mealTrashRevision=0,editingMeal=null;
 const mealMoment=$('alimentMoment');
 const cancelEdit=node('button','Annuler la modification');cancelEdit.type='button';cancelEdit.className='action secondary';cancelEdit.hidden=true;mealSubmit.after(cancelEdit);
 function endMealEdit(reset=false){
@@ -3226,18 +3226,24 @@ function mealButton(icon,label,callback,pressed){
 const eventKey=r=>String(r.evenement_id);
 async function changeMealTrash(r,remove){
  if(!mealTrashReady||mealTrashBusy||!context())return;
- if(remove&&!confirm('Placer ce repas dans votre corbeille personnelle ? Le repas original et les confirmations restent conservés.'))return;
- const k=context(),id=chatUser.id,event=eventKey(r);mealTrashBusy=true;mealTrashRevision++;
- renderMealHistory(true);
+ const permanent=remove==='permanent',event=eventKey(r),k=context(),id=chatUser.id;
+ if(mealPermanent.has(event))return;
+ if(permanent&&!mealTrash.has(event))return;
+ if(permanent){
+  if(!staff()&&!mealHistoryState?.reads.some(x=>String(x.evenement_id)===event&&x.utilisateur_id===id&&x.confirme_le)){alert('Restaurez le repas et confirmez sa lecture avant de le retirer définitivement de votre espace.');return;}
+  if(!confirm('Supprimer définitivement ce repas de votre espace ? Vous ne pourrez plus le restaurer depuis LOGIKIDS. Le repas original et les confirmations restent conservés pour les autres utilisateurs autorisés.'))return;
+ }else if(remove&&!confirm('Placer ce repas dans votre corbeille personnelle ? Le repas original et les confirmations restent conservés.'))return;
+ mealTrashBusy=true;mealTrashRevision++;renderMealHistory(true);
  try{
   const table=()=>sb.from('lk_repas_corbeille_personnelle'),match=q=>q.eq('utilisateur_id',id).eq('evenement_id',event);
-  const z=await chatTimeout(remove?table().insert({utilisateur_id:id,evenement_id:event}):match(table().delete()));
+  const z=await chatTimeout(permanent?match(table().update({masque_definitivement:true})):remove?table().insert({utilisateur_id:id,evenement_id:event}):match(table().delete()));
   if(z.error)throw z.error;
-  const v=await chatTimeout(match(table().select('evenement_id')).maybeSingle());
-  if(v.error||Boolean(v.data)!==remove)throw Error('État non confirmé');
+  const v=await chatTimeout(match(table().select('evenement_id,masque_definitivement')).maybeSingle());
+  if(v.error||(permanent?v.data?.masque_definitivement!==true:remove?!v.data||v.data.masque_definitivement===true:!!v.data))throw Error('État non confirmé');
   if(k!==context())return;
-  if(remove)mealTrash.add(event);else mealTrash.delete(event);
-  mealDetailId='';lkToast(remove?'Repas placé dans votre corbeille.':'Repas restauré.',true);
+  if(permanent){mealTrash.add(event);mealPermanent.add(event);}
+  else if(remove)mealTrash.add(event);else mealTrash.delete(event);
+  mealDetailId='';lkToast(permanent?'Repas retiré définitivement de votre espace.':remove?'Repas placé dans votre corbeille.':'Repas restauré.',true);
  }catch(e){if(k===context())lkToast('Action non enregistrée. '+(e.message||''),false);}
  finally{if(k===context()){mealTrashRevision++;mealTrashBusy=false;renderMealHistory(true);}}
 }
@@ -3247,7 +3253,7 @@ function paint(reads,links=[],names=new Map(),linksError=false){
 function renderMealHistory(force=false){
  if(!mealHistoryState||!context())return;
  const {reads,links,names,linksError}=mealHistoryState,isStaff=staff(),root=isStaff?list:parentBox,day=mealToday();
- const stamp=JSON.stringify([context(),day,rows,children,reads,links,[...names],linksError,ready,[...mealTrash].sort(),mealTrashReady,mealTrashBusy]);
+ const stamp=JSON.stringify([context(),day,rows,children,reads,links,[...names],linksError,ready,[...mealTrash].sort(),[...mealPermanent].sort(),mealTrashReady,mealTrashBusy]);
  if(!force&&stamp===lastMealPaint)return;lastMealPaint=stamp;
  root.replaceChildren();root.classList.add('lk-meal-compact');
  if(!isStaff)root.append(node('h3','🍎 Repas de mon enfant'));
@@ -3275,7 +3281,14 @@ function renderMealHistory(force=false){
   const title=node('span',Object.keys(moments).find(k=>moments[k]===r.repas)||r.repas);title.className='lk-meal-entry-name';line.append(title);
   const actions=node('div','');actions.className='lk-meal-entry-actions';const expanded=mealDetailId===eventKey(r);
   actions.append(mealButton('👁','Consulter le repas',()=>{mealDetailId=expanded?'':eventKey(r);renderMealHistory(true);},expanded));
-  if(isStaff&&!deleted){const edit=mealButton('✏️','Modifier le repas',()=>editMeal(r));edit.disabled=!ready||!mealEligible(children.find(c=>c.id===r.enfant_id),r.jour);if(edit.disabled)edit.title='Dossier non admissible en modification';actions.append(edit);}
+  if(isStaff&&!deleted){
+   const c=children.find(c=>c.id===r.enfant_id);
+   if(ready&&mealEligible(c,r.jour))actions.append(mealButton('✏️','Modifier le repas',()=>editMeal(r)));
+   else{
+    const reason=!ready?'Les renseignements du dossier ne sont pas disponibles.':!c?'Dossier enfant indisponible.':!eligibleGarderies.has(c.garderie_id)?'Vous ne disposez pas des permissions de cette garderie.':!['accepte','actif'].includes(c.statut_inscription)?'L’inscription n’est pas acceptée ou active.':!c.date_entree?'La date d’entrée manque au dossier.':c.date_entree>r.jour?'Ce repas précède la date d’entrée enregistrée ('+c.date_entree+').':(c.date_depart&&c.date_depart<=r.jour)||(c.date_sortie&&c.date_sortie<=r.jour)?'Le repas est daté après la fin de l’accueil.':'Ce dossier ne permet pas la modification pour cette date.';
+    actions.append(mealButton('🔒','Modification indisponible : '+reason,()=>alert('Repas conservé en lecture seule.\n'+reason)));
+   }
+  }
   if(!isStaff&&!deleted){
    const b=mealButton(confirmed?'✓':own?'Confirmer':'Lire',confirmed?'Lecture confirmée':own?'Je confirme avoir lu':'Marquer comme consulté',async()=>{
     const k=context();b.disabled=true;
@@ -3284,6 +3297,7 @@ function renderMealHistory(force=false){
    });b.disabled=confirmed;actions.append(b);
   }
   const trash=mealButton(deleted?'↩':'🗑️',deleted?'Restaurer le repas':'Placer dans ma corbeille personnelle',()=>void changeMealTrash(r,!deleted));trash.disabled=!mealTrashReady||mealTrashBusy;actions.append(trash);
+  if(deleted){const permanent=mealButton('🗑️','Supprimer définitivement de mon espace',()=>void changeMealTrash(r,'permanent'));permanent.classList.add('lk-meal-permanent');permanent.disabled=!mealTrashReady||mealTrashBusy;actions.append(permanent);}
   line.append(actions);wrap.append(line);if(expanded)wrap.append(actionDetail(r,rr));return wrap;
  }
  for(const child of allowedChildren){
@@ -3323,7 +3337,7 @@ function renderMealHistory(force=false){
    if(filtered.length)for(const r of filtered)panel.append(mealLine(r));
    else {const empty=node('p','Aucun repas pour cette journée.');empty.className='muted';panel.append(empty);}
    if(openArchive){
-    const trashRows=all.filter(r=>r.jour===chosen&&mealTrash.has(eventKey(r)));
+    const trashRows=all.filter(r=>r.jour===chosen&&mealTrash.has(eventKey(r))&&!mealPermanent.has(eventKey(r)));
     if(trashRows.length){const heading=node('p','Corbeille personnelle ('+trashRows.length+')');heading.className='lk-meal-trash-title';panel.append(heading);for(const r of trashRows)panel.append(mealLine(r,true));}
    }
    row.append(panel);
@@ -3336,7 +3350,7 @@ function renderMealHistory(force=false){
 async function refresh(){
  const k=context();
  if(k!==key){
-  clearMealAllergy();key=k;seq++;busy=false;submitting=false;ready=false;eligibleGarderies.clear();rows=[];children=[];activeMealPanel=null;mealDetailId='';mealHistoryState=null;lastMealPaint='';mealTrash.clear();mealTrashReady=false;mealTrashBusy=false;mealTrashRevision++;endMealEdit();parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();availability.textContent='';msg('');f.reset();mealDate.value=mealToday();alimentsSelectionnes.clear();dessinerCasesAliments();syncMealSubmit();
+  clearMealAllergy();key=k;seq++;busy=false;submitting=false;ready=false;eligibleGarderies.clear();rows=[];children=[];activeMealPanel=null;mealDetailId='';mealHistoryState=null;lastMealPaint='';mealTrash.clear();mealPermanent.clear();mealTrashReady=false;mealTrashBusy=false;mealTrashRevision++;endMealEdit();parentBox.replaceChildren();list.replaceChildren();sel.replaceChildren();availability.textContent='';msg('');f.reset();mealDate.value=mealToday();alimentsSelectionnes.clear();dessinerCasesAliments();syncMealSubmit();
  }
  parentBox.hidden=roleAccess!=='parent';
  if(!k||busy)return;busy=true;const n=++seq;
@@ -3364,9 +3378,9 @@ async function refresh(){
   }
   const revision=mealTrashRevision;
   let trash=null;
-  try{trash=await chatTimeout(sb.from('lk_repas_corbeille_personnelle').select('evenement_id').eq('utilisateur_id',userId));}catch{}
+  try{trash=await chatTimeout(sb.from('lk_repas_corbeille_personnelle').select('evenement_id,masque_definitivement').eq('utilisateur_id',userId));}catch{}
   if(n!==seq||k!==context())return;
-  if(revision===mealTrashRevision&&!mealTrashBusy){mealTrashReady=!!trash&&!trash.error;mealTrash=new Set(mealTrashReady?(trash.data||[]).map(x=>String(x.evenement_id)):[]);}
+  if(revision===mealTrashRevision&&!mealTrashBusy){mealTrashReady=!!trash&&!trash.error;if(mealTrashReady){mealTrash=new Set((trash.data||[]).map(x=>String(x.evenement_id)));mealPermanent=new Set((trash.data||[]).filter(x=>x.masque_definitivement===true).map(x=>String(x.evenement_id)));}}
   paint(l.data||[],links,names,linksError);
  }catch(e){if(k===context()&&n===seq){ready=false;eligibleGarderies.clear();clearMealAllergy();if(staff())syncMealChoices();else parentBox.replaceChildren(node('p','Repas indisponibles.'));}}
  finally{if(n===seq)busy=false;}
@@ -5666,6 +5680,7 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses>.lk-module-tabs{
 .lk-meal-icon{font:inherit;font-size:13px;font-weight:700;line-height:1.15;min-height:35px;min-width:35px;padding:5px 8px;border:1px solid #bdcde1;border-radius:8px;background:#f4f7fc;color:#173a6e;cursor:pointer;margin:0}
 .lk-meal-icon[aria-expanded=true]{background:#173a6e;color:white;box-shadow:0 2px 0 #c99b42}
 .lk-meal-icon:disabled{opacity:.45;cursor:default}
+.lk-meal-permanent{background:#fce9e9;border-color:#d79a9a;color:#9d2424}
 .lk-meal-count{min-width:76px}
 .lk-meal-child-panel{background:#f8fafc;border:1px solid #dce4ed;padding:5px 8px;margin:2px 4px 5px;border-radius:8px}
 .lk-meal-date-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
