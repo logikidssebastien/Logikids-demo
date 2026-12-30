@@ -616,7 +616,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <input type="hidden" id="presenceEditId" name="id">
 <label for="presenceEditDateTime">Date et heure exactes</label><input type="datetime-local" id="presenceEditDateTime" name="horodate" required>
 <label for="presenceEditStatut">Statut du pointage</label><select id="presenceEditStatut" name="statut" required><option value="present">🟢 Arrivée (présent)</option><option value="parti">🔴 Départ (parti)</option><option value="non_arrive">⚪ Non arrivé</option></select>
-<label for="presenceEditRaison">Raison de la correction</label><textarea id="presenceEditRaison" name="raison" maxlength="250" required placeholder="Ex. : Arrivée notée avec 10 minutes de retard"></textarea>
+<label for="presenceEditRaison">Motif de correction (facultatif)</label><textarea id="presenceEditRaison" name="raison" maxlength="250" placeholder="Ex. : Arrivée notée avec 10 minutes de retard"></textarea>
 <div class="presence-btns"><button type="submit" class="action">Enregistrer la correction</button><button type="button" id="presenceEditCancel" class="action secondary">Annuler</button></div>
 </form></div></div>
 </section>
@@ -1794,9 +1794,8 @@ $('presenceEditForm').addEventListener('submit',e=>{
  e.preventDefault();
  const v=get(e.currentTarget),h=presence.historique.find(x=>String(x.id)===String(v.id)&&!x.annule);
  if(!h||!Object.hasOwn(presenceStatuts,v.statut))return;
- const raison=String(v.raison||'').trim();
+ const raison=String(v.raison||'').trim()||'Motif non renseigné';
  const d=new Date(String(v.horodate||''));
- if(raison.length<3){alert('Indique une raison pour conserver une trace de la correction.');return;}
  if(!Number.isFinite(d.getTime())){alert('Indique une date et une heure valides.');return;}
  const newJour=presenceFormatLocal(d.toISOString()).slice(0,10);
  const nouveau=d.toISOString(),ancienJour=h.jour;
@@ -2819,11 +2818,11 @@ const lkPresence=(()=>{
   for(const x of a)detail.append(el('p','Absence ('+x.periode+') : '+x.motif));
  if(roleAccess==='responsable'&&p?.arrivee){
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='✎ Corriger les heures et consulter l’historique';details.append(summary);
- const f=document.createElement('form');f.innerHTML='<label>Arrivée</label><input type="time" name="arrivee" required><label>Départ (facultatif)</label><input type="time" name="depart"><label>Motif de correction</label><input name="motif" required maxlength="500"><button class="action" type="submit">Enregistrer la correction</button>';
+ const f=document.createElement('form');f.innerHTML='<label>Arrivée</label><input type="time" name="arrivee" required><label>Départ (facultatif)</label><input type="time" name="depart"><label>Motif de correction (facultatif)</label><input name="motif" maxlength="500"><button class="action" type="submit">Enregistrer la correction</button>';
  const clock=v=>v?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):'';
  f.elements.arrivee.value=clock(p.arrivee);f.elements.depart.value=clock(p.depart);
  const stamp=t=>{if(!t)return null;const target=day+'T'+t+':00';const base=Date.parse(target+'Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(clock(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
- f.addEventListener('submit',e=>{e.preventDefault();if(!confirm('Confirmer la correction des heures ?'))return;void write(async()=>{const r=await sb.rpc('logikids_corriger_presence',{p_id:p.id,p_arrivee:stamp(f.elements.arrivee.value),p_depart:stamp(f.elements.depart.value),p_motif:f.elements.motif.value.trim()});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(f);
+ f.addEventListener('submit',e=>{e.preventDefault();if(!confirm('Confirmer la correction des heures ?'))return;void write(async()=>{const r=await sb.rpc('logikids_corriger_presence',{p_id:p.id,p_arrivee:stamp(f.elements.arrivee.value),p_depart:stamp(f.elements.depart.value),p_motif:f.elements.motif.value.trim()||'Motif non renseigné'});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(f);
  const history=document.createElement('div');details.append(history);details.addEventListener('toggle',async()=>{if(!details.open)return;history.textContent='Chargement de l’historique…';const r=await sb.from('logikids_presence_historique').select('modifie_le,ancienne_arrivee,ancien_depart,nouvelle_arrivee,nouveau_depart,motif,modifie_par').eq('presence_id',p.id).order('modifie_le',{ascending:false});if(ctx!==context()||!details.isConnected)return;history.replaceChildren();if(r.error){history.textContent='Historique indisponible : '+r.error.message;return;}if(!r.data.length)history.textContent='Aucune correction.';for(const h of r.data){const line=document.createElement('p');line.textContent=new Date(h.modifie_le).toLocaleString('fr-CA',{timeZone:'America/Toronto'})+' — '+fmt(h.ancienne_arrivee)+' / '+fmt(h.ancien_depart)+' → '+fmt(h.nouvelle_arrivee)+' / '+fmt(h.nouveau_depart)+' — '+h.motif+' — Compte : '+h.modifie_par;history.append(line);}});detail.append(details);}
 
  function buildAbsence(){ const form=document.createElement('form');form.innerHTML='<label>Période</label><select name="periode"><option value="journee">Journée</option><option value="am">Avant-midi</option><option value="pm">Après-midi</option></select><label>Motif</label><input name="motif" required maxlength="500"><button class="action secondary" type="submit">Déclarer une absence</button>';form.addEventListener('submit',e=>{e.preventDefault();const v=get(form);if(!v.motif.trim())return;void write(()=>sb.from('logikids_absences_secure').insert({...payload,periode:v.periode,motif:v.motif.trim()}).select('id').single(),ctx,day);});form.hidden=true;detail.append(form);return form;
@@ -2917,10 +2916,10 @@ function showDay(day){
  const r=entries[0];info.textContent='Arrivée : '+(tm(r.arrivee)||'—')+' · Départ : '+(tm(r.depart)||'—')+' · Total : '+duration(r.duree_minutes);selectedDayPanel.append(info);
  if(!r.arrivee)return;
  const correction=document.createElement('details');const summary=document.createElement('summary');summary.textContent='✎ Corriger les heures';correction.append(summary);
- const f=document.createElement('form');f.className='lk-bill-correction';f.innerHTML='<label>Arrivée<input type="time" name="arrivee" required></label><label>Départ<input type="time" name="depart"></label><label>Motif de correction<input name="motif" maxlength="500" required></label><button class="action" type="submit">Enregistrer la correction</button>';
+ const f=document.createElement('form');f.className='lk-bill-correction';f.innerHTML='<label>Arrivée<input type="time" name="arrivee" required></label><label>Départ<input type="time" name="depart"></label><label>Motif de correction (facultatif)<input name="motif" maxlength="500"></label><button class="action" type="submit">Enregistrer la correction</button>';
  f.elements.arrivee.value=tm(r.arrivee);f.elements.depart.value=tm(r.depart);
  const stamp=t=>{if(!t)return null;const base=Date.parse(day+'T'+t+':00Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(Number.isFinite(d.getTime())&&tm(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
- f.addEventListener('submit',async e=>{e.preventDefault();if(!current()||correctionBusy||!f.reportValidity())return;const reason=f.elements.motif.value.trim();if(!reason)return;let arrivee,depart;try{arrivee=stamp(f.elements.arrivee.value);depart=stamp(f.elements.depart.value);if(depart&&depart<arrivee)throw Error('Le départ précède l’arrivée.');}catch(err){lkToast(err.message,false);return;}if(!confirm('Enregistrer la correction ? Les factures déjà émises ne seront pas modifiées automatiquement.'))return;
+ f.addEventListener('submit',async e=>{e.preventDefault();if(!current()||correctionBusy||!f.reportValidity())return;const reason=f.elements.motif.value.trim()||'Motif non renseigné';let arrivee,depart;try{arrivee=stamp(f.elements.arrivee.value);depart=stamp(f.elements.depart.value);if(depart&&depart<arrivee)throw Error('Le départ précède l’arrivée.');}catch(err){lkToast(err.message,false);return;}if(!confirm('Enregistrer la correction ? Les factures déjà émises ne seront pas modifiées automatiquement.'))return;
  correctionBusy=true;const submit=f.querySelector('[type="submit"]');submit.disabled=true;
  try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==k||!current())throw Error('Session modifiée');const result=await sb.rpc('logikids_corriger_presence',{p_id:r.id,p_arrivee:arrivee,p_depart:depart,p_motif:reason});if(result.error||!result.data)throw result.error||Error('Correction non confirmée');if(current()){lkToast('Correction enregistrée',true);void calculate();}}
  catch(err){if(current())lkToast('Correction non confirmée : '+err.message,false);}finally{correctionBusy=false;submit.disabled=false;}
