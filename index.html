@@ -3273,6 +3273,18 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   }catch(e){if(current(k,n))lkToast('Lecture non confirmée. Réessayez.',false);}
   finally{if(current(k,n)){contractAckBusy.delete(id);paint();}}
  }
+ window.lkMarkContractViewed=async function(id){
+  if(roleAccess!=='responsable'||!chatUser?.id||!sb)return;
+  const k=ctx(),n=epoch,u=chatUser.id;
+  // Consultation confirmée uniquement après l'ouverture d'un contrat signé.
+  try{
+   const r=await chatTimeout(sb.from('lk_signatures_lues').insert({contrat_id:id}));
+   if(!current(k,n)||chatUser?.id!==u)return;
+   if(r.error&&r.error.code!=='23505')throw r.error;
+   contractReads.add(id);paint();
+   void refresh();
+  }catch(e){if(current(k,n))lkToast('Lecture du contrat non confirmée. Réessayez.',false);}
+ };
  function paintContracts(){
   element('h3','Contrats',panel);
   const pending=pendingContracts();
@@ -3281,7 +3293,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   for(const r of pending){
    const group=element('div','',panel);group.style.cssText='border-top:1px solid #dbe4ef;padding:8px 0';
    element('p',(roleAccess==='parent'?'À signer — ':'Signé par le parent — ')+(r.document?.nom_enfant||'Enfant'),group);
-   if(roleAccess==='responsable'){const b=option('Marquer comme lu',()=>void acknowledgeContract(r.contrat_id),group);b.disabled=contractAckBusy.has(r.contrat_id);}
+   if(roleAccess==='responsable')option('Consulter le contrat signé',openContractNotifications,group);
   }
  }
  async function refreshContracts(k,n,id){
@@ -3292,7 +3304,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
     parent?Promise.resolve([]):allPages(()=>sb.from('lk_signatures_lues').select('contrat_id').eq('utilisateur_id',id).order('contrat_id'),k,n)
    ]);
    if(!current(k,n))return;
-   contractRows=result[0];contractReads=new Set(result[1].map(x=>x.contrat_id));contractError=false;
+   contractRows=result[0];contractReads=new Set([...contractReads,...result[1].map(x=>x.contrat_id)]);contractError=false;
   }catch(e){if(current(k,n)){contractError=true;}}
  }
  function sync(){
@@ -5342,7 +5354,7 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
   el(root,'h3','Signatures');el(root,'p','Direction : '+(s?.direction_nom||'À signer')+' · '+date(s?.direction_le));el(root,'p','Parent : '+(s?.parent_nom||'À signer')+' · '+date(s?.parent_le));if(s)el(root,'p',s.consentement);
   el(root,'p','Prototype — données fictives seulement. Aucune facture ni aucun paiement n’est déclenché.');
  }
- function preview(s){const u=chatUser?.id,p=document.querySelector('.page.active');const docpop=window.lkDocumentPreview('Contrat — '+s.document.nom_enfant,()=>chatUser?.id===u&&p?.classList.contains('active'));if(!docpop)return;const doc=docpop.document;el(doc.head,'style','body{font:15px Arial;color:#173a6e;margin:22px}table{width:100%;border-collapse:collapse}td{padding:7px;border-bottom:1px solid #d6dfea;vertical-align:top}td:first-child{font-weight:bold}h1{border-bottom:2px solid #c99b42}');el(doc.body,'h1','LOGIKIDS — Contrat '+(s.parent_le?'signé':'en attente de signature'));content(doc.body,s.document,s);docpop.ready();}
+ function preview(s){const u=chatUser?.id,p=document.querySelector('.page.active');const docpop=window.lkDocumentPreview('Contrat — '+s.document.nom_enfant,()=>chatUser?.id===u&&p?.classList.contains('active'));if(!docpop)return;const doc=docpop.document;el(doc.head,'style','body{font:15px Arial;color:#173a6e;margin:22px}table{width:100%;border-collapse:collapse}td{padding:7px;border-bottom:1px solid #d6dfea;vertical-align:top}td:first-child{font-weight:bold}h1{border-bottom:2px solid #c99b42}');el(doc.body,'h1','LOGIKIDS — Contrat '+(s.parent_le?'signé':'en attente de signature'));content(doc.body,s.document,s);docpop.ready();if(roleAccess==='responsable'&&s.parent_le)void window.lkMarkContractViewed?.(s.contrat_id);}
  window.lkSignaturePreview=preview;
  async function modal(d,s,context,done){
   if(document.getElementById('lkSignatureDialog'))return;
