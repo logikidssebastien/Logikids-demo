@@ -4088,6 +4088,75 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001F\u007F]/g,' ').trim().slice(0,n);
 
  let epoch=0, key='', target=null, snapshot=null, busy=false, saving=false, wasVisible=false;
+ // Onglets du journal connecté. Les écritures conservent le RPC et les vérifications existants.
+ const tabsBar=document.createElement('div');tabsBar.className='lk-module-tabs lk-journal-staff-tabs';tabsBar.setAttribute('role','group');tabsBar.setAttribute('aria-label','Sections du journal');form.before(tabsBar);
+ const follow=document.createElement('div');follow.id='lkStaffJournalFollow';follow.hidden=true;form.after(follow);
+ const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;if(cls)e.className=cls;return e;};
+ const action=(t,label,fn)=>{const b=node('button',t,'lk-meal-icon');b.type='button';b.title=label;b.setAttribute('aria-label',label);b.onclick=fn;return b;};
+ const selection=document.createElement('div');selection.className='lk-journal-selection';form.prepend(selection);
+ for(const [control,cls] of [[daycare,'lk-journal-garden'],[sel,'lk-journal-child-choice'],[date,'lk-journal-date-choice']]){
+  const label=control.previousElementSibling,box=node('div','',cls);box.append(label,control);selection.append(box);
+ }
+ let tab='write',historyDate='',historyChild='',followSeq=0,followReady=false,followRows=[],staffChildren=[],verifiedGarden='',followDetail='',followStamp='',followError='',followDay='';
+ const priorDay=()=>{const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);};
+ const tabs=[['write','✏️','Journal du jour'],['follow','📋','Suivi des journaux'],['history','📁','Historique']];
+ for(const [id,icon,label] of tabs){const b=node('button','','lk-module-tab');b.type='button';b.dataset.tab=id;b.append(node('span',icon),node('span',label));b.onclick=()=>selectTab(id);tabsBar.append(b);}
+ function selectTab(id){
+  if(saving)return;
+  tab=id;card.dataset.lkStaffJournalTab=tab;follow.hidden=tab==='write';
+  tabsBar.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===id)));
+  if(id!=='write'){if(!historyDate)historyDate=priorDay();followDetail='';renderFollow();void refreshFollow();}
+ }
+ function journalMeaningful(r){const v=r?.contenu_parent||{};return ['sieste','activites','humeur','note_parent'].some(k=>Array.isArray(v[k])?v[k].length>0:v[k]!=null&&String(v[k]).trim()!=='');}
+ function clearFollow(){followSeq++;followReady=false;followRows=[];staffChildren=[];verifiedGarden='';followDetail='';followStamp='';followError='';follow.replaceChildren();}
+ function renderFollow(){
+  follow.replaceChildren();if(!staff()||tab==='write')return;
+  const gid=daycare.value,chosen=tab==='follow'?today():historyDate||priorDay();
+  const header=node('div','','lk-meal-compact-head');header.append(node('strong',tab==='follow'?'Journaux d’aujourd’hui':'Journaux archivés'));
+  if(tab==='history'){
+   const picker=node('input');picker.type='date';picker.max=priorDay();picker.value=chosen;picker.setAttribute('aria-label','Date de l’historique');picker.onchange=()=>{if(picker.value&&picker.value<=priorDay()){historyDate=picker.value;followDetail='';followReady=false;renderFollow();void refreshFollow();}};header.append(picker);
+  }else header.append(node('span',chosen));
+  header.append(action('🔄','Actualiser le suivi',()=>void refreshFollow()));follow.append(header);
+  if(historyChild&&tab==='history'){const child=staffChildren.find(c=>String(c.id)===historyChild);const filter=node('div','','lk-journal-filter');filter.append(node('span',child?.prenom||'Dossier sélectionné'),action('✕','Afficher tous les enfants',()=>{historyChild='';renderFollow();}));follow.append(filter);}
+  if(!gid||verifiedGarden!==gid){follow.append(node('p','Choisissez une garderie autorisée.','muted'));return;}
+  if(followError){follow.append(node('p',followError,'muted'));return;}
+  if(!followReady||followStamp!==gid+'|'+chosen){follow.append(node('p','Chargement des journaux…','muted'));return;}
+  let children=staffChildren.filter(c=>tab==='follow'?eligible(c,chosen)||followRows.some(r=>r.enfant_id===c.id):followRows.some(r=>r.enfant_id===c.id));
+  if(tab==='history'&&historyChild)children=children.filter(c=>String(c.id)===historyChild);
+  if(!children.length){follow.append(node('p',tab==='history'?'Aucun journal publié pour cette journée.':'Aucun enfant admissible aujourd’hui.','muted'));return;}
+  for(const child of children){
+   const cid=String(child.id),row=followRows.find(r=>String(r.enfant_id)===cid),published=journalMeaningful(row),item=node('div','','lk-meal-child'),line=node('div','','lk-journal-follow-row');
+   const title=node('strong',child.prenom||'Enfant'),state=node('span',published?'Publié':row?.contenu_parent?.repas?'Repas seulement':'À compléter','lk-journal-follow-state '+(published?'done':'pending'));
+   const buttons=node('div','','lk-meal-entry-actions');line.append(title,state,buttons);item.append(line);follow.append(item);
+   if(row){
+    const view=action('👁','Voir le journal',()=>{followDetail=followDetail===cid?'':cid;renderFollow();});view.setAttribute('aria-expanded',String(followDetail===cid));buttons.append(view);
+   }
+   if(eligible(child,chosen)){buttons.append(action('✏️',published?'Modifier le journal':'Compléter le journal',()=>{
+    if(saving)return;if(snapshot&&Object.keys(changes()).length&&!confirm('Abandonner les modifications non enregistrées ?'))return;
+    selectTab('write');date.value=chosen;epoch++;busy=false;clearFields();void refresh(child.id,gid);
+   }));}
+   if(tab==='follow')buttons.append(action('📁','Historique de '+(child.prenom||'l’enfant'),async()=>{
+    historyChild=cid;historyDate=priorDay();selectTab('history');
+    const k=context(),n=++followSeq;
+    try{const z=await chatTimeout(sb.from('logikids_journaux_partages').select('jour').eq('garderie_id',gid).eq('enfant_id',child.id).eq('publie',true).lt('jour',today()).order('jour',{ascending:false}).limit(1),12);if(n!==followSeq||k!==context()||tab!=='history'||historyChild!==cid||daycare.value!==gid)return;if(!z.error&&z.data?.[0]?.jour)historyDate=z.data[0].jour;}catch{}finally{if(n===followSeq&&k===context()&&tab==='history'){renderFollow();void refreshFollow();}}
+   }));
+   if(row&&followDetail===cid){const detail=node('div','','lk-meal-compact-detail');for(const [label,field] of [['Repas','repas'],['Sieste','sieste'],['Activités','activites'],['Humeur','humeur'],['Note au parent','note_parent']]){const v=row.contenu_parent?.[field];if(v!=null&&v!==''&&(!Array.isArray(v)||v.length))detail.append(node('p',label+' : '+(Array.isArray(v)?v.join(', '):String(v))));}item.append(detail);}
+  }
+ }
+ async function refreshFollow(){
+  if(tab==='write'||!staff()||!visible())return;
+  const gid=daycare.value,chosen=tab==='follow'?today():historyDate||priorDay(),k=context(),n=++followSeq;
+  if(!gid||gid!==verifiedGarden){renderFollow();return;}
+  followError='';if(followStamp!==gid+'|'+chosen)followReady=false;renderFollow();
+  try{
+   const res=await chatTimeout(sb.from('logikids_journaux_partages').select('id,enfant_id,garderie_id,jour,publie,contenu_parent').eq('garderie_id',gid).eq('jour',chosen).eq('publie',true).order('id'),12);
+   if(n!==followSeq||k!==context()||gid!==daycare.value||!visible()||tab==='write')return;
+   if(res.error)throw res.error;
+   const ids=new Set(staffChildren.map(c=>String(c.id)));followRows=(res.data||[]).filter(r=>r.garderie_id===gid&&r.jour===chosen&&ids.has(String(r.enfant_id)));followStamp=gid+'|'+chosen;followReady=true;renderFollow();
+  }catch{if(n===followSeq&&k===context()&&visible()){followError='Journaux indisponibles. Actualisez pour réessayer.';followReady=false;renderFollow();}}
+ }
+ selectTab('write');
+
  function message(t,ok=false,pending=false){status.hidden=!t;status.textContent=t;status.dataset.state=pending?'pending':ok?'ok':'error';}
  function clearFields(){
   snapshot=null;fields.disabled=true;submit.disabled=true;confirmation.checked=false;
@@ -4101,7 +4170,7 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  function current(k,n){return k===key&&k===context()&&epoch===n&&visible();}
  function syncSubmit(){submit.disabled=saving||busy||!snapshot||!confirmation.checked;}
  function reset(){
-  epoch++;target=null;busy=false;saving=false;clearFields();daycare.replaceChildren(new Option('Choisir une garderie',''));daycare.disabled=true;sel.replaceChildren(new Option('Choisir un enfant',''));sel.disabled=true;
+  epoch++;target=null;busy=false;saving=false;clearFollow();historyDate='';historyChild='';selectTab('write');clearFields();daycare.replaceChildren(new Option('Choisir une garderie',''));daycare.disabled=true;sel.replaceChildren(new Option('Choisir un enfant',''));sel.disabled=true;
   date.value=today();date.max=today();date.disabled=false;reload.disabled=false;
   repas.textContent='Sélectionnez votre garderie, un enfant et une date.';message('');
  }
@@ -4123,7 +4192,7 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
  }
  async function refresh(preferred=sel.value, preferredGarden=daycare.value){
   const k=context();if(!k||!visible()||saving||busy)return;
-  const n=++epoch;busy=true;target=null;clearFields();repas.textContent='Lecture du journal sécurisé…';message('',false,true);reload.disabled=true;sel.disabled=true;daycare.disabled=true;
+  const n=++epoch;busy=true;target=null;clearFollow();clearFields();repas.textContent='Lecture du journal sécurisé…';message('',false,true);reload.disabled=true;sel.disabled=true;daycare.disabled=true;
   try{
    const account=chatUser.id;
    const [memberships,activeMemberships]=await Promise.all([
@@ -4150,7 +4219,7 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
    const children=await chatTimeout(sb.from('logikids_enfants_secure').select('id,prenom,garderie_id,statut_inscription,date_entree,date_depart,date_sortie').eq('garderie_id',gid).order('prenom'),12);
    if(!current(k,n))return;
    if(children.error)throw Error('Dossiers de la garderie indisponibles.');
-   const d=date.value,candidates=(children.data||[]).filter(c=>c.garderie_id===gid&&eligible(c,d));
+   const d=date.value;staffChildren=(children.data||[]).filter(c=>c.garderie_id===gid);verifiedGarden=gid;const candidates=staffChildren.filter(c=>eligible(c,d));
    sel.replaceChildren(new Option('Choisir un enfant',''),...candidates.map(c=>new Option(candidates.filter(x=>x.prenom===c.prenom).length>1?c.prenom+' ('+c.id.slice(0,8)+')':c.prenom,c.id)));
    if(candidates.some(c=>c.id===preferred))sel.value=preferred;
    else if(candidates.length===1)sel.value=candidates[0].id;
@@ -4172,11 +4241,11 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
    snapshot={id:row?.id||null,enfant:target.id,garderie:gid,jour:d,fields:readForm(),repas:contenu.repas??null};
    fields.disabled=false;
   }catch(e){if(current(k,n)){clearFields();repas.textContent='Journal non confirmé.';message(e.message||'Lecture indisponible.');}}
-  finally{if(current(k,n)){busy=false;reload.disabled=false;syncSubmit();}}
+  finally{if(current(k,n)){busy=false;reload.disabled=false;syncSubmit();if(tab!=='write')void refreshFollow();}}
  }
  form.addEventListener('input',e=>{if(e.target!==confirmation){confirmation.checked=false;message('');}syncSubmit();});
  function changeSelection(){epoch++;busy=false;const preferred=sel.value;clearFields();void refresh(preferred,daycare.value);}
- daycare.addEventListener('change',()=>{epoch++;busy=false;clearFields();sel.replaceChildren(new Option('Choisir un enfant',''));void refresh('',daycare.value);});
+ daycare.addEventListener('change',()=>{epoch++;busy=false;clearFollow();clearFields();historyChild='';sel.replaceChildren(new Option('Choisir un enfant',''));void refresh('',daycare.value);});
  date.addEventListener('change',changeSelection);
  sel.addEventListener('change',changeSelection);
  reload.addEventListener('click',()=>{void refresh();});
@@ -4219,6 +4288,7 @@ body[data-access-role="educatrice"] #journal > .card:not(#lkJournalConnecte){dis
   const k=context(),v=visible(),changed=k!==key;card.hidden=!k;
   if(changed||(!v&&wasVisible)){key=k;reset();}
   if(k&&v&&(changed||!wasVisible))void refresh();
+  if(k&&v&&tab==='follow'&&followDay!==today()){followDay=today();void refreshFollow();}
   wasVisible=v;
  }
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
@@ -5717,5 +5787,25 @@ body[data-access-role]:not([data-access-role="demo"]) #depenses>.lk-module-tabs{
 #journalFamille #etatJournalFamille:empty{display:none}
 #journalFamille .lk-module-tab{position:relative}
 #journalFamille .lk-module-tab .lk-journal-badge{flex:none}
+</style>
+<style>
+#lkJournalConnecte .lk-journal-staff-tabs{grid-template-columns:repeat(3,minmax(0,1fr));margin:4px 0 12px}
+#lkJournalConnecte .lk-journal-selection{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:10px;align-items:end}
+#lkJournalConnecte .lk-journal-selection select,#lkJournalConnecte .lk-journal-selection input{margin-bottom:0}
+#lkJournalConnecte .lk-journal-selection label{margin-top:0}
+#lkJournalConnecte[data-lk-staff-journal-tab=follow] .lk-journal-selection,#lkJournalConnecte[data-lk-staff-journal-tab=history] .lk-journal-selection{grid-template-columns:1fr}
+#lkJournalConnecte:not([data-lk-staff-journal-tab=write]) #lkJournalSecureForm>:not(.lk-journal-selection){display:none!important}
+#lkJournalConnecte:not([data-lk-staff-journal-tab=write]) .lk-journal-selection>:not(.lk-journal-garden){display:none!important}
+#lkStaffJournalFollow[hidden]{display:none!important}
+#lkStaffJournalFollow{margin-top:12px}
+#lkStaffJournalFollow .lk-meal-compact-head input{width:auto;min-height:34px;padding:4px 6px;margin:0}
+.lk-journal-follow-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;min-height:45px;padding:4px}
+.lk-journal-follow-state{display:inline-block;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.lk-journal-follow-state.done{color:#17633c;background:#e2f2e7}
+.lk-journal-follow-state.pending{color:#856014;background:#fff1cf}
+.lk-journal-filter{display:flex;gap:8px;align-items:center;margin:8px 0}
+#lkJournalConnecte .lk-journal-current{padding:8px 10px;margin:8px 0}
+#lkJournalConnecte .checks{gap:6px}
+@media(max-width:650px){#lkJournalConnecte .lk-journal-selection{grid-template-columns:1fr 1fr;gap:6px}#lkJournalConnecte .lk-journal-garden{grid-column:1/-1}.lk-journal-follow-row{gap:4px}.lk-journal-follow-state{font-size:11px;padding:3px 5px}}
 </style>
 </body></html>
