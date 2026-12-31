@@ -3760,45 +3760,78 @@ const lkCarte=(()=>{
  if(!current())return;
  status.textContent='Chargement des garderies publiées…';await loadPublic(current,true);if(!current())return;fullReady=true;reqStart();
  if(role==='responsable'&&chatUser){
- const panel=node('div','',privateList);panel.className='lk-private-summary';
- node('h3','Disponibilités privées — Direction',panel);
- const info=node('p','Lecture des données du serveur…',panel);const privateRows=node('div','',panel);
- async function loadPrivate(){const requested=date.value;try{
- const result=await chatTimeout(sb.rpc('lk_disponibilites_direction_date',{p_date:requested}));
- if(!current()||date.value!==requested)return;
- if(result.error)throw result.error;
- const rows=Array.isArray(result.data)?result.data:[];
- info.textContent=rows.length?'Disponibilités calculées par le serveur.':'Aucune disponibilité calculée accessible.';
- privateRows.replaceChildren();
- for(const r of rows){
- node('h4',String(r.nom_public||'Garderie'),privateRows);
- const valid=r.calcul_valide===true&&Number.isInteger(r.places_disponibles)&&r.places_disponibles>=0&&Number.isInteger(r.places_poupons)&&r.places_poupons>=0&&r.places_poupons<=r.places_disponibles;
- node('p','Places disponibles : '+(valid?r.places_disponibles:'Non confirmées'),privateRows);
- node('p','Dont places poupons : '+(valid?r.places_poupons:'Non confirmées'),privateRows);
+ const panel=node('div','',privateList);panel.className='lk-daycare-home';
+ node('h3','Situation de ma garderie',panel);
+ const info=node('p','Lecture des disponibilités…',panel);info.className='muted';info.setAttribute('role','status');
+ const settings=node('div','',panel);settings.className='lk-daycare-cards';
+ const msg=node('p','Chargement des établissements autorisés…',settings);msg.setAttribute('role','status');
+ const primary=node('div','',settings);
+ function disclosure(parent,label){const details=node('details','',parent);details.className='lk-daycare-disclosure';node('summary',label,details);const content=node('div','',details);content.className='lk-daycare-detail';return {details,content};}
+ const tests=disclosure(settings,'🧪 Établissements de test interne');tests.details.hidden=true;
+ const fallback=node('div','',settings);fallback.className='lk-daycare-fallback';const testFallback=node('div','',tests.content);
+ const views=new Map();let availability=[],availabilityError=false,settingsReady=false;
+ const integer=n=>Number.isInteger(n)&&n>=0;
+ function statsCard(parent,r,withSettings=true){
+ const box=node('article','',parent);box.className='lk-daycare-card';
+ const header=node('div','',box);header.className='lk-daycare-heading';node('h4',r.nom_public||'Garderie',header);
+ if(r.mode_demo===true)node('span','Mode démonstration',header);
+ const grid=node('div','',box);grid.className='lk-daycare-stats';
+ function metric(label,kind){const el=node('div','',grid);el.className='lk-daycare-stat '+kind;node('span',label,el);return node('strong','—',el);}
+ const cap=metric('Capacité autorisée',''),enfants=metric('Enfants inscrits',''),libres=metric('Places disponibles','free'),poupons=metric('Places pour poupons','infant');
+ const remark=node('p','Disponibilités non confirmées.',box);remark.className='lk-cap-note';
+ const v={r,box,cap,enfants,libres,poupons,remark,withSettings};return v;
  }
- }catch(e){if(!current()||date.value!==requested)return;privateRows.replaceChildren();info.textContent='Disponibilités privées indisponibles — actualisation automatique en attente.';}}
- await loadPrivate();if(!current())return;privatePoll=loadPrivate;
- node('p','Aucune commande de publication dans cet écran.',panel);
- const settings=node('div','',panel);settings.className='lk-private-summary';node('h3','Paramètres de capacité',settings);
- const msg=node('p','Chargement des paramètres…',settings);msg.setAttribute('role','status');
+ function update(v){
+ const r=v.r;const d=availability.find(x=>x.garderie_id===r.garderie_id);
+ const capacity=integer(r.capacite)?r.capacite:null;
+ const valid=r.mode_demo!==true&&!availabilityError&&d?.calcul_valide===true&&integer(d.places_disponibles)&&(capacity===null||d.places_disponibles<=capacity)&&integer(d.places_poupons)&&d.places_poupons<=d.places_disponibles;
+ v.cap.textContent=capacity??'—';v.enfants.textContent=valid&&capacity!==null?String(capacity-d.places_disponibles):'—';v.libres.textContent=valid?String(d.places_disponibles):'—';v.poupons.textContent=valid?String(d.places_poupons):'—';
+ v.remark.textContent=valid?'Disponibilités confirmées pour le '+today()+'.':r.mode_demo===true?'Mode démonstration : disponibilités réelles non confirmées.':availabilityError?'Disponibilités temporairement indisponibles.':'Disponibilités non confirmées par le serveur.';
+ }
+ function paintAvailability(){
+ for(const v of views.values())update(v);
+ fallback.replaceChildren();testFallback.replaceChildren();if(!settingsReady)return;
+ let internal=[...views.values()].some(v=>/test\s+interne/i.test(String(v.r.nom_public||'')));
+ for(const d of availability){if(!d.garderie_id||views.has(d.garderie_id))continue;const isInternal=/test\s+interne/i.test(String(d.nom_public||''));if(isInternal)internal=true;const v=statsCard(isInternal?testFallback:fallback,d,false);update(v);}tests.details.hidden=!internal;
+ }
+ async function loadPrivate(){const requested=today();try{
+ const result=await chatTimeout(sb.rpc('lk_disponibilites_direction_date',{p_date:requested}));
+ if(!current()||today()!==requested)return;if(result.error)throw result.error;
+ availability=Array.isArray(result.data)?result.data:[];availabilityError=false;
+ info.textContent='Disponibilités du '+requested;paintAvailability();
+ }catch(e){if(!current()||today()!==requested)return;availability=[];availabilityError=true;info.textContent='Disponibilités indisponibles — actualisation automatique en attente.';paintAvailability();}}
  async function capacitySettings(){try{
  const z=await chatTimeout(sb.from('logikids_carte_garderies').select('garderie_id,nom_public,capacite,capacite_poupons,mode_demo,calcul_automatique'));
- if(!current())return;if(z.error)throw z.error;msg.textContent=z.data?.length?'Capacité autorisée de votre établissement.':'Aucun établissement accessible.';
- for(const r of z.data||[]){const box=node('div','',settings);box.className='item';node('h4',r.nom_public||'Garderie',box);
- const form=node('form','',box);const label=node('label','Capacité totale ',form);const choice=node('select','',label);for(const [v,t] of [['6','6 places'],['9','9 places'],['custom','Personnalisée']]){const o=node('option',t,choice);o.value=v;}choice.value=[6,9].includes(r.capacite)?String(r.capacite):'custom';
- const customLabel=node('label','Nombre de places ',form);const cap=node('input','',customLabel);cap.type='number';cap.min='1';cap.step='1';cap.required=true;cap.value=r.capacite??'';customLabel.hidden=choice.value!=='custom';choice.onchange=()=>{customLabel.hidden=choice.value!=='custom';if(choice.value!=='custom')cap.value=choice.value;};
- const il=node('label','Maximum de poupons ',form);const infants=node('input','',il);infants.type='number';infants.min='0';infants.step='1';infants.required=true;infants.value=r.capacite_poupons??'';
- const save=node('button','Modifier la capacité',form);save.type='submit';const enabled=r.mode_demo===false&&r.calcul_automatique===true;save.disabled=!enabled;node('p',enabled?'Respectez la capacité autorisée de votre établissement.':'Modification réelle désactivée : démonstration ou calcul automatique non activé.',box);
- const occupancy=node('p','Occupation actuelle : non confirmée',box);const a=await chatTimeout(sb.rpc('lk_disponibilites_direction_date',{p_date:today()}));if(!current())return;const d=a.data?.find(x=>x.garderie_id===r.garderie_id&&x.calcul_valide===true);if(!a.error&&d&&Number.isInteger(d.places_disponibles)&&d.places_disponibles>=0&&d.places_disponibles<=r.capacite)occupancy.textContent=`Enfants inscrits : ${r.capacite-d.places_disponibles} · Places libres : ${d.places_disponibles} · Places poupons libres : ${d.places_poupons}`;
- form.onsubmit=async e=>{e.preventDefault();if(!current()||!enabled||save.disabled)return;const c=Number(cap.value),i=Number(infants.value);if(!Number.isInteger(c)||!Number.isInteger(i)||c<1||i<0||i>c){lkToast('Capacité invalide.',false);return;}if(!confirm('Confirmer la modification de la capacité autorisée ?'))return;save.disabled=true;try{const q=await chatTimeout(sb.rpc('lk_modifier_capacite',{p_garderie_id:r.garderie_id,p_capacite:c,p_capacite_poupons:i}));if(!current())return;if(q.error)throw q.error;lkToast('Capacité enregistrée.',true);await refresh();}catch(e){if(current()){lkToast('Modification non confirmée : '+(e.message||'connexion')+'. Actualisez avant de réessayer.',false);}}};
- const history=node('div','',box);node('h4','Historique des modifications',history);const h=await chatTimeout(sb.rpc('lk_historique_capacites',{p_garderie_id:r.garderie_id}));if(!current())return;if(h.error){node('p','Historique indisponible.',history);continue;}const rows=h.data||[];let page=0;const entries=node('div','',history),nav=node('div','',history);function draw(){entries.replaceChildren();nav.replaceChildren();if(!rows.length)node('p','Aucune modification enregistrée.',entries);for(const x of rows.slice(page*10,page*10+10))node('p',`${new Date(x.modifie_le).toLocaleString('fr-CA')} — Places : ${x.ancienne_capacite} → ${x.nouvelle_capacite} · Poupons : ${x.anciens_poupons} → ${x.nouveaux_poupons} · Responsable : ${x.modifie_par||'Non identifié'}`,entries);for(let j=0;j<Math.ceil(rows.length/10);j++){const b=node('button',String(j+1),nav);b.type='button';b.disabled=j===page;b.onclick=()=>{page=j;draw();};}}draw();
+ if(!current())return;if(z.error)throw z.error;
+ const records=Array.isArray(z.data)?z.data:[];msg.textContent=records.length?'':'Aucun établissement accessible.';
+ for(const r of records){
+ const isInternal=/test\s+interne/i.test(String(r.nom_public||''));const group=isInternal?tests.content:primary;if(isInternal)tests.details.hidden=false;
+ const v=statsCard(group,r);views.set(r.garderie_id,v);update(v);
+ const config=disclosure(v.box,'⚙️ Modifier la capacité');
+ const form=node('form','',config.content);form.className='lk-daycare-form';
+ const label=node('label','Capacité totale',form);const choice=node('select','',label);
+ for(const [value,t] of [['6','6 places'],['9','9 places'],['custom','Personnalisée']]){const o=node('option',t,choice);o.value=value;}
+ choice.value=[6,9].includes(r.capacite)?String(r.capacite):'custom';
+ const customLabel=node('label','Nombre de places',form);const cap=node('input','',customLabel);cap.type='number';cap.min='1';cap.step='1';cap.required=true;cap.value=r.capacite??'';
+ function syncCustom(){customLabel.hidden=choice.value!=='custom';if(choice.value!=='custom')cap.value=choice.value;}
+ syncCustom();choice.onchange=syncCustom;
+ const il=node('label','Maximum de poupons',form);const infants=node('input','',il);infants.type='number';infants.min='0';infants.step='1';infants.required=true;infants.value=r.capacite_poupons??'';
+ const save=node('button','Enregistrer la capacité',form);save.type='submit';save.className='action';const enabled=r.mode_demo===false&&r.calcul_automatique===true;save.disabled=!enabled;choice.disabled=!enabled;cap.disabled=!enabled;infants.disabled=!enabled;
+ node('p',enabled?'Respectez la capacité autorisée de votre établissement.':'Modification désactivée : démonstration ou calcul automatique non activé.',config.content);
+ form.onsubmit=async e=>{e.preventDefault();if(!current()||!enabled||save.disabled)return;const c=Number(cap.value),i=Number(infants.value);if(!cap.value||!infants.value||!Number.isInteger(c)||!Number.isInteger(i)||c<1||i<0||i>c){lkToast('Capacité invalide.',false);return;}if(!confirm('Confirmer la modification de la capacité autorisée ?'))return;save.disabled=true;try{const q=await chatTimeout(sb.rpc('lk_modifier_capacite',{p_garderie_id:r.garderie_id,p_capacite:c,p_capacite_poupons:i}));if(!current())return;if(q.error)throw q.error;lkToast('Capacité enregistrée.',true);await refresh();}catch(e){if(current()){lkToast('Modification non confirmée : '+(e.message||'connexion')+'. Actualisez avant de réessayer.',false);save.disabled=false;}}};
+ const history=disclosure(v.box,'📁 Historique des modifications');let loading=false,loaded=false;
+ history.details.addEventListener('toggle',async()=>{if(!current()||!history.details.open||loading||loaded)return;loading=true;history.content.replaceChildren();const notice=node('p','Chargement de l’historique…',history.content);
+ try{const h=await chatTimeout(sb.rpc('lk_historique_capacites',{p_garderie_id:r.garderie_id}));if(!current())return;if(h.error)throw h.error;notice.remove();const rows=Array.isArray(h.data)?h.data:[];let page=0;const entries=node('div','',history.content),nav=node('div','',history.content);nav.className='lk-daycare-history-nav';function draw(){entries.replaceChildren();nav.replaceChildren();if(!rows.length)node('p','Aucune modification enregistrée.',entries);for(const x of rows.slice(page*10,page*10+10))node('p',`${new Date(x.modifie_le).toLocaleString('fr-CA')} — Places : ${x.ancienne_capacite} → ${x.nouvelle_capacite} · Poupons : ${x.anciens_poupons} → ${x.nouveaux_poupons} · Responsable : ${x.modifie_par||'Non identifié'}`,entries);for(let j=0;j<Math.ceil(rows.length/10);j++){const b=node('button',String(j+1),nav);b.type='button';b.className='action secondary';b.disabled=j===page;b.onclick=()=>{page=j;draw();};}}draw();loaded=true;
+ }catch(e){if(current())notice.textContent='Historique indisponible. Repliez et rouvrez pour réessayer.';}finally{loading=false;}});
  }
- }catch(e){if(current())msg.textContent='Paramètres indisponibles — actualisez la page.';}}
- void capacitySettings();
- const simulation=node('div','',panel);simulation.className='lk-private-summary';node('h4','Simulation privée — données entièrement fictives',simulation);const capacite=9, inscrits=7, poupons=2, capacitePoupons=3;const libres=Math.max(0,capacite-inscrits);node('p',`Capacité : ${capacite} · Inscrits : ${inscrits} · Poupons : ${poupons}`,simulation);node('p',`Places simulées : ${libres} · Dont poupons : ${Math.min(libres,Math.max(0,capacitePoupons-poupons))}`,simulation);node('p','Simulation locale indépendante du serveur, jamais publiée.',simulation);
+ settingsReady=true;paintAvailability();
+ }catch(e){if(current()){msg.textContent='Paramètres indisponibles — actualisez la page.';settingsReady=true;paintAvailability();}}}
+ await loadPrivate();if(!current())return;privatePoll=loadPrivate;void capacitySettings();
+ const simulationBlock=disclosure(panel,'🧪 Simulation privée (données fictives)');const simulation=simulationBlock.content;
+ const capacite=9, inscrits=7, poupons=2, capacitePoupons=3;const libres=Math.max(0,capacite-inscrits);node('p',`Capacité : ${capacite} · Inscrits : ${inscrits} · Poupons : ${poupons}`,simulation);node('p',`Places simulées : ${libres} · Dont poupons : ${Math.min(libres,Math.max(0,capacitePoupons-poupons))}`,simulation);node('p','Simulation locale indépendante du serveur, jamais publiée.',simulation);
  const futureDate=new Date(date.value+'T12:00:00Z');futureDate.setUTCDate(futureDate.getUTCDate()+30);const future=Number.isFinite(futureDate.getTime())?futureDate.toISOString().slice(0,10):'Date fictive';
  paint([{nom_public:'Faveur Grâce — exemple fictif',ville:'Québec',secteur:'Centre',capacite:9,places_disponibles:2,places_poupons:1,latitude:46.813,longitude:-71.208},{nom_public:'Garderie B — exemple fictif',ville:'Québec',secteur:'Charlesbourg',capacite:6,places_disponibles:0,places_poupons:0,latitude:46.86,longitude:-71.27},{nom_public:'Garderie C — exemple fictif',ville:'Saint-Augustin-de-Desmaures',capacite:9,places_disponibles:0,places_poupons:0,future,futurePlaces:2,futurePoupons:1,latitude:46.74,longitude:-71.45}].map(r=>({...r,longitude:r.longitude??-71.208})),true);
- node('p','Repères fictifs : aucune adresse réelle. Exemple de place future le '+future+'.',simulation);const toggle=node('button','Afficher la simulation sur la carte',simulation);toggle.type='button';toggle.onclick=()=>{if(!current())return;showDemo=!showDemo;active='all';status.hidden=showDemo;toggle.textContent=showDemo?'Revenir à la carte publique':'Afficher la simulation sur la carte';selectTab('map');renderPins();map.scrollIntoView({block:'center'});};
+ node('p','Repères fictifs : aucune adresse réelle. Exemple de place future le '+future+'.',simulation);const toggle=node('button','Afficher la simulation sur la carte',simulation);toggle.type='button';toggle.className='action secondary';toggle.onclick=()=>{if(!current())return;showDemo=!showDemo;active='all';status.hidden=showDemo;toggle.textContent=showDemo?'Revenir à la carte publique':'Afficher la simulation sur la carte';selectTab('map');renderPins();map.scrollIntoView({block:'center'});};
  }
  }
  setInterval(()=>{if(requestPanel.hidden===false&&(!reqContext()||!['parent','responsable','inconnu'].includes(roleAccess)))reqClear();void poll();},30000);setInterval(reqAuto,15000);window.addEventListener('focus',()=>{void poll();reqAuto();});document.addEventListener('visibilitychange',()=>{if(!document.hidden){void poll();reqAuto();}});
@@ -5905,5 +5938,42 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
  if(art&&secure){secure.replaceChildren(...[...art.childNodes].map(n=>n.cloneNode(true)));const label=secure.querySelector('.tile-label');if(label)label.textContent='Sac à dos intelligent';}
 })();
 </script>
+
+
+<style>
+#carteGarderies[data-lk-map-tab=private] .lk-map-filters{display:none!important}
+#carteGarderies[data-lk-map-tab=private] #lkCartePrivate{display:block}
+.lk-daycare-home{width:100%;min-width:0}
+.lk-daycare-home>h3{margin:10px 0 3px}
+.lk-daycare-home>p{margin:4px 0 12px}
+.lk-daycare-card{border:1px solid #c7d5e7;border-radius:12px;background:#fff;margin:10px 0 14px;overflow:hidden;padding:12px}
+.lk-daycare-heading{background:#19385f;color:#fff;border-radius:8px;padding:12px 15px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.lk-daycare-heading h4{color:#f3d279;margin:0;font-size:18px}
+.lk-daycare-heading span{font-size:12px;color:#fff}
+.lk-daycare-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.lk-daycare-stat{border:1px solid #dbe4ef;border-radius:10px;min-height:78px;padding:10px 5px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px;background:#f7faff;text-align:center}
+.lk-daycare-stat span{font-size:12px;font-weight:700;color:#314961}
+.lk-daycare-stat strong{font-size:26px;color:#17365d}
+.lk-daycare-stat.free{background:#e7f3e9;border-color:#c5e2ce}
+.lk-daycare-stat.free strong{color:#17633c}
+.lk-daycare-stat.infant{background:#fff3d4;border-color:#ead8a6}
+.lk-daycare-stat.infant strong{color:#856014}
+.lk-cap-note{font-size:12px;color:#53657b;margin:4px 0 12px}
+.lk-daycare-disclosure{border-radius:8px;border:1px solid #cbd9e8;margin:8px 0;background:#f8faff;overflow:hidden}
+.lk-daycare-disclosure[hidden],.lk-daycare-form [hidden]{display:none!important}
+.lk-daycare-disclosure>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700;color:#17365d;padding:12px}
+.lk-daycare-disclosure>summary::-webkit-details-marker{display:none}
+.lk-daycare-disclosure>summary:after{content:'▾';color:#17365d}
+.lk-daycare-disclosure[open]>summary:after{content:'▴'}
+.lk-daycare-disclosure[open]>summary{border-bottom:1px solid #cbd9e8}
+.lk-daycare-detail{padding:12px}
+.lk-daycare-detail p{font-size:13px;margin:6px 0}
+.lk-daycare-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
+.lk-daycare-form label{display:flex;flex-direction:column;gap:4px;margin:0}
+.lk-daycare-form label input,.lk-daycare-form label select{margin:0;width:100%}
+.lk-daycare-form button{grid-column:1/-1;justify-self:start}
+.lk-daycare-history-nav{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:650px){.lk-daycare-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.lk-daycare-form{grid-template-columns:1fr}.lk-daycare-card{padding:8px}}
+</style>
 
 </body></html>
