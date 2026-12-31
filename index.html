@@ -5365,6 +5365,7 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
  contractView.after(rulesView);
  const savedView=document.createElement('div');savedView.className='card lk-contract-v1';savedView.hidden=true;rulesView.after(savedView);savedView.innerHTML='<h4>Suivi des contrats</h4><p class="lk-saved-status" role="status"></p><button type="button" class="action secondary lk-new-draft">＋ Nouveau contrat</button>';
  const savedStatus=$(savedView,'.lk-saved-status');
+ const savedRefresh=node(savedView,'button','Actualiser');savedRefresh.type='button';savedRefresh.className='action secondary lk-contract-refresh';savedRefresh.onclick=()=>{if(!contractBusy)void loadContracts();};
  $(savedView,'.lk-new-draft').onclick=async()=>{if(contractBusy)return;if(editing){if(!confirm('Abandonner la modification en cours ?'))return;await loadContracts();}chooseTab('contracts');};
  const rulesForm=$(rulesView,'form'),rulesStatus=$(rulesView,'.lk-rules-status'),rulesHistory=$(rulesView,'.lk-rule-history');
  let rulesSeq=0,rulesBusy=false,rulesCurrent=null;
@@ -5418,19 +5419,47 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
   const rows=[];for(let i=0;i<ids.length;i+=80){const r=await sb.from('lk_revisions_contrats').select('ancien_id,nouveau_id').in('ancien_id',ids.slice(i,i+80));if(r.error)return {data:[],error:r.error};rows.push(...(r.data||[]));}return {data:rows,error:null};
  }
  window.lkLoadContractRevisions=contractRevisions;
- async function loadContracts(){const k=context(),gid=cg.value,n=++contractSeq;cf.hidden=true;config=null;setEditMode(null);draftList.replaceChildren();msg(savedStatus,'');if(!secure(k,billing)||!gid){msg(cm,'Choisissez une garderie.');msg(savedStatus,'Choisissez une garderie.');return;}msg(cm,'Chargement…',true);try{const [c,r,e,d]=await Promise.all([sb.from('lk_configuration_contrats').select('*').eq('garderie_id',gid).maybeSingle(),sb.from('lk_tarifs_reduits').select('*'),sb.from('logikids_enfants_secure').select('id,prenom,garderie_id').eq('garderie_id',gid).order('prenom'),allContractRows('lk_brouillons_contrats',gid,'id')]);if(!secure(k,billing)||n!==contractSeq||cg.value!==gid)return;if(c.error||r.error||e.error||d.error)throw c.error||r.error||e.error||d.error;config=c.data;rates=r.data;children=e.data;const [sigResult,revResult]=await Promise.all([allContractRows('lk_signatures_contrats',gid,'contrat_id'),contractRevisions(d.data.map(x=>x.id))]);if(!secure(k,billing)||n!==contractSeq||cg.value!==gid)return;const sigMap=new Map((sigResult.data||[]).map(x=>[x.contrat_id,x]));
+ async function loadContractTrash(ids,user){
+  const found=[];for(let i=0;i<ids.length;i+=80){const r=await sb.from('lk_corbeille_contrats').select('contrat_id').eq('utilisateur_id',user).in('contrat_id',ids.slice(i,i+80));if(r.error)return {data:[],error:r.error};found.push(...(r.data||[]));}return {data:found,error:null};
+ }
+ async function moveContractTrash(id,trash,user,valid){
+  if(!valid())throw Error('Session modifiée');const a=await sb.auth.getUser();if(a.error||a.data.user?.id!==user||!valid())throw Error('Session modifiée');
+  const r=await sb.rpc('lk_gerer_corbeille_contrat',{p_contrat:id,p_corbeille:trash});if(r.error||r.data!==true)throw r.error||Error('Modification non confirmée');
+ }
+ function contractFolders(root,openSection,unavailable,trashUnavailable){
+  const make=(kind,title,icon)=>{const fold=document.createElement('details');fold.className='lk-contract-archive-fold lk-bill-fold';fold.dataset.lkArchive=kind;fold.open=!!openSection[kind];
+   const summary=document.createElement('summary');const label=document.createElement('span');label.textContent=icon+' '+title;const count=document.createElement('span');count.className='lk-archive-count';summary.append(label,count);fold.append(summary);
+   const list=document.createElement('div');list.className='lk-archive-rows';fold.append(list);return {fold,list,count,n:0};};
+  const archive=make('archive','Archives des contrats','📁'),trash=make('trash','Corbeille personnelle','🗑️');
+  function target(kind){const f=kind==='trash'?trash:archive;f.n++;return f.list;}
+  function finish(){for(const [f,error,empty] of [[archive,unavailable,'Aucun contrat archivé.'],[trash,unavailable||trashUnavailable,'Corbeille vide.']]){f.count.textContent=error?'—':String(f.n);if(!f.n||error){const p=document.createElement('p');p.className='lk-archive-empty';p.textContent=error?'Chargement incomplet. Actualisez la page.':empty;f.list.append(p);}root.append(f.fold);}}
+  return {target,finish};
+ }
+ window.lkLoadContractTrash=loadContractTrash;window.lkMoveContractTrash=moveContractTrash;window.lkContractFolders=contractFolders;
+ function archiveOpen(root,requested){const result={archive:!!root.querySelector('[data-lk-archive="archive"]')?.open,trash:!!root.querySelector('[data-lk-archive="trash"]')?.open};if(requested==='archive'||requested==='trash')result[requested]=true;return result;}
+ window.lkContractArchiveOpen=archiveOpen;
+ async function loadContracts(openSection){const opened=archiveOpen(draftList,openSection),k=context(),gid=cg.value,n=++contractSeq;cf.hidden=true;config=null;setEditMode(null);draftList.replaceChildren();msg(savedStatus,'');if(!secure(k,billing)||!gid){msg(cm,'Choisissez une garderie.');msg(savedStatus,'Choisissez une garderie.');return;}msg(cm,'Chargement…',true);try{const [c,r,e,d]=await Promise.all([sb.from('lk_configuration_contrats').select('*').eq('garderie_id',gid).maybeSingle(),sb.from('lk_tarifs_reduits').select('*'),sb.from('logikids_enfants_secure').select('id,prenom,garderie_id').eq('garderie_id',gid).order('prenom'),allContractRows('lk_brouillons_contrats',gid,'id')]);if(!secure(k,billing)||n!==contractSeq||cg.value!==gid)return;if(c.error||r.error||e.error||d.error)throw c.error||r.error||e.error||d.error;config=c.data;rates=r.data;children=e.data;const [sigResult,revResult,trashResult]=await Promise.all([allContractRows('lk_signatures_contrats',gid,'contrat_id'),contractRevisions(d.data.map(x=>x.id)),loadContractTrash(d.data.map(x=>x.id),k)]);if(!secure(k,billing)||n!==contractSeq||cg.value!==gid)return;const sigMap=new Map((sigResult.data||[]).map(x=>[x.contrat_id,x]));
  const byId=new Map(d.data.map(x=>[x.id,x])),nextById=new Map(revResult.data.map(x=>[x.ancien_id,x.nouveau_id])),previousIds=new Set(revResult.data.map(x=>x.nouveau_id));
- let history=null;
- const historyList=()=>{if(!history){const fold=node(draftList,'details');fold.className='lk-bill-fold lk-contract-history';node(fold,'summary','Historique des contrats remplacés');history=node(fold,'div');}return history;};
+ const trashIds=new Set(trashResult.data.map(x=>x.contrat_id)),folders=contractFolders(draftList,opened,!!(revResult.error||sigResult.error),!!trashResult.error);
+ const live=()=>secure(k,billing)&&n===contractSeq&&cg.value===gid;
+ async function changeTrash(item,toTrash){
+  if(contractBusy||!live()||trashResult.error)return;
+  if(!confirm(toTrash?'Déplacer cet ancien contrat vers votre corbeille personnelle ? Le contrat original et les archives des autres comptes restent intacts.':'Restaurer cet ancien contrat dans vos archives ?'))return;
+  contractBusy=true;updatePreview();
+  try{await moveContractTrash(item.id,toTrash,k,live);if(!live())return;await loadContracts(toTrash?'trash':'archive');if(secure(k,billing)&&cg.value===gid&&contractSeq===n+1)msg(savedStatus,toTrash?'Contrat déplacé dans votre corbeille.':'Contrat restauré dans vos archives.',true);}
+  catch(err){if(live())msg(savedStatus,'Modification non confirmée : '+err.message);}
+  finally{contractBusy=false;updatePreview();}
+ }
  for(const item of [...d.data].sort((a,b)=>(children.find(x=>x.id===a.enfant_id)?.prenom||'').localeCompare(children.find(x=>x.id===b.enfant_id)?.prenom||'','fr')||String(b.cree_le).localeCompare(String(a.cree_le)))){const nextId=nextById.get(item.id),next=byId.get(nextId),nextSig=sigMap.get(nextId),linked=previousIds.has(item.id);
- const archived=!!(next&&nextSig?.parent_le&&next.date_debut<=dayNow());
- const row=node(archived?historyList():draftList,'div');row.className='lk-saved-row';const name=children.find(x=>x.id===item.enfant_id)?.prenom||'Enfant';const info=node(row,'div');info.className='lk-saved-info';node(info,'strong',name);const sig=sigMap.get(item.id);const state=node(info,'span',archived?'Remplacé — historique':sig?(sig.parent_le?(linked?'Nouvelle version signée par les deux parties':'Signé par les deux parties'):(linked?'Nouvelle version — signature parent en attente':'Signé — parent en attente')):(sigResult.error?'Signature indisponible':linked?'Nouvelle version — non signée':'Non signé'));state.className=archived?'lk-contract-history-state':sig?(sig.parent_le?'lk-contract-ok':'lk-draft-state'):'lk-draft-state';
+ const archived=!!(next&&nextSig?.parent_le&&nextSig?.direction_le&&next.date_debut<=dayNow()),trashed=archived&&trashIds.has(item.id);
+ const row=node(archived?folders.target(trashed?'trash':'archive'):draftList,'div');row.className='lk-saved-row';const name=children.find(x=>x.id===item.enfant_id)?.prenom||'Enfant';const info=node(row,'div');info.className='lk-saved-info';node(info,'strong',name);const sig=sigMap.get(item.id);const state=node(info,'span',trashed?'Dans votre corbeille':archived?'Remplacé — archives':sig?(sig.parent_le?(linked?'Nouvelle version signée par les deux parties':'Signé par les deux parties'):(linked?'Nouvelle version — signature parent en attente':'Signé — parent en attente')):(sigResult.error?'Signature indisponible':linked?'Nouvelle version — non signée':'Non signé'));state.className=archived?'lk-contract-history-state':sig?(sig.parent_le?'lk-contract-ok':'lk-draft-state'):'lk-draft-state';
  if(next&&!archived)node(info,'small',nextSig?.parent_le?'Remplacement signé — prise d’effet prévue le '+next.date_debut:'Nouvelle version en préparation — original conservé');
  if(archived)node(info,'small','Remplacement signé, date de prise d’effet : '+next.date_debut);node(info,'small','Début : '+item.date_debut+' · '+dollars(Number(item.tarif))+' '+modeLabels[item.mode_tarification]);const amount=node(info,'strong',amountLabel(item.mode_tarification,item.tarif,item.jours.length,Number(item.heures_jour),item.frequence));amount.className='lk-saved-amount';const actions=node(row,'div');actions.className='lk-saved-actions';const show=()=>sig?window.lkSignaturePreview(sig):printDraft(item,name,cg.selectedOptions[0].textContent);const ops=[['👁️','Voir',show],['🖨️','Imprimer / PDF',show]];if(!sig&&!sigResult.error)ops.push(['✏️','Modifier',()=>editDraft(item,name,k,n,false,linked)],['✍️','Signer',()=>window.lkSignatureDirection({...item,nom_enfant:name,nom_garderie:cg.selectedOptions[0].textContent},()=>secure(k,billing)&&n===contractSeq&&cg.value===gid,loadContracts)],['🗑️','Supprimer',()=>void removeDraft(item,k,gid,n)]);
  if(sig?.parent_le&&!nextId&&!sigResult.error&&!revResult.error)ops.push(['✏️','Modifier',()=>editDraft(item,name,k,n,true,false)]);
+ if(archived&&!trashResult.error)ops.push(trashed?['♻️','Restaurer',()=>void changeTrash(item,false)]:['🗑️','Supprimer',()=>void changeTrash(item,true)]);
  for(const [icon,label,fn] of ops){const b=node(actions,'button');b.type='button';b.className='lk-saved-action'+(label==='Signer'?' lk-sign-action':'');node(b,'span',icon).setAttribute('aria-hidden','true');node(b,'span',label);b.title=label;b.setAttribute('aria-label',label+' — '+name);b.onclick=()=>{if(!contractBusy&&secure(k,billing)&&n===contractSeq&&cg.value===gid)fn();};}}const missing=children.filter(ch=>!d.data.some(x=>x.enfant_id===ch.id));
  for(const child of missing){const row=node(draftList,'div');row.className='lk-saved-row';const info=node(row,'div');info.className='lk-saved-info';node(info,'strong',child.prenom);node(info,'span','Sans contrat').className='lk-contract-missing';const b=node(row,'button','＋ Créer un contrat');b.type='button';b.className='action secondary';b.onclick=()=>{if(!secure(k,billing)||n!==contractSeq||cg.value!==gid)return;if(!config){chooseTab('settings');return;}chooseTab('contracts');cf.elements.enfant.value=child.id;updatePreview();};}
- if(history)draftList.append(history.parentElement);msg(savedStatus,children.length+' enfant(s) · '+missing.length+' sans contrat · '+d.data.length+' contrat(s) enregistré(s)'+(revResult.error?' · Historique des versions indisponible.':''),!revResult.error);if(!children.length&&!d.data.length)node(draftList,'p','Aucun enfant ni contrat enregistré.');if(!config){if(tabChoice==='contracts')chooseTab('settings');msg(cm,'Configurez d’abord les tarifs et les horaires.');return;}cf.reset();options(cf.elements.enfant,children.map(x=>[x.id,x.prenom]),'Choisir un enfant');for(const x of cf.querySelectorAll('[name=place]')){x.disabled=config.type_places!=='mixte'&&config.type_places!==x.value;x.checked=config.type_places===x.value;}cf.elements.mode.value=config.mode_prive;cf.elements.tarif.value=config.tarif_prive;cf.elements.frequence.value=config.frequence;cf.elements.debut.value=dayNow();cf.elements.heures.value='';for(const x of dayInputs){x.disabled=!config.horaire[x.value]?.ouvert;x.checked=false;}cf.hidden=false;msg(cm,'Les brouillons n’affectent pas les factures existantes.',true);updatePreview();}catch(e){if(secure(k,billing)&&n===contractSeq){msg(cm,'Contrats indisponibles : '+e.message);msg(savedStatus,'Contrats indisponibles : '+e.message);}}}
+ msg(savedStatus,children.length+' enfant(s) · '+missing.length+' sans contrat · '+d.data.length+' contrat(s) enregistré(s)'+(revResult.error?' · Historique des versions indisponible.':'')+(trashResult.error?' · Corbeille indisponible.':''),!(revResult.error||trashResult.error));if(!children.length&&!d.data.length)node(draftList,'p','Aucun enfant ni contrat enregistré.');folders.finish();if(!config){if(tabChoice==='contracts')chooseTab('settings');msg(cm,'Configurez d’abord les tarifs et les horaires.');return;}cf.reset();options(cf.elements.enfant,children.map(x=>[x.id,x.prenom]),'Choisir un enfant');for(const x of cf.querySelectorAll('[name=place]')){x.disabled=config.type_places!=='mixte'&&config.type_places!==x.value;x.checked=config.type_places===x.value;}cf.elements.mode.value=config.mode_prive;cf.elements.tarif.value=config.tarif_prive;cf.elements.frequence.value=config.frequence;cf.elements.debut.value=dayNow();cf.elements.heures.value='';for(const x of dayInputs){x.disabled=!config.horaire[x.value]?.ouvert;x.checked=false;}cf.hidden=false;msg(cm,'Les brouillons n’affectent pas les factures existantes.',true);updatePreview();}catch(e){if(secure(k,billing)&&n===contractSeq){msg(cm,'Contrats indisponibles : '+e.message);msg(savedStatus,'Contrats indisponibles : '+e.message);}}}
  cg.onchange=()=>{preferredGarden=cg.value;void loadContracts();};
  cf.onsubmit=async e=>{e.preventDefault();const k=context(),gid=cg.value,n=contractSeq,v=cf.elements;if(!secure(k,billing)||!config||contractBusy||!cf.reportValidity()||rate()==null)return;const child=children.find(x=>x.id===v.enfant.value&&x.garderie_id===gid);if(!child)return;const jours=dayInputs.filter(x=>x.checked&&!x.disabled).map(x=>Number(x.value));if(!jours.length){msg(cm,'Sélectionnez les jours réservés.');return;}if(v.fin.value&&v.fin.value<v.debut.value){msg(cm,'Date de fin invalide.');return;}const edit=editing,revision=revisionMode;
  if((revision||revisionLinked)&&(!edit||child.id!==edit.enfant_id||v.debut.value<v.debut.min)){msg(cm,'Vérifiez l’enfant et la date de prise d’effet.');return;}
@@ -5713,12 +5742,11 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
   const valid=()=>context()&&chatUser?.id===user&&roleAccess===role&&dialog.isConnected;
   watch=setInterval(()=>{if(!valid())exit();},300);
   async function loadParents(preferred=''){
-   const r=await sb.from('logikids_liens_parent_enfant').select('parent_id').eq('garderie_id',d.garderie_id).eq('enfant_id',d.enfant_id).eq('actif',true);if(r.error)throw r.error;
-   const ids=[...new Set((r.data||[]).map(x=>x.parent_id))].filter(x=>x!==user);let namesMap=new Map();
-   if(ids.length){const res=await sb.from('profiles').select('id,full_name').in('id',ids);if(!res.error)namesMap=new Map(res.data.map(x=>[x.id,x.full_name]));}
+   const r=await sb.rpc('lk_parents_autorises_contrat',{p_contrat:d.id});if(r.error)throw r.error;
+   const namesMap=new Map((r.data||[]).filter(x=>x.parent_id&&x.parent_id!==user).map(x=>[x.parent_id,x.libelle||'Parent autorisé'])),ids=[...namesMap.keys()];
    if(!valid())return false;
    select.replaceChildren(new Option('Choisir un parent rattaché',''));
-   for(const id of ids)select.add(new Option(namesMap.get(id)||'Parent — '+id.slice(0,8),id));
+   for(const id of ids)select.add(new Option(namesMap.get(id),id));
    if(preferred&&ids.includes(preferred))select.value=preferred;
    attachBtn.hidden=ids.length>0;submit.disabled=busy||!select.value;
    status.textContent=ids.length?'Choisissez le parent autorisé à signer.':'Aucun parent rattaché et actif.';
@@ -5751,21 +5779,33 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
  window.lkSignatureDirection=(d,context,done)=>modal(d,null,context,done);
  const page=by('contratsParent');if(!page)return;
  let epoch=0,last='',was=false;
- async function refresh(){
-  const n=++epoch,u=chatUser?.id;page.querySelector('.lk-parent-contract-list').replaceChildren();const root=page.querySelector('.lk-parent-contract-list');if(roleAccess!=='parent'||!u||!page.classList.contains('active')||!sb)return;
+ async function refresh(openSection){
+  const root=page.querySelector('.lk-parent-contract-list'),opened=window.lkContractArchiveOpen(root,openSection),n=++epoch,u=chatUser?.id;root.replaceChildren();if(roleAccess!=='parent'||!u||!page.classList.contains('active')||!sb)return;
   const valid=()=>n===epoch&&chatUser?.id===u&&roleAccess==='parent'&&page.classList.contains('active');
   const status=el(root,'p','Chargement…');
-  try{const r=await sb.from('lk_signatures_contrats').select('*').eq('parent_id',u).order('direction_le',{ascending:false});if(!valid())return;if(r.error)throw r.error;const revisions=await window.lkLoadContractRevisions(r.data.map(x=>x.contrat_id));if(!valid())return;
+  try{const r=await sb.from('lk_signatures_contrats').select('*').eq('parent_id',u).order('direction_le',{ascending:false});if(!valid())return;if(r.error)throw r.error;const ids=r.data.map(x=>x.contrat_id),[revisions,trashResult]=await Promise.all([window.lkLoadContractRevisions(ids),window.lkLoadContractTrash(ids,u)]);if(!valid())return;
   const byId=new Map(r.data.map(x=>[x.contrat_id,x])),nextById=new Map(revisions.data.map(x=>[x.ancien_id,x.nouveau_id])),previousIds=new Set(revisions.data.map(x=>x.nouveau_id));
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-  status.textContent=r.data.length+' contrat(s)'+(revisions.error?' · Historique des versions indisponible.':'');
-  let history=null;
-  for(const s of r.data){const next=byId.get(nextById.get(s.contrat_id)),archived=!!(next?.parent_le&&next.document.date_debut<=today),linked=previousIds.has(s.contrat_id);
-   if(archived&&!history){const fold=el(root,'details');fold.className='lk-bill-fold';el(fold,'summary','Historique des contrats remplacés');history=el(fold,'div');}
-   const row=el(archived?history:root,'div');row.className='item';el(row,'strong',s.document.nom_enfant+' — '+s.document.nom_garderie);
-   el(row,'p',archived?'Remplacé — historique':s.parent_le?(linked?'Nouvelle version signée par les deux parties':'Signé par les deux parties'):(linked?'Nouvelle version en attente de votre signature':'En attente de votre signature'));
+  const trashedIds=new Set(trashResult.data.map(x=>x.contrat_id)),folders=window.lkContractFolders(root,opened,!!revisions.error,!!trashResult.error);
+  status.textContent=r.data.length+' contrat(s)'+(revisions.error?' · Historique des versions indisponible.':'')+(trashResult.error?' · Corbeille indisponible.':'');
+  let moving=false;
+  async function changeTrash(s,toTrash,button){
+   if(!valid()||moving||trashResult.error)return;
+   if(!confirm(toTrash?'Déplacer ce contrat archivé dans votre corbeille personnelle ? Les archives de la direction restent intactes.':'Restaurer ce contrat dans vos archives ?'))return;
+   moving=true;button.disabled=true;status.textContent='Enregistrement…';
+   try{await window.lkMoveContractTrash(s.contrat_id,toTrash,u,valid);if(!valid())return;await refresh(toTrash?'trash':'archive');}
+   catch(err){if(valid())status.textContent='Modification non confirmée : '+err.message;}
+   finally{moving=false;if(valid())button.disabled=false;}
+  }
+  for(const s of r.data){const next=byId.get(nextById.get(s.contrat_id)),archived=!!(next?.parent_le&&next?.direction_le&&next.document.date_debut<=today),linked=previousIds.has(s.contrat_id),trashed=archived&&trashedIds.has(s.contrat_id);
+   const row=el(archived?folders.target(trashed?'trash':'archive'):root,'div');row.className='item';el(row,'strong',s.document.nom_enfant+' — '+s.document.nom_garderie);
+   el(row,'p',trashed?'Dans votre corbeille':archived?'Remplacé — archives':s.parent_le?(linked?'Nouvelle version signée par les deux parties':'Signé par les deux parties'):(linked?'Nouvelle version en attente de votre signature':'En attente de votre signature'));
    if(next&&!archived)el(row,'p',next.parent_le?'Remplacement signé — prise d’effet prévue le '+next.document.date_debut:'Nouvelle version reçue — original conservé');
-   el(row,'p','Début : '+s.document.date_debut);const view=el(row,'button','Voir / Imprimer');view.className='action secondary';view.onclick=()=>{if(valid())preview(s);};if(!s.parent_le){const b=el(row,'button','Signer');b.className='action';b.onclick=()=>{if(valid())modal(s.document,s,valid,refresh);};}}if(history)root.append(history.parentElement);}catch(e){if(valid())status.textContent='Contrats indisponibles : '+e.message;}
+   el(row,'p','Début : '+s.document.date_debut);const actions=el(row,'div');actions.className='lk-archive-parent-actions';const view=el(actions,'button','Voir / Imprimer');view.type='button';view.className='action secondary';view.onclick=()=>{if(valid()&&!moving)preview(s);};
+   if(!s.parent_le){const b=el(actions,'button','Signer');b.type='button';b.className='action';b.onclick=()=>{if(valid()&&!moving)modal(s.document,s,valid,refresh);};}
+   if(archived&&!trashResult.error){const b=el(actions,'button',trashed?'♻️ Restaurer':'🗑️ Supprimer');b.type='button';b.className='action secondary'+(trashed?'':' lk-archive-delete');b.onclick=()=>void changeTrash(s,!trashed,b);}
+  }
+  folders.finish();}catch(e){if(valid())status.textContent='Contrats indisponibles : '+e.message;}
  }
  page.querySelector('button').onclick=refresh;
  function sync(){const k=roleAccess+':'+(chatUser?.id||''),active=page.classList.contains('active');if(k!==last||active!==was){last=k;was=active;void refresh();}}
@@ -6080,5 +6120,19 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
 .lk-contract-attach-panel p{margin:0 0 10px;color:#304765;font-size:13px}
 .lk-contract-attach-panel label{display:block;margin:8px 0}
 .lk-contract-attach-panel input[type=checkbox]{width:auto;margin-right:6px}
+</style>
+<style>
+.lk-contract-archive-fold{margin:12px 0 0;border:1px solid #d6e1ef;border-radius:9px;overflow:hidden;background:#f8faff}
+.lk-contract-archive-fold>summary{display:flex!important;align-items:center;justify-content:space-between;gap:10px;background:#203b65;color:#fff!important;padding:12px 14px;cursor:pointer;font-weight:750;list-style:none}
+.lk-contract-archive-fold>summary::-webkit-details-marker{display:none}
+.lk-contract-archive-fold>summary:after{content:'▾';margin-left:2px;color:#f3d576}
+.lk-contract-archive-fold[open]>summary:after{content:'▴'}
+.lk-contract-archive-fold>summary>span:first-child{flex:1}
+.lk-archive-count{background:#f3d576;color:#162f57;padding:2px 10px;border-radius:20px;min-width:22px;text-align:center;font-weight:800}
+.lk-archive-rows{padding:6px 12px}
+.lk-archive-empty{padding:8px 4px;color:#4d607a;font-size:13px}
+.lk-archive-parent-actions{display:flex;flex-wrap:wrap;gap:8px}
+.lk-archive-delete{color:#9e3030!important}
+.lk-contract-refresh{margin-left:8px}
 </style>
 </body></html>
