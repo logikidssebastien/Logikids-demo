@@ -645,7 +645,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="hint"><strong>Démonstration locale uniquement.</strong> Les heures s'accumulent automatiquement à partir des arrivées et départs confirmés sur cet appareil. Les factures, versements et alertes sont fictifs, sans envoi aux parents ni prélèvement bancaire. La facturation réelle nécessitera les comptes sécurisés, les contrats et un fournisseur de paiements autorisé.</div>
 <div class="card"><h3>⚙️ Paramètres de la garderie</h3><form id="formBillingSettings"><div class="billing-grid">
 <div><label>Nom de la garderie</label><input name="nom" maxlength="120" required placeholder="Garderie Les Petits Bonheurs"></div>
-<div><label>Téléphone professionnel</label><input name="telephone" maxlength="40" placeholder="418 555-0100"></div>
+<div><label>Téléphone professionnel</label><input name="telephone" type="tel" maxlength="40" placeholder="418-555-0100"></div>
 <div class="form-wide"><label>Adresse complète de la garderie</label><input name="adresse" maxlength="240" placeholder="123 rue Exemple, Québec (Québec) G1A 1A1"></div>
 <div><label>Courriel professionnel</label><input name="courriel" type="email" maxlength="120" placeholder="info@exemple.ca"></div>
 <div><label>Fréquence de facturation</label><select name="frequence"><option value="semaine">Chaque semaine</option><option value="deux_semaines">Toutes les deux semaines</option><option value="mois">Chaque mois</option></select></div>
@@ -791,7 +791,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <section id="parametres" class="page"><h2>⚙️ Paramètres</h2><div class="card"><h3>Prototype LOGIKIDS</h3><p>Version locale gratuite. Les données de démonstration restent dans ce navigateur. Un compte parent réel et une base de données sécurisée seront nécessaires avant de travailler avec des renseignements réels.</p><button class="action secondary" id="exporter" type="button">Exporter les données de démonstration (JSON)</button></div></section>
 <section id="contact" class="page"><h2>💬 Contacts et messagerie</h2>
 <div class="card"><h3>🔐 Messagerie privée LOGIKIDS</h3><p>Échanges réels entre parents et éducatrices autorisés, après activation du compte sécurisé et de Supabase.</p><div id="contactAuthStatus" class="secure-banner warning">Pas encore configuré : ne communique pas entre appareils.</div><button class="action" type="button" id="goSecureMessaging" onclick="document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='compte'));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page==='compte'?'page':'false'));window.scrollTo(0,0);">Accéder aux messages privés</button><p class="muted tiny" style="margin:10px 0 0">Version messagerie : correctif du 22 novembre 2026</p></div>
-<h3>Coordonnées et essais locaux</h3><div class="card"><h3>Coordonnées de la garderie</h3><p class="muted">Les informations de cette démonstration sont locales à cet appareil.</p><form id="formContact"><label>Téléphone professionnel</label><input name="telephone" type="tel" placeholder="Ex. : 418 555-0123"><label>WhatsApp (avec indicatif)</label><input name="whatsapp" type="tel" placeholder="Ex. : +1 418 555-0123"><label>Courriel professionnel</label><input name="courriel" type="email" placeholder="contact@exemple.ca"><button class="action">Enregistrer mes coordonnées</button></form><div class="grid" id="liensContact"></div></div>
+<h3>Coordonnées et essais locaux</h3><div class="card"><h3>Coordonnées de la garderie</h3><p class="muted">Les informations de cette démonstration sont locales à cet appareil.</p><form id="formContact"><label>Téléphone professionnel</label><input name="telephone" type="tel" placeholder="Ex. : 418-555-0123"><label>WhatsApp (avec indicatif)</label><input name="whatsapp" type="tel" placeholder="Ex. : +1 418-555-0123"><label>Courriel professionnel</label><input name="courriel" type="email" placeholder="contact@exemple.ca"><button class="action">Enregistrer mes coordonnées</button></form><div class="grid" id="liensContact"></div></div>
 <div class="card"><h3>👨‍👩‍👧 Répertoire des parents (fictifs)</h3><form id="formParent"><label>Nom du parent fictif</label><input name="nom" required maxlength="80" placeholder="Ex. : Parent de Alex"><label>Enfant associé (facultatif)</label><select name="enfant" id="enfantParent"></select><label>Téléphone</label><input name="telephone" type="tel"><label>WhatsApp</label><input name="whatsapp" type="tel"><label>Messenger (lien)</label><input name="messenger" type="url"><label>Courriel</label><input name="courriel" type="email"><button class="action">Ajouter le parent</button></form><div id="listeParentsContact"></div></div>
 <div class="card"><h3>💬 Messagerie LOGIKIDS — simulation locale</h3><p class="hint">Les messages sont des essais visibles seulement sur cet appareil. Ils ne sont ni transmis aux parents ni privés entre comptes réels.</p><form id="formMessage"><label>Conversation avec</label><select name="parentId" id="parentMessage" required></select><label>Expéditeur simulé</label><select name="expediteur"><option value="Garderie">Garderie → Parent</option><option value="Parent">Parent → Garderie</option></select><label>Message d'essai</label><textarea name="texte" required maxlength="2000" placeholder="Écrivez un message fictif..."></textarea><button class="action">Ajouter au fil de démonstration</button></form><h3>Historique de la conversation</h3><div id="listeMessages"></div></div></section>
 
@@ -974,6 +974,12 @@ function persist(key,value){try{localStorage.setItem(key,JSON.stringify(value));
 const imagesNavigation=Object.fromEntries([...document.querySelectorAll('.dashboard-tile[data-go]')].map(tuile=>[tuile.dataset.go,tuile.querySelector('img.tile-art')?.getAttribute('src')||'']));
 const iconeCompteSvg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><radialGradient id="b"><stop stop-color="#fff"/><stop offset="1" stop-color="#e3eef9"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#b)" stroke="#d7a64a" stroke-width="3"/><path d="M33 44v-9c0-23 34-23 34 0v9" fill="none" stroke="#153864" stroke-width="8" stroke-linecap="round"/><rect x="24" y="43" width="52" height="38" rx="9" fill="#17416e" stroke="#c99c42" stroke-width="4"/><circle cx="50" cy="58" r="5" fill="#efc66a"/><path d="M50 61v9" stroke="#efc66a" stroke-width="5" stroke-linecap="round"/></svg>';
 imagesNavigation.compte='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(iconeCompteSvg);
+// Icônes Personnel / Sac : même médaillon clair, marine et doré que le menu.
+const lkNavMedallion=body=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#f0f7ff" stroke="#d7a64a" stroke-width="3"/>'+body+'</svg>';
+const lkNavImage=body=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(lkNavMedallion(body));
+imagesNavigation.personnel=lkNavImage('<circle cx="30" cy="35" r="10" fill="#c49a43"/><circle cx="70" cy="35" r="10" fill="#c49a43"/><path d="M12 68v-8q0-13 18-13t18 13v8zM52 68v-8q0-13 18-13t18 13v8z" fill="#557ca7"/><circle cx="50" cy="39" r="14" fill="#17365d" stroke="#fff" stroke-width="2"/><path d="M28 79V66q0-16 22-16t22 16v13z" fill="#17365d" stroke="#fff" stroke-width="2"/>');
+imagesNavigation.sacSecure=imagesNavigation.sac=lkNavImage('<path d="M40 28v-7q10-10 20 0v7" fill="none" stroke="#17365d" stroke-width="6" stroke-linecap="round"/><rect x="23" y="26" width="54" height="55" rx="14" fill="#285589" stroke="#17365d" stroke-width="3"/><path d="M26 43h48" stroke="#caa34e" stroke-width="4"/><rect x="32" y="51" width="36" height="19" rx="6" fill="#eac36c" stroke="#17365d" stroke-width="2"/><path d="M38 57h24" stroke="#17365d" stroke-width="2" stroke-linecap="round"/>');
+
 $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const illustration=imagesNavigation[id];
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
@@ -6367,7 +6373,7 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
  const contact=id('contact');
  if(contact){const subtitle=[...contact.children].find(x=>x.tagName==='H3');if(subtitle)subtitle.style.display='none';tabGroup(contact,contact.querySelector('.card'),[
  {key:'coords',label:'☎️ Coordonnées',nodes:[cardFor('formContact')]},
- {key:'directory',label:'👥 Répertoire (essai)',nodes:[cardFor('formParent')]},
+ {key:'directory',label:'👥 Répertoire',nodes:[cardFor('formParent')]},
  {key:'messages',label:'💬 Messagerie',nodes:[id('goSecureMessaging')?.closest('.card'),cardFor('formMessage')]}
  ],'coords');}
  const account=id('compte'),signed=id('signedCard'),chat=id('realChatCard'),recover=id('recoverCard'),auth=id('authCard');
@@ -6768,4 +6774,160 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
  window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,10000);void refresh();
 })();
 </script>
+<style>
+/* LOGIKIDS — navigation lisible, sur ordinateur comme sur écran tactile. */
+@media(min-width:791px){
+ .app-shell{grid-template-columns:265px minmax(0,1fr)}
+ #menu .key{font-size:14.5px!important;min-height:48px!important;padding:7px 9px!important;gap:10px!important}
+}
+@media(min-width:791px) and (max-width:1160px){
+ .app-shell{grid-template-columns:235px minmax(0,1fr)}
+ #menu .key{font-size:14px!important}
+}
+#menu .key .nav-art{width:34px!important;height:34px!important;min-width:34px!important;flex-basis:34px!important}
+#menu .key .emoji{font-size:25px!important;min-width:34px!important;text-align:center;flex:0 0 34px}
+#menu .key .nav-label{white-space:normal;overflow-wrap:anywhere;min-width:0;line-height:1.25}
+#menu .key[hidden]{display:none!important}
+@media(max-width:790px){
+ #menu{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ #menu .key{font-size:13px!important;min-height:76px!important;padding:7px 4px!important;gap:5px!important}
+ #menu .key .nav-art{width:34px!important;height:34px!important;min-width:34px!important;flex-basis:34px!important}
+ #menu .key .emoji{font-size:28px!important;flex:0 0 auto}
+}
+@media(max-width:350px){#menu{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+</style>
+<script>
+(()=>{
+ // Format progressif : ne tronque pas les indicatifs internationaux ni les extensions.
+ const selector='input[type="tel"],input[name="telephone"],input[name="whatsapp"],input[name="phone"],input[name="tel"]';
+ const groups=d=>[d.slice(0,3),d.slice(3,6),d.slice(6)].filter(Boolean).join('-');
+ function format(v,whatsapp=false){
+  v=String(v||'').trim();if(!v)return '';
+  if(/[a-z#;]/i.test(v))return v;
+  const d=v.replace(/\D/g,'');
+  if(v.startsWith('+')){
+   if(d.startsWith('1')&&d.length<=11)return '+1'+(d.length>1?' '+groups(d.slice(1)):'');
+   return '+'+d;
+  }
+  if(d.length===11&&d.startsWith('1'))return '+1 '+groups(d.slice(1));
+  if(d.length<=10)return groups(d);
+  return v;
+ }
+ window.lkFormatTelephone=format;
+ function setup(e){
+  if(!(e instanceof HTMLInputElement)||!e.matches(selector))return;
+  if(e.type==='text')e.type='tel';
+  if(!e.placeholder)e.placeholder=e.name==='whatsapp'?'+1 418-555-1234':'418-555-1234';
+  if(!e.autocomplete||e.autocomplete==='off')e.autocomplete='tel';
+ }
+ document.addEventListener('focusin',e=>{const x=e.target;setup(x);if(x instanceof HTMLInputElement&&x.matches(selector)&&x.value&&!e.target.oninput){x.value=format(x.value,x.name==='whatsapp');}});
+ document.addEventListener('input',e=>{
+  const x=e.target;if(!(x instanceof HTMLInputElement)||!x.matches(selector)||e.isComposing)return;
+  // Le personnel possède déjà son propre format validé à dix chiffres.
+  if(x.closest('#lkStaffDialog'))return;
+  setup(x);const old=x.value,at=x.selectionStart,newValue=format(old,x.name==='whatsapp');
+  if(old===newValue)return;
+  const n=old.slice(0,at??old.length).replace(/\D/g,'').length;
+  x.value=newValue;
+  if(at!=null){let pos=0,count=0;while(pos<newValue.length&&count<n){if(/\d/.test(newValue[pos]))count++;pos++;}try{x.setSelectionRange(pos,pos);}catch(_){}}
+ });
+ document.querySelectorAll(selector).forEach(setup);
+})();
+</script>
+
+<style>
+body[data-access-role="responsable"] #parents > :not(h2):not(.lk-page-back):not(.lk-universal-back):not(#lkParentDirectory):not(#lkParentDirectoryDialog):not([data-lk-back]){display:none!important}
+#lkParentDirectory[hidden],#lkParentDirectoryDialog:not([open]),#lkContactParentLink[hidden]{display:none!important}
+body[data-access-role="responsable"] #formParent,body[data-access-role="responsable"] #listeParentsContact,body[data-access-role="responsable"] #lkContactParentDemoTitle{display:none!important}
+#lkParentDirectory .lk-parent-tools{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+#lkParentDirectory label{flex:1 1 170px;margin:0}
+#lkParentDirectory label input,#lkParentDirectory label select{margin:4px 0 0}
+#lkParentDirectory .lk-parent-tools button{margin:0}
+.lk-parent-line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #dbe3ef}
+.lk-parent-line>div:first-child{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
+.lk-parent-contact-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.lk-parent-contact-actions a,.lk-parent-contact-actions button{margin:0;min-height:40px}
+#lkParentDirectoryDialog{width:min(640px,calc(100vw - 20px));max-height:85dvh;overflow:auto;border:0;border-radius:14px;background:white;color:#17365d;padding:14px 18px}
+#lkParentDirectoryDialog::backdrop{background:#0e254b94}
+#lkParentDirectoryDialog .lk-parent-head{position:sticky;top:-14px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:white;z-index:3;padding:10px 0;border-bottom:1px solid #dbe3ef}
+#lkParentDirectoryDialog .lk-parent-head h3{margin:0;overflow-wrap:anywhere}
+#lkParentDirectoryDialog .lk-parent-head button{background:#17365d!important;color:white!important;font-size:22px;min-width:44px;min-height:44px;margin:0}
+#lkParentDirectoryDialog .lk-parent-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#lkParentDirectoryDialog .lk-parent-fields label{margin:0}
+#lkParentDirectoryDialog .lk-parent-fields input{width:100%;margin:4px 0 0}
+#lkParentDirectoryDialog .lk-parent-footer{position:sticky;bottom:-14px;background:white;padding:8px 0;z-index:2;border-top:1px solid #dbe3ef}
+#lkParentDirectoryDialog .lk-parent-footer button{margin:0;min-height:44px}
+@media(max-width:540px){#lkParentDirectoryDialog .lk-parent-fields{grid-template-columns:1fr}#lkParentDirectory .lk-parent-tools button{flex:1 1 auto}}
+</style>
+<script>
+(()=>{
+ const page=document.getElementById('parents'), title=page.querySelector('h2'),oldTitle=title.textContent;
+ const root=document.createElement('div');root.id='lkParentDirectory';root.className='card';root.hidden=true;page.append(root);
+ const dialog=document.createElement('dialog');dialog.id='lkParentDirectoryDialog';page.append(dialog);
+ const oldCard=document.getElementById('formParent').closest('.card');oldCard.querySelector('h3').id='lkContactParentDemoTitle';
+ const shortcut=document.createElement('button');shortcut.type='button';shortcut.id='lkContactParentLink';shortcut.className='action';shortcut.textContent='Ouvrir le répertoire des parents';shortcut.hidden=true;shortcut.onclick=()=>ouvrir('parents');oldCard.append(shortcut);
+ const el=(tag,value,parent)=>{const x=document.createElement(tag);if(value!=null)x.textContent=value;parent.append(x);return x;};
+ const btn=(value,parent,fn)=>{const b=el('button',value,parent);b.type='button';b.className='action secondary';b.onclick=fn;return b;};
+ let epoch=0,previous='',garderie='',busy=false;
+ const role=()=>roleAccess==='responsable'&&chatUser?.id&&sb?chatUser.id:'';
+ const context=()=>page.classList.contains('active')?role():'';
+ function dismiss(){if(dialog.open)dialog.close();dialog.oncancel=null;dialog.replaceChildren();}
+ function header(t,close){const h=el('div',null,dialog);h.className='lk-parent-head';el('h3',t,h);btn('✕',h,close).setAttribute('aria-label','Fermer');}
+ async function load(){
+  const key=context(),n=++epoch,current=()=>key&&key===context()&&n===epoch;dismiss();root.replaceChildren();busy=false;if(!key)return;
+  const toolbar=el('div',null,root);toolbar.className='lk-parent-tools';
+  const l=el('label','Garderie',toolbar),garden=el('select',null,l);
+  const ql=el('label','Rechercher',toolbar),search=el('input',null,ql);search.type='search';search.placeholder='Nom du parent ou de l’enfant';
+  btn('＋ Ajouter / rattacher un parent',toolbar,()=>{
+   dismiss();header('Ajouter un parent',dismiss);
+   el('p','Pour protéger les dossiers des enfants, utilisez le rattachement vérifié existant. Le parent doit disposer d’un compte confirmé.',dialog);
+   btn('Inscriptions',dialog,()=>{dismiss();ouvrir('inscriptions');});
+   btn('Contrats',dialog,()=>{dismiss();ouvrir('contrats');});
+   dialog.showModal();
+  }).className='action';
+  btn('Actualiser',toolbar,()=>void read());const status=el('p','Chargement…',root);status.setAttribute('role','status');
+  const list=el('div',null,root);let rows=[],seq=0,pageNumber=0;
+  function contactLink(caption,url,parent){if(!url)return;const a=el('a',caption,parent);a.className='linkaction';a.href=url;if(url.startsWith('https:')){a.target='_blank';a.rel='noopener noreferrer';}}
+  function paint(){
+   list.replaceChildren();const needle=search.value.trim().toLocaleLowerCase('fr-CA');const selected=rows.filter(p=>[p.nom,p.enfants,p.courriel].join(' ').toLocaleLowerCase('fr-CA').includes(needle));status.textContent=selected.length+' parent(s)';if(!selected.length){el('p','Aucun parent correspondant. Les parents rattachés à un enfant admissible apparaissent ici.',list);return;}
+   const total=Math.ceil(selected.length/15);pageNumber=Math.min(pageNumber,total-1);
+   for(const p of selected.slice(pageNumber*15,pageNumber*15+15)){
+    const row=el('div',null,list);row.className='lk-parent-line';const info=el('div',null,row);el('strong',p.nom,info);el('div','Enfant(s) : '+p.enfants,info);
+    const actions=el('div',null,row);actions.className='lk-parent-contact-actions';
+    const tel=numero(p.telephone);if(tel)contactLink('☎ Téléphone','tel:'+tel,actions);
+    let wa=String(p.whatsapp||'').replace(/\D/g,'');if(wa.length===10)wa='1'+wa;if(wa.length>=7&&wa.length<=15)contactLink('WhatsApp','https://wa.me/'+wa,actions);
+    contactLink('Messenger',urlMessenger(p.messenger),actions);
+    if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.courriel||''))contactLink('Courriel','mailto:'+encodeURIComponent(p.courriel),actions);
+    btn('Ouvrir',actions,()=>edit(p));
+   }
+   if(total>1){const nav=el('div',null,list);nav.className='lk-staff-pagination';btn('‹ Précédent',nav,()=>{pageNumber--;paint();}).disabled=pageNumber===0;el('span',(pageNumber+1)+' / '+total,nav);btn('Suivant ›',nav,()=>{pageNumber++;paint();}).disabled=pageNumber+1>=total;}
+  }
+  async function read(){const g=garden.value,i=++seq;rows=[];list.replaceChildren();status.textContent='Chargement…';if(!g){status.textContent='Aucune garderie autorisée.';return;}garderie=g;
+   try{const all=[];for(let off=0;;off+=200){const r=await sb.rpc('lk_parents_repertoire_lister',{p_garderie:g}).range(off,off+199);if(!current()||seq!==i)return;if(r.error)throw r.error;all.push(...(r.data||[]));if((r.data||[]).length<200)break;}rows=all;pageNumber=0;paint();}
+   catch(e){if(current()&&seq===i)status.textContent='Répertoire indisponible : '+e.message;}
+  }
+  function edit(p){
+   if(!current()||busy)return;const g=garden.value;dismiss();let dirty=false;const close=()=>{if(!busy&&(!dirty||confirm('Fermer sans enregistrer les modifications ?')))dismiss();};header('Dossier — '+p.nom,close);
+   const form=el('form',null,dialog);el('p','Enfant(s) : '+p.enfants,form);el('p','Compte confirmé : '+p.compte,form);
+   const fields=el('div',null,form);fields.className='lk-parent-fields';
+   const inputs={};
+   for(const [name,label,type,max] of [['nom','Nom du parent','text',160],['telephone','Téléphone','tel',40],['whatsapp','WhatsApp','tel',40],['messenger','Messenger (lien)','url',300],['courriel','Courriel de contact','email',254]]){
+    const l=el('label',label,fields),input=el('input',null,l);input.type=type;input.name=name;input.maxLength=max;input.value=type==='tel'?window.lkFormatTelephone(p[name]):p[name]||'';input.required=name==='nom';inputs[name]=input;
+   }
+   el('p','Modifier ces coordonnées ne change ni le compte de connexion ni les autorisations parentales.',form);
+   const feedback=el('p','',form);feedback.setAttribute('role','status');
+   const footer=el('div',null,form);footer.className='lk-parent-footer';const save=el('button','Enregistrer',footer);save.className='action';save.type='submit';
+   form.addEventListener('input',()=>dirty=true);
+   dialog.oncancel=e=>{if(busy||dirty&&!confirm('Fermer sans enregistrer les modifications ?'))e.preventDefault();};
+   form.onsubmit=async e=>{e.preventDefault();if(!current()||busy||g!==garden.value)return;busy=true;save.disabled=true;try{const r=await sb.rpc('lk_parents_repertoire_enregistrer',{p_garderie:g,p_parent:p.parent_id,...Object.fromEntries(Object.entries(inputs).map(([k,v])=>['p_'+k,v.value.trim()]))});if(r.error||r.data!==true)throw r.error||Error('Enregistrement non confirmé.');if(current()){dirty=false;dismiss();lkToast('Coordonnées enregistrées',true);void read();}}catch(e){if(current())feedback.textContent=e.message;}finally{busy=false;save.disabled=false;}};
+   dialog.showModal();
+  }
+  garden.onchange=()=>{dismiss();void read();};search.oninput=()=>{pageNumber=0;paint();};
+  try{const r=await sb.rpc('lk_garderies_corrections');if(!current())return;if(r.error)throw r.error;for(const g of r.data||[])garden.add(new Option(g.nom,g.id));if([...garden.options].some(o=>o.value===garderie))garden.value=garderie;void read();}catch(e){if(current())status.textContent='Garderies indisponibles : '+e.message;}
+ }
+ function sync(){const allowed=!!role();root.hidden=!allowed;shortcut.hidden=!allowed;title.textContent=allowed?'👥 Parents':oldTitle;const k=context();if(k!==previous){previous=k;void load();}}
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['class']});sync();
+})();
+</script>
+
 </body></html>
