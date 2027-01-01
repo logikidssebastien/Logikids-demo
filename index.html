@@ -584,8 +584,8 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="dashboard-presence-card card"><div class="section-lead"><div><h3>🟢 Présences aujourd’hui</h3><p class="muted">La garderie confirme les arrivées et les départs. Les parents pourront consulter leur enfant après activation des comptes sécurisés.</p></div><button type="button" class="action" data-go="presences">Gérer les présences</button></div><div id="presenceDashboard"></div></div>
 </section>
 <section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card" id="lkChildSecure" hidden><h3>Dossiers des enfants — Supabase</h3><p id="lkChildSecureIntro" class="muted"></p><div class="lk-child-tools"><button type="button" class="action" id="lkChildAdd" hidden>Ajouter un enfant</button><button type="button" class="action secondary" id="lkChildReload">Actualiser</button></div><div id="lkChildFilterWrap" hidden><div id="lkChildViewButtons" class="lk-child-views" role="group" aria-label="Afficher les dossiers"></div><select id="lkChildFilter" hidden aria-hidden="true" tabindex="-1"><option value="actuels">Enfants actuels</option><option value="inscriptions">Inscriptions à suivre</option><option value="archives">Archives</option><option value="tous">Tous les dossiers</option></select></div><p id="lkChildSecureStatus" role="status"></p><div id="lkChildEditFeedback" role="status"></div><div id="lkChildSecureRows"></div>
-<dialog id="lkChildEditPanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildEditTitle" hidden><h3 id="lkChildEditTitle">Modifier le dossier</h3><form id="lkChildEditForm"><div id="lkChildGarderieWrap" hidden><label for="lkChildGarderie">Garderie</label><select id="lkChildGarderie" name="garderie"></select></div><label for="lkChildEditName">Prénom</label><input id="lkChildEditName" name="prenom" maxlength="100" required><label for="lkChildEditBirth">Date de naissance</label><input id="lkChildEditBirth" type="date" name="naissance" required><label for="lkChildEditEntry">Date d’entrée</label><input id="lkChildEditEntry" type="date" name="entree" required><p class="muted" id="lkChildEditHint">Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.</p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildEditSave">Enregistrer</button><button type="button" class="action secondary" id="lkChildEditCancel">Annuler</button></div><p id="lkChildEditStatus" role="status"></p></form><button type="button" class="action secondary" id="lkChildEditAllergies" hidden>⚠️ Allergies et consignes de cet enfant</button></dialog>
-<dialog id="lkChildManagePanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildManageTitle" hidden><h3 id="lkChildManageTitle">Inscription</h3><p id="lkChildManageName"></p><form id="lkChildManageForm"><div id="lkChildManageChoices" class="lk-child-choices" role="group" aria-label="Actions possibles"></div><select id="lkChildManageAction" hidden aria-hidden="true" tabindex="-1"></select><div id="lkChildManageDateWrap" hidden><label for="lkChildManageDate">Premier jour sans fréquentation</label><input id="lkChildManageDate" type="date"></div><p id="lkChildManageHint" class="muted"></p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildManageSave" disabled>Appliquer</button><button type="button" class="action secondary" id="lkChildManageCancel">Fermer</button></div><p id="lkChildManageStatus" role="status"></p></form></dialog>
+<dialog id="lkChildEditPanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildEditTitle" hidden><div class="lk-child-fixed-head"><h3 id="lkChildEditTitle">Modifier le dossier</h3><button type="button" class="action secondary lk-window-close" aria-label="Fermer la fenêtre" data-close-via="lkChildEditCancel">×</button></div><form id="lkChildEditForm"><div id="lkChildGarderieWrap" hidden><label for="lkChildGarderie">Garderie</label><select id="lkChildGarderie" name="garderie"></select></div><label for="lkChildEditName">Prénom</label><input id="lkChildEditName" name="prenom" maxlength="100" required><label for="lkChildEditBirth">Date de naissance</label><input id="lkChildEditBirth" type="date" name="naissance" required><label for="lkChildEditEntry">Date d’entrée</label><input id="lkChildEditEntry" type="date" name="entree" required><p class="muted" id="lkChildEditHint">Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.</p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildEditSave">Enregistrer</button><button type="button" class="action secondary" id="lkChildEditCancel">Annuler</button></div><p id="lkChildEditStatus" role="status"></p></form><button type="button" class="action secondary" id="lkChildEditAllergies" hidden>⚠️ Allergies et consignes de cet enfant</button></dialog>
+<dialog id="lkChildManagePanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildManageTitle" hidden><div class="lk-child-fixed-head"><h3 id="lkChildManageTitle">Inscription</h3><button type="button" class="action secondary lk-window-close" aria-label="Fermer la fenêtre" data-close-via="lkChildManageCancel">×</button></div><p id="lkChildManageName"></p><form id="lkChildManageForm"><div id="lkChildManageChoices" class="lk-child-choices" role="group" aria-label="Actions possibles"></div><select id="lkChildManageAction" hidden aria-hidden="true" tabindex="-1"></select><div id="lkChildManageDateWrap" hidden><label for="lkChildManageDate">Premier jour sans fréquentation</label><input id="lkChildManageDate" type="date"></div><p id="lkChildManageHint" class="muted"></p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildManageSave" disabled>Appliquer</button><button type="button" class="action secondary" id="lkChildManageCancel">Fermer</button></div><p id="lkChildManageStatus" role="status"></p></form></dialog>
 <dialog id="lkChildAllergyPanel" class="lk-child-edit lk-child-dialog" aria-label="Renseignements sur les allergies" hidden></dialog>
 <div id="lkChildSecureNav" class="lk-child-nav" hidden><button type="button" class="action secondary" id="lkChildPrev">Précédent</button><span id="lkChildPage">Page 1</span><button type="button" class="action secondary" id="lkChildNext">Suivant</button></div></div><div id="lkChildLocal"><div class="card"><h3>Enfants fictifs — démonstration locale</h3><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants fictifs</h3><div id="listeEnfants"></div></div></div></section>
 <style>
@@ -4202,8 +4202,8 @@ const lkCarte=(()=>{
  async function startAllergy(item){
   if(!key||key!==context()||busy||saving||editRecord)return;
   const record={...item,allergy:true};editRecord=record;feedback.textContent='';updateAdd();reload.disabled=true;previous.disabled=true;next.disabled=true;
-  allergyPanel.replaceChildren();element('h3','Allergies — '+(item.prenom||'Enfant'),allergyPanel);
-  const close=element('button','Fermer',allergyPanel);close.type='button';close.className='action secondary';close.onclick=()=>{if(!saving){closeEdit();void refresh();}};
+  allergyPanel.replaceChildren();const head=element('div','',allergyPanel);head.className='lk-child-fixed-head';element('h3','Allergies — '+(item.prenom||'Enfant'),head);
+  const close=element('button','×',head);close.type='button';close.className='action secondary lk-window-close';close.setAttribute('aria-label','Fermer la fenêtre');close.onclick=()=>{if(!saving){closeEdit();void refresh();}};
   const box=element('div','Vérification…',allergyPanel);box.className='lk-allergy-alert';box.setAttribute('role','status');
   const k=key,n=epoch,valid=()=>k===context()&&n===epoch&&editRecord===record&&section.classList.contains('active');
   openChildDialog(allergyPanel);close.focus();
@@ -4224,7 +4224,7 @@ const lkCarte=(()=>{
   const consignes=element('textarea','',fields);consignes.id='lkChildAllergyInstructions';consignes.maxLength=1000;consignes.value=existing.consignes||'';
   const verify=element('label','',form);verify.id='lkChildAllergyVerifyWrap';const check=element('input','',verify);check.type='checkbox';verify.append('J’ai vérifié ces renseignements.');
   element('p','Utilisez uniquement des renseignements fictifs pendant les essais.',form).className='muted';
-  const save=element('button','Enregistrer les allergies',form);save.type='submit';save.className='action';
+  const footer=element('div','',form);footer.className='lk-fixed-form-actions';const save=element('button','Enregistrer les allergies',footer);save.type='submit';save.className='action';
   const msg=element('p','',form);msg.setAttribute('role','status');
   const syncFields=()=>{const known=select.value==='connues',needs=select.value!=='a_verifier';fields.hidden=!known;details.required=known;details.disabled=!known||saving;consignes.disabled=!known||saving;verify.hidden=!needs;check.required=needs;check.disabled=!needs||saving;save.disabled=saving||(needs&&!check.checked)||(known&&!details.value.trim());};
   select.onchange=()=>{check.checked=false;syncFields();};details.oninput=consignes.oninput=()=>{check.checked=false;syncFields();};check.onchange=syncFields;syncFields();
@@ -6064,7 +6064,7 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
   const label=el(form,'label','Nom complet du signataire');const name=el(label,'input');name.required=true;name.minLength=2;name.maxLength=120;name.autocomplete='name';
   const checkLabel=el(form,'label');const check=el(checkLabel,'input');check.type='checkbox';check.required=true;checkLabel.append(document.createTextNode(consent));
   const status=el(form,'p');status.setAttribute('role','status');
-  const submit=el(form,'button',parentMode?'Signer le contrat':'Signer et transmettre au parent');submit.type='submit';submit.className='action';submit.disabled=!parentMode;
+  const footer=el(form,'div');footer.className='lk-fixed-form-actions';const submit=el(footer,'button',parentMode?'Signer le contrat':'Signer et transmettre au parent');submit.type='submit';submit.className='action';submit.disabled=!parentMode;
   let busy=false,watch;
   function exit(){if(dialog.open)dialog.close();dialog.remove();clearInterval(watch);}
   close.onclick=()=>{if(!busy)exit();};dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy)exit();});
@@ -6547,7 +6547,7 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
   async function readJobs(gid){const items=[];for(let off=0;;off+=200){const r=await sb.rpc('lk_postes_lister',{p_garderie:gid}).range(off,off+199);if(r.error)throw r.error;items.push(...(r.data||[]));if((r.data||[]).length<200)break;}return items;}
   async function showJobs(){
    if(!valid()||busy||!garden.value)return;const gid=garden.value;close();
-   const title=el('div',null,jobsDialog);title.className='lk-staff-header';el('h3','Gestion des postes',title);button('✕',title,()=>{if(!busy)close();});
+   const title=el('div',null,jobsDialog);title.className='lk-staff-header';el('h3','Gestion des postes',title);button('✕',title,()=>{if(!busy)close();}).setAttribute('aria-label','Fermer la fenêtre');
    const msg=el('p','Chargement…',jobsDialog);msg.setAttribute('role','status');const area=el('div',null,jobsDialog);
    const input=el('input',null,jobsDialog);input.placeholder='Nouveau poste';input.maxLength=100;
    const current=()=>valid()&&jobsDialog.open&&garden.value===gid;
@@ -6576,7 +6576,7 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
   }
   function edit(p){
    if(!valid()||!garden.value||busy)return;const gid=garden.value;close();
-   const header=el('div',null,dialog);header.className='lk-staff-header';el('h3',p?'Dossier — '+p.prenom+' '+p.nom:'Nouvel employé',header);button('✕',header,()=>{if(!busy)close();});
+   const header=el('div',null,dialog);header.className='lk-staff-header';el('h3',p?'Dossier — '+p.prenom+' '+p.nom:'Nouvel employé',header);button('✕',header,()=>{if(!busy)close();}).setAttribute('aria-label','Fermer la fenêtre');
    const f=el('form',null,dialog),fields=el('div',null,f);fields.className='lk-staff-fields';
    const controls={};let photoAction='garder',photoValue=null,photoBusy=false,photoEpoch=0;
    const photoRow=el('div',null,fields);photoRow.className='lk-wide lk-staff-photo-row';
@@ -6625,7 +6625,7 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    async function readPreparation(){try{const r=await sb.rpc('lk_personnel_permissions_lire',{p_garderie:gid,p_id:p?.id||null});if(!formCurrent())return;if(r.error)throw r.error;choices=r.data||{};prepReady=true;}catch(e){if(formCurrent())permStatus.textContent='Préparation indisponible : '+e.message;}finally{if(formCurrent())drawPermission();}}
    async function readPermission(){const seq=++permissionSeq;permissionReady=false;permissionRow=null;permissionChanged=false;wanted=false;drawPermission();permStatus.textContent='Vérification…';try{if(!account.value){permStatus.textContent='Rattachez un compte pour activer les corrections.';return;}const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(seq!==permissionSeq||!formCurrent())return;if(r.error)throw r.error;permissionRow=(r.data||[]).find(a=>a.educatrice_id===account.value)||null;wanted=!!permissionRow?.montants;permissionReady=true;permStatus.textContent=permissionRow?'Les autres accès sont préparés, mais pas encore activés.':'Compte non admissible à la délégation.';}catch(e){if(seq===permissionSeq)permStatus.textContent='Lecture impossible : '+e.message;}finally{if(seq===permissionSeq)drawPermission();}}
    const previousAccountChange=account.onchange;account.onchange=()=>{previousAccountChange();void readPermission();};state.onchange=drawPermission;
-   const message=el('p','',f);message.setAttribute('role','status');const save=el('button','Enregistrer',f);save.type='submit';save.className='action';
+   const message=el('p','',f);message.setAttribute('role','status');const footer=el('div',null,f);footer.className='lk-fixed-form-actions';const save=el('button','Enregistrer',footer);save.type='submit';save.className='action';
    f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||photoBusy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));
     if(payload.telephone&&payload.telephone.replace(/\D/g,'').length!==10){message.textContent='Le téléphone doit contenir 10 chiffres.';phone.focus();return;}
     payload.poste=postSelect.value==='__autre__'?custom.value.trim():postSelect.value;payload.poste_nouveau=postSelect.value==='__autre__';payload.photo_action=photoAction;if(photoAction==='remplacer')payload.photo=photoValue;
@@ -6653,4 +6653,70 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
 #lkStaffDialog .lk-staff-permission:disabled{opacity:.6}
 @media(max-width:340px){#lkStaffDialog .lk-staff-permission-grid{grid-template-columns:1fr}}
 </style>
+
+<style id="lkPersistentWindowControls20270101">
+/* Les en-têtes restent visibles dans le conteneur qui défile. */
+#lkStaffDialog[open],#lkStaffJobsDialog[open],#lkChildSecure dialog.lk-child-dialog[open],.lk-pointage-dialog[open]{
+ box-sizing:border-box;max-height:calc(100dvh - 24px);overscroll-behavior:contain;scroll-padding-top:74px;scroll-padding-bottom:66px;
+}
+#lkStaffDialog .lk-staff-header,#lkStaffJobsDialog .lk-staff-header,
+#lkChildSecure dialog .lk-child-fixed-head,.lk-pointage-dialog .lk-pointage-head{
+ position:sticky;top:-20px;z-index:8;display:flex;align-items:center;justify-content:space-between;
+ gap:10px;background:#fff;color:#17375e;padding:12px 0;border-bottom:1px solid #dbe2eb;
+ margin:0 0 10px;isolation:isolate;
+}
+#lkStaffJobsDialog .lk-staff-header{top:-18px}
+.lk-pointage-dialog .lk-pointage-head{top:0}
+#lkChildSecure dialog .lk-child-fixed-head h3,#lkStaffDialog .lk-staff-header h3,#lkStaffJobsDialog .lk-staff-header h3,.lk-pointage-dialog .lk-pointage-head h3{
+ margin:0;min-width:0;overflow-wrap:anywhere;font-size:clamp(16px,2.7vw,20px);
+}
+#lkStaffDialog .lk-staff-header button,#lkStaffJobsDialog .lk-staff-header button,#lkChildSecure .lk-window-close,.lk-pointage-dialog .lk-pointage-head button{
+ flex:0 0 44px;min-width:44px;min-height:44px;margin:0!important;padding:0!important;
+ background:#17365d!important;color:#fff!important;border:1px solid #17365d!important;
+ border-radius:8px;font-size:23px;line-height:1;box-shadow:none!important;
+}
+#lkLoginDialog .lk-login-head,#lkSignatureDialog .lk-sign-head{
+ position:sticky;top:0;z-index:8;isolation:isolate;
+}
+#lkLoginDialog .lk-login-close,#lkSignatureDialog .lk-sign-close{min-height:44px;min-width:44px}
+#lkLoginDialog,#lkSignatureDialog{scroll-padding-top:84px;scroll-padding-bottom:68px;overscroll-behavior:contain}
+#lkStaffDialog .lk-fixed-form-actions,#lkChildSecure dialog .lk-fixed-form-actions,
+#lkChildSecure #lkChildEditForm>.lk-child-tools,#lkChildSecure #lkChildManageForm>.lk-child-tools,
+#lkSignatureDialog .lk-fixed-form-actions{
+ position:sticky;bottom:-1px;z-index:6;background:#fff;border-top:1px solid #dbe2eb;
+ padding:8px 0;margin-top:8px;
+}
+#lkStaffDialog .lk-fixed-form-actions button,#lkChildSecure dialog .lk-fixed-form-actions button,#lkSignatureDialog .lk-fixed-form-actions button{margin:0;min-height:44px}
+@media(max-width:550px){
+ #lkStaffDialog[open],#lkStaffJobsDialog[open],#lkChildSecure dialog.lk-child-dialog[open]{padding:12px}
+ #lkStaffDialog .lk-staff-header,#lkStaffJobsDialog .lk-staff-header,#lkChildSecure dialog .lk-child-fixed-head{top:-12px}
+ .lk-pointage-dialog .lk-bill-day-detail{padding:12px}
+ #lkDocumentDialog .lk-doc-toolbar{flex-wrap:nowrap}
+}
+</style>
+<script>
+(()=>{
+ // Ne remplace pas les fonctions de fermeture sécurisées existantes.
+ const modified=new WeakSet();
+ const dialogOf=node=>node instanceof Element?node.closest('dialog[open]'):null;
+ const protect=d=>d&&d.id!=='lkLoginDialog'&&d.id!=='lkDocumentDialog';
+ const confirmClose=d=>!protect(d)||!modified.has(d)||confirm('Des modifications ne sont pas enregistrées. Fermer sans enregistrer ?');
+ const closeSelector='.lk-window-close,.lk-staff-header button,.lk-sign-close,.lk-pointage-head button,#lkChildEditCancel,#lkChildManageCancel';
+ for(const event of ['input','change'])document.addEventListener(event,e=>{
+  const d=dialogOf(e.target);if(protect(d)&&e.target.closest('form'))modified.add(d);
+ },true);
+ document.addEventListener('click',e=>{
+  const d=dialogOf(e.target);if(!d)return;
+  const b=e.target.closest('button');
+  if(protect(d)&&b&&(b.matches('.lk-staff-permission,.lk-staff-photo-row .lk-staff-trash,.lk-child-choices button')))modified.add(d);
+  const closeRequested=b?.matches(closeSelector)||e.target===d&&d.id==='lkStaffDialog';
+  if(closeRequested&&!confirmClose(d)){e.preventDefault();e.stopImmediatePropagation();return;}
+  if(b?.dataset.closeVia){e.preventDefault();e.stopImmediatePropagation();const target=document.getElementById(b.dataset.closeVia);if(target){modified.delete(d);target.click();}}
+ },true);
+ document.addEventListener('cancel',e=>{
+  const d=dialogOf(e.target);if(!confirmClose(d)){e.preventDefault();e.stopImmediatePropagation();}
+ },true);
+ document.addEventListener('close',e=>{modified.delete(e.target);},true);
+})();
+</script>
 </body></html>
