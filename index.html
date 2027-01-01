@@ -6477,22 +6477,43 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
 #lkStaffDialog .lk-wide{grid-column:1/-1}
 @media(max-width:540px){#lkStaffDialog .lk-staff-fields{grid-template-columns:1fr}}
 </style>
+
+<style>
+#lkStaffDialog .lk-staff-header,#lkStaffJobsDialog .lk-staff-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 10px;border-bottom:1px solid #dbe2eb;margin:0 0 12px;background:#fff;color:#17375e}
+.lk-staff-header h3{margin:0;color:#17375e;font-size:20px}
+#lkStaffDialog .lk-staff-fields{gap:8px 12px}#lkStaffDialog textarea{min-height:56px;height:56px}
+#lkStaffDialog [hidden],#lkStaffJobsDialog [hidden]{display:none!important}
+.lk-staff-avatar{width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;background:#e9eef6;color:#17375e;font-size:12px;font-weight:800;flex:none}
+.lk-staff-avatar img{width:100%;height:100%;object-fit:cover}
+.lk-staff-avatar.large{width:72px;height:72px;font-size:20px}
+.lk-staff-name,.lk-staff-photo-row,.lk-staff-job,.lk-staff-pagination{display:flex;align-items:center;gap:10px}
+.lk-staff-job{padding:9px 0;border-bottom:1px solid #dbe2eb}
+.lk-staff-job>div{flex:1}.lk-staff-job small,.lk-staff-photo-row small{display:block;color:#526075}
+.lk-staff-trash{color:#a02630!important;background:#fff0f0!important;border-color:#e4b3b6!important}
+.lk-staff-pagination{justify-content:center;margin-top:10px}
+#lkStaffJobsDialog{width:min(520px,calc(100vw - 24px));max-height:86vh;overflow:auto;border:0;border-radius:14px;padding:18px;background:#fff;color:#17375e}
+#lkStaffJobsDialog::backdrop{background:#152c4985}
+#lkStaffJobsDialog input{width:100%;margin:12px 0 6px}
+#lkStaffJobsDialog details{margin-top:14px}
+</style>
 <script>
 (()=>{
  const page=document.getElementById('personnel'),root=document.getElementById('lkPersonnelRoot');if(!page||!root)return;
  const dialog=document.createElement('dialog');dialog.id='lkStaffDialog';page.append(dialog);
+ const jobsDialog=document.createElement('dialog');jobsDialog.id='lkStaffJobsDialog';page.append(jobsDialog);
  let epoch=0,last='',busy=false,gardenId='',employees=[],accounts=[];
  const context=()=>page.classList.contains('active')&&roleAccess==='responsable'&&chatUser?.id&&sb?chatUser.id:'';
  const el=(t,txt,parent)=>{const x=document.createElement(t);if(txt!=null)x.textContent=txt;if(parent)parent.append(x);return x;};
  const button=(t,parent,fn,cls='action secondary')=>{const b=el('button',t,parent);b.type='button';b.className=cls;b.onclick=fn;return b;};
- function close(){if(dialog.open)dialog.close();dialog.replaceChildren();}
+ function close(){if(dialog.open)dialog.close();dialog.replaceChildren();if(jobsDialog.open)jobsDialog.close();jobsDialog.replaceChildren();}
  dialog.addEventListener('click',e=>{if(e.target===dialog&&!busy)close();});dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  async function load(){
-  close();const k=context(),n=++epoch,valid=()=>k&&k===context()&&n===epoch;root.replaceChildren();employees=[];accounts=[];if(!k)return;
+  close();const k=context(),n=++epoch,valid=()=>k&&k===context()&&n===epoch;root.replaceChildren();employees=[];accounts=[];if(!k)return;let postes=[],pageNo=0,paint=0;const photos=new Map();
   const tools=el('div',null,root);tools.className='lk-staff-tools';
   const garden=el('select'),search=el('input'),filter=el('select');search.placeholder='Rechercher un employé';search.type='search';for(const [v,t] of [['active','Actifs'],['all','Tous'],['inactive','Inactifs']])filter.add(new Option(t,v));
   for(const [t,input] of [['Garderie',garden],['Rechercher',search],['Statut',filter]]){const l=el('label',t,tools);l.append(input);}
   const add=button('＋ Ajouter un employé',tools,()=>edit(null),'action');add.disabled=true;
+  const manage=button('⚙ Gérer les postes',tools,()=>showJobs());manage.disabled=true;
   button('Actualiser',tools,()=>void load());
   const info=el('p','Chargement…',root);info.setAttribute('role','status');const list=el('div',null,root);list.className='lk-staff-list';
   const modes={temps_plein:'Temps plein',temps_partiel:'Temps partiel',remplacement:'Remplacement',autre:'Autre'};
@@ -6500,23 +6521,79 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    if(!valid())return;list.replaceChildren();const q=search.value.trim().toLocaleLowerCase('fr-CA'),vis=employees.filter(p=>(filter.value==='all'||p.actif===(filter.value==='active'))&&[p.prenom,p.nom,p.poste,p.courriel].join(' ').toLocaleLowerCase('fr-CA').includes(q));
    info.textContent=employees.filter(p=>p.actif).length+' employé(s) actif(s) · '+employees.length+' dossier(s)';
    if(!vis.length){el('p','Aucun dossier correspondant.',list);return;}
+   const generation=++paint;const pages=Math.ceil(vis.length/15);pageNo=Math.min(pageNo,pages-1);
+   const shown=vis.slice(pageNo*15,pageNo*15+15),avatars=new Map();
    const t=el('table',null,list),head=t.createTHead().insertRow();for(const label of ['Nom','Poste','Emploi','Compte','Statut',''])el('th',label,head);
-   const body=t.createTBody();for(const p of vis){const tr=body.insertRow();tr.insertCell().textContent=p.prenom+' '+p.nom;tr.insertCell().textContent=p.poste;tr.insertCell().textContent=modes[p.type_emploi]||p.type_emploi;tr.insertCell().textContent=p.compte_id?'Rattaché':'À rattacher';const state=el('span',p.actif?'Actif':'Inactif',tr.insertCell());state.className='lk-staff-status'+(p.actif?'':' inactive');button('Ouvrir',tr.insertCell(),()=>edit(p));}
+   const body=t.createTBody();for(const p of shown){const tr=body.insertRow(),cell=tr.insertCell(),name=el('div',null,cell);name.className='lk-staff-name';const av=el('span',null,name);av.className='lk-staff-avatar';av.setAttribute('aria-hidden','true');avatars.set(p.id,av);drawAvatar(av,p,photos.get(p.id));el('span',p.prenom+' '+p.nom,name);tr.insertCell().textContent=p.poste;tr.insertCell().textContent=modes[p.type_emploi]||p.type_emploi;tr.insertCell().textContent=p.compte_id?'Rattaché':'À rattacher';const state=el('span',p.actif?'Actif':'Inactif',tr.insertCell());state.className='lk-staff-status'+(p.actif?'':' inactive');button('Ouvrir',tr.insertCell(),()=>edit(p));}
+   const nav=el('div',null,list);nav.className='lk-staff-pagination';
+   const prev=button('‹ Précédent',nav,()=>{pageNo--;render();});prev.disabled=pageNo===0;el('span',(pageNo+1)+' / '+pages,nav);
+   const next=button('Suivant ›',nav,()=>{pageNo++;render();});next.disabled=pageNo+1>=pages;
+   const missing=shown.filter(p=>!photos.has(p.id)).map(p=>p.id),gid=garden.value;
+   if(missing.length)void (async()=>{try{const r=await sb.rpc('lk_personnel_photos_lire',{p_garderie:gid,p_ids:missing});if(r.error||!valid()||gid!==garden.value||generation!==paint)return;for(const id of missing)photos.set(id,null);for(const row of r.data||[])photos.set(row.personnel_id,row.image_base64);for(const p of shown)drawAvatar(avatars.get(p.id),p,photos.get(p.id));}catch(_){}})();
+  }
+  function drawAvatar(av,p,base64){av.replaceChildren();if(base64){const img=el('img',null,av);img.alt='';img.src='data:image/jpeg;base64,'+base64;img.onerror=()=>{if(img.parentNode===av){av.replaceChildren();av.textContent=initials(p);}};}else av.textContent=initials(p);}
+  function initials(p){return ((p?.prenom?.trim()?.[0]||'')+(p?.nom?.trim()?.[0]||'')).toLocaleUpperCase('fr-CA')||'👤';}
+  async function readJobs(gid){const items=[];for(let off=0;;off+=200){const r=await sb.rpc('lk_postes_lister',{p_garderie:gid}).range(off,off+199);if(r.error)throw r.error;items.push(...(r.data||[]));if((r.data||[]).length<200)break;}return items;}
+  async function showJobs(){
+   if(!valid()||busy||!garden.value)return;const gid=garden.value;close();
+   const title=el('div',null,jobsDialog);title.className='lk-staff-header';el('h3','Gestion des postes',title);button('✕',title,()=>{if(!busy)close();});
+   const msg=el('p','Chargement…',jobsDialog);msg.setAttribute('role','status');const area=el('div',null,jobsDialog);
+   const input=el('input',null,jobsDialog);input.placeholder='Nouveau poste';input.maxLength=100;
+   const current=()=>valid()&&jobsDialog.open&&garden.value===gid;
+   async function action(act,p,name){
+    if(!current()||busy)return;busy=true;try{const r=await sb.rpc('lk_postes_modifier',{p_garderie:gid,p_id:p?.id||null,p_version:p?.version??null,p_action:act,p_nom:name||null});if(r.error)throw r.error;if(current()){input.value='';await draw();if(current())lkToast('Liste des postes mise à jour',true);}}
+    catch(e){if(current())msg.textContent='Modification impossible : '+e.message;}finally{busy=false;}
+   }
+   button('＋ Ajouter un poste',jobsDialog,()=>{if(input.value.trim())void action('ajouter',null,input.value.trim());},'action');
+   const inactive=el('details',null,jobsDialog);el('summary','Postes retirés ou désactivés',inactive);const hiddenList=el('div',null,inactive);
+   async function draw(){const result=await readJobs(gid);if(!current())return;postes=result;area.replaceChildren();hiddenList.replaceChildren();msg.textContent='Les postes utilisés sont désactivés sans modifier les dossiers.';
+    for(const p of postes){const row=el('div',null,p.actif?area:hiddenList);row.className='lk-staff-job';const text=el('div',null,row);el('strong',p.nom,text);el('small',p.employes+' employé(s) associé(s)',text);
+     if(p.actif){
+      if(Number(p.employes)===0){const edit=button('✎',row,()=>{const v=prompt('Nouveau nom du poste',p.nom);if(v?.trim())void action('renommer',p,v.trim());});edit.title='Renommer';edit.setAttribute('aria-label','Renommer '+p.nom);}
+      const del=button('🗑',row,()=>{if(confirm((Number(p.employes)>0?'Désactiver':'Retirer')+' le poste « '+p.nom+' » ? Les dossiers existants restent inchangés.'))void action('retirer',p);},'action lk-staff-trash');del.title=Number(p.employes)>0?'Désactiver':'Supprimer de la liste';del.setAttribute('aria-label',del.title+' '+p.nom);
+     }else button('Rétablir',row,()=>void action('reactiver',p));
+    }
+   }
+   jobsDialog.showModal();try{await draw();}catch(e){if(current())msg.textContent='Liste indisponible : '+e.message;}
   }
   let query=0;
   async function read(){
-   const q=++query,gid=garden.value;gardenId=gid;add.disabled=true;list.replaceChildren();info.textContent='Chargement…';
+   const q=++query,gid=garden.value;gardenId=gid;add.disabled=true;manage.disabled=true;photos.clear();paint++;pageNo=0;list.replaceChildren();info.textContent='Chargement…';
    try{let all=[],members=[];for(const [rpc,target] of [['lk_personnel_lister',all],['lk_personnel_comptes',members]]){for(let off=0;;off+=200){const r=await sb.rpc(rpc,{p_garderie:gid}).range(off,off+199);if(!valid()||q!==query)return;if(r.error)throw r.error;target.push(...(r.data||[]));if((r.data||[]).length<200)break;}}
-    if(!valid()||q!==query)return;employees=all;accounts=members;add.disabled=false;render();
+    const jobs=await readJobs(gid);if(!valid()||q!==query)return;employees=all;accounts=members;postes=jobs;add.disabled=false;manage.disabled=false;render();
    }catch(e){if(valid()&&q===query){info.textContent='Lecture impossible : '+e.message;employees=[];accounts=[];}}
   }
   function edit(p){
    if(!valid()||!garden.value||busy)return;const gid=garden.value;close();
-   const header=el('header',null,dialog);el('h3',p?'Dossier — '+p.prenom+' '+p.nom:'Nouvel employé',header);button('✕',header,()=>{if(!busy)close();});
+   const header=el('div',null,dialog);header.className='lk-staff-header';el('h3',p?'Dossier — '+p.prenom+' '+p.nom:'Nouvel employé',header);button('✕',header,()=>{if(!busy)close();});
    const f=el('form',null,dialog),fields=el('div',null,f);fields.className='lk-staff-fields';
-   const controls={};
+   const controls={};let photoAction='garder',photoValue=null,photoBusy=false,photoEpoch=0;
+   const photoRow=el('div',null,fields);photoRow.className='lk-wide lk-staff-photo-row';
+   const av=el('span',null,photoRow);av.className='lk-staff-avatar large';drawAvatar(av,p,photos.get(p?.id));
+   const photoTools=el('div',null,photoRow);el('strong','Photo facultative',photoTools);
+   const picker=el('input',null,photoTools);picker.type='file';picker.accept='image/jpeg,image/png,image/webp';picker.hidden=true;picker.setAttribute('aria-label','Choisir une photo');
+   const photoMsg=el('small','JPG, PNG ou WebP',photoTools);
+   const choose=button('Choisir une photo',photoTools,()=>picker.click());
+   const remove=button('🗑 Supprimer',photoTools,()=>{photoEpoch++;photoAction='supprimer';photoValue=null;photoBusy=false;drawAvatar(av,p,null);photoMsg.textContent='Photo retirée lors de l’enregistrement.';});
+   remove.classList.add('lk-staff-trash');remove.hidden=!photos.get(p?.id);
+   const formCurrent=()=>valid()&&dialog.open&&gid===garden.value&&dialog.contains(f);
+   if(p?.id&&!photos.has(p.id))void(async()=>{try{const r=await sb.rpc('lk_personnel_photos_lire',{p_garderie:gid,p_ids:[p.id]});if(r.error||!formCurrent()||photoAction!=='garder')return;const val=r.data?.[0]?.image_base64||null;photos.set(p.id,val);drawAvatar(av,p,val);remove.hidden=!val;}catch(_){}})();
+   picker.onchange=async()=>{const file=picker.files?.[0];picker.value='';if(!file)return;const token=++photoEpoch;photoBusy=true;photoMsg.textContent='Préparation de la photo…';let bitmap;
+    try{if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('Image JPG, PNG ou WebP, maximum 10 Mo.');
+     bitmap=await createImageBitmap(file);if(bitmap.width*bitmap.height>25000000)throw Error('Image trop grande. Réduisez sa résolution.');
+     const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const g=canvas.getContext('2d');const side=Math.min(bitmap.width,bitmap.height);g.fillStyle='#fff';g.fillRect(0,0,256,256);g.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,256,256);const data=canvas.toDataURL('image/jpeg',0.85).split(',')[1];if(!data||data.length>266668)throw Error('Photo trop grande.');
+     if(formCurrent()&&token===photoEpoch){photoAction='remplacer';photoValue=data;drawAvatar(av,p,data);remove.hidden=false;photoMsg.textContent='Photo prête à enregistrer.';}
+    }catch(e){if(formCurrent()&&token===photoEpoch)photoMsg.textContent=e.message;}finally{bitmap?.close();if(token===photoEpoch)photoBusy=false;}
+   };
    function field(key,title,type,required,max,wide=false){const lab=el('label',title,fields);if(wide)lab.className='lk-wide';const x=el(type==='textarea'?'textarea':'input',null,lab);if(type!=='textarea')x.type=type;x.required=required;if(max)x.maxLength=max;x.value=p?.[key]??'';controls[key]=x;return x;}
-   field('prenom','Prénom','text',true,100);field('nom','Nom','text',true,100);field('courriel','Courriel professionnel','email',false,254);field('telephone','Téléphone','tel',false,40);field('adresse','Adresse','textarea',false,400,true);field('poste','Poste','text',true,100);field('date_embauche','Date d’embauche','date',false);
+   field('prenom','Prénom','text',true,100);field('nom','Nom','text',true,100);field('courriel','Courriel professionnel','email',false,254);const phone=field('telephone','Téléphone','tel',false,12);phone.placeholder='418-555-0101';phone.inputMode='numeric';phone.autocomplete='tel-national';
+   const formatPhone=v=>{const d=v.replace(/\D/g,'').slice(0,10);return [d.slice(0,3),d.slice(3,6),d.slice(6)].filter(Boolean).join('-');};phone.value=formatPhone(phone.value);phone.oninput=()=>{phone.value=formatPhone(phone.value);};
+   field('adresse','Adresse','textarea',false,400,true);
+   const postLabel=el('label','Poste',fields),postSelect=el('select',null,postLabel);postSelect.required=true;postSelect.add(new Option('Choisir un poste',''));for(const job of postes.filter(j=>j.actif))postSelect.add(new Option(job.nom,job.nom));
+   if(p?.poste&&!Array.from(postSelect.options).some(o=>o.value===p.poste))postSelect.add(new Option(p.poste+' (ancien poste)',p.poste));postSelect.add(new Option('＋ Autre poste','__autre__'));postSelect.value=p?.poste||'';
+   const customLabel=el('label','Préciser le nouveau poste',fields),custom=el('input',null,customLabel);custom.maxLength=100;customLabel.hidden=true;
+   postSelect.onchange=()=>{customLabel.hidden=postSelect.value!=='__autre__';custom.required=!customLabel.hidden;};
+   field('date_embauche','Date d’embauche','date',false);
    const type=el('select',null,el('label','Type d’emploi',fields));for(const [v,t] of Object.entries(modes))type.add(new Option(t,v));type.value=p?.type_emploi||'temps_plein';controls.type_emploi=type;
    const state=el('select',null,el('label','Statut',fields));state.add(new Option('Actif','true'));state.add(new Option('Inactif','false'));state.value=String(p?.actif??true);
    const accountLabel=el('label','Compte LOGIKIDS existant',fields);accountLabel.className='lk-wide';const account=el('select',null,accountLabel);account.add(new Option('Aucun compte rattaché',''));for(const a of accounts.filter(a=>!a.personnel_id||a.personnel_id===p?.id))account.add(new Option(a.nom+(a.courriel?' — '+a.courriel:''),a.compte_id));
@@ -6524,13 +6601,16 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    account.onchange=()=>{const a=accounts.find(a=>a.compte_id===account.value);if(a&&!controls.courriel.value)controls.courriel.value=a.courriel||'';};
    el('p','Le rattachement ne crée pas de compte ni de mot de passe. L’inactivation du dossier retire les délégations financières, mais ne ferme pas le compte de connexion.',f);
    const message=el('p','',f);message.setAttribute('role','status');const save=el('button','Enregistrer',f);save.type='submit';save.className='action';
-   f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));payload.actif=state.value==='true';payload.compte_id=account.value||null;if(p?.actif&&!payload.actif&&!confirm('Rendre le dossier inactif et retirer ses délégations financières ?'))return;busy=true;save.disabled=true;
+   f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||photoBusy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));
+    if(payload.telephone&&payload.telephone.replace(/\D/g,'').length!==10){message.textContent='Le téléphone doit contenir 10 chiffres.';phone.focus();return;}
+    payload.poste=postSelect.value==='__autre__'?custom.value.trim():postSelect.value;payload.poste_nouveau=postSelect.value==='__autre__';payload.photo_action=photoAction;if(photoAction==='remplacer')payload.photo=photoValue;
+    payload.actif=state.value==='true';payload.compte_id=account.value||null;if(p?.actif&&!payload.actif&&!confirm('Rendre le dossier inactif et retirer ses délégations financières ?'))return;busy=true;save.disabled=true;
     try{const r=await sb.rpc('lk_personnel_enregistrer',{p_garderie:gid,p_id:p?.id||null,p_version:p?.version??null,p_dossier:payload});if(r.error||typeof r.data!=='string')throw r.error||Error('Enregistrement non confirmé');if(valid()){lkToast('Dossier enregistré',true);close();void read();}}
     catch(err){if(valid())message.textContent='Enregistrement non confirmé : '+err.message;}
     finally{busy=false;save.disabled=false;}
    };dialog.showModal();
   }
-  try{const r=await sb.rpc('lk_garderies_corrections');if(!valid())return;if(r.error)throw r.error;for(const g of r.data||[])garden.add(new Option(g.nom,g.id));if(!garden.options.length){info.textContent='Aucune garderie autorisée.';return;}if([...garden.options].some(o=>o.value===gardenId))garden.value=gardenId;garden.onchange=()=>{close();void read();};search.oninput=render;filter.onchange=render;void read();}
+  try{const r=await sb.rpc('lk_garderies_corrections');if(!valid())return;if(r.error)throw r.error;for(const g of r.data||[])garden.add(new Option(g.nom,g.id));if(!garden.options.length){info.textContent='Aucune garderie autorisée.';return;}if([...garden.options].some(o=>o.value===gardenId))garden.value=gardenId;garden.onchange=()=>{close();void read();};search.oninput=()=>{pageNo=0;render();};filter.onchange=()=>{pageNo=0;render();};void read();}
   catch(e){if(valid())info.textContent='Garderies indisponibles : '+e.message;}
  }
  function sync(){const k=context();if(k!==last){last=k;void load();}}
