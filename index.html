@@ -376,7 +376,12 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 .lk-child-state[data-state=actif],.lk-child-state[data-state=accepte]{color:#165b36;background:#d8f2e2}
 .lk-child-state[data-state=a_verifier],.lk-child-state[data-state=en_attente]{color:#684a0c;background:#fae9ac}
 .lk-child-state[data-state=annule],.lk-child-state[data-state=termine]{color:#455568;background:#e5e9f0}
-.lk-allergy-badge{display:inline-block;padding:4px 8px;border-radius:12px;font-size:13px;font-weight:750;background:#fff0c8;color:#684a0c}
+.lk-allergy-badge{display:inline-flex;align-items:center;flex-wrap:wrap;gap:3px 6px;padding:7px 9px;border:1px solid currentColor;border-radius:8px;font-size:12px;font-weight:700;background:#fff0c8;color:#684a0c;cursor:pointer;white-space:normal;text-align:left;line-height:1.3}
+.lk-allergy-badge strong{font-size:12px;text-decoration:underline}
+.lk-allergy-badge[data-state=indisponible]{background:#f4e8e2;color:#8a341f}
+.lk-allergy-badge:focus-visible{outline:2px solid #17375e;outline-offset:3px}
+#lkChildEditAllergies{margin:10px 0 0;width:100%;text-align:left}
+#lkChildEditAllergies[hidden]{display:none!important}
 .lk-allergy-badge[data-state=connues],.lk-allergy-alert[data-state=connues]{background:#fff0f0;color:#9b2222}
 .lk-allergy-badge[data-state=aucune],.lk-allergy-alert[data-state=aucune]{background:#e5f2e8;color:#205c39}
 .lk-allergy-alert{border:1px solid currentColor;border-radius:10px;padding:12px;margin:10px 0;background:#fff4d6;color:#684a0c;overflow-wrap:anywhere}
@@ -563,7 +568,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 <div class="dashboard-presence-card card"><div class="section-lead"><div><h3>🟢 Présences aujourd’hui</h3><p class="muted">La garderie confirme les arrivées et les départs. Les parents pourront consulter leur enfant après activation des comptes sécurisés.</p></div><button type="button" class="action" data-go="presences">Gérer les présences</button></div><div id="presenceDashboard"></div></div>
 </section>
 <section id="enfants" class="page"><h2>👶 Enfants</h2><div class="card" id="lkChildSecure" hidden><h3>Dossiers des enfants — Supabase</h3><p id="lkChildSecureIntro" class="muted"></p><div class="lk-child-tools"><button type="button" class="action" id="lkChildAdd" hidden>Ajouter un enfant</button><button type="button" class="action secondary" id="lkChildReload">Actualiser</button></div><div id="lkChildFilterWrap" hidden><div id="lkChildViewButtons" class="lk-child-views" role="group" aria-label="Afficher les dossiers"></div><select id="lkChildFilter" hidden aria-hidden="true" tabindex="-1"><option value="actuels">Enfants actuels</option><option value="inscriptions">Inscriptions à suivre</option><option value="archives">Archives</option><option value="tous">Tous les dossiers</option></select></div><p id="lkChildSecureStatus" role="status"></p><div id="lkChildEditFeedback" role="status"></div><div id="lkChildSecureRows"></div>
-<dialog id="lkChildEditPanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildEditTitle" hidden><h3 id="lkChildEditTitle">Modifier le dossier</h3><form id="lkChildEditForm"><div id="lkChildGarderieWrap" hidden><label for="lkChildGarderie">Garderie</label><select id="lkChildGarderie" name="garderie"></select></div><label for="lkChildEditName">Prénom</label><input id="lkChildEditName" name="prenom" maxlength="100" required><label for="lkChildEditBirth">Date de naissance</label><input id="lkChildEditBirth" type="date" name="naissance" required><label for="lkChildEditEntry">Date d’entrée</label><input id="lkChildEditEntry" type="date" name="entree" required><p class="muted" id="lkChildEditHint">Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.</p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildEditSave">Enregistrer</button><button type="button" class="action secondary" id="lkChildEditCancel">Annuler</button></div><p id="lkChildEditStatus" role="status"></p></form></dialog>
+<dialog id="lkChildEditPanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildEditTitle" hidden><h3 id="lkChildEditTitle">Modifier le dossier</h3><form id="lkChildEditForm"><div id="lkChildGarderieWrap" hidden><label for="lkChildGarderie">Garderie</label><select id="lkChildGarderie" name="garderie"></select></div><label for="lkChildEditName">Prénom</label><input id="lkChildEditName" name="prenom" maxlength="100" required><label for="lkChildEditBirth">Date de naissance</label><input id="lkChildEditBirth" type="date" name="naissance" required><label for="lkChildEditEntry">Date d’entrée</label><input id="lkChildEditEntry" type="date" name="entree" required><p class="muted" id="lkChildEditHint">Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.</p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildEditSave">Enregistrer</button><button type="button" class="action secondary" id="lkChildEditCancel">Annuler</button></div><p id="lkChildEditStatus" role="status"></p></form><button type="button" class="action secondary" id="lkChildEditAllergies" hidden>⚠️ Allergies et consignes de cet enfant</button></dialog>
 <dialog id="lkChildManagePanel" class="lk-child-edit lk-child-dialog" aria-labelledby="lkChildManageTitle" hidden><h3 id="lkChildManageTitle">Inscription</h3><p id="lkChildManageName"></p><form id="lkChildManageForm"><div id="lkChildManageChoices" class="lk-child-choices" role="group" aria-label="Actions possibles"></div><select id="lkChildManageAction" hidden aria-hidden="true" tabindex="-1"></select><div id="lkChildManageDateWrap" hidden><label for="lkChildManageDate">Premier jour sans fréquentation</label><input id="lkChildManageDate" type="date"></div><p id="lkChildManageHint" class="muted"></p><div class="lk-child-tools"><button type="submit" class="action" id="lkChildManageSave" disabled>Appliquer</button><button type="button" class="action secondary" id="lkChildManageCancel">Fermer</button></div><p id="lkChildManageStatus" role="status"></p></form></dialog>
 <dialog id="lkChildAllergyPanel" class="lk-child-edit lk-child-dialog" aria-label="Renseignements sur les allergies" hidden></dialog>
 <div id="lkChildSecureNav" class="lk-child-nav" hidden><button type="button" class="action secondary" id="lkChildPrev">Précédent</button><span id="lkChildPage">Page 1</span><button type="button" class="action secondary" id="lkChildNext">Suivant</button></div></div><div id="lkChildLocal"><div class="card"><h3>Enfants fictifs — démonstration locale</h3><form id="formEnfant"><label>Prénom fictif</label><input name="prenom" required maxlength="60" placeholder="Ex. : Alex"><label>Âge (0 à 5 ans)</label><input name="age" type="number" min="0" max="5" required><button class="action">Ajouter</button></form></div><div class="card"><h3>Liste des enfants fictifs</h3><div id="listeEnfants"></div></div></div></section>
@@ -3850,6 +3855,7 @@ const lkCarte=(()=>{
  const section=$('enfants'),privateBox=$('lkChildSecure'),local=$('lkChildLocal'),intro=$('lkChildSecureIntro'),status=$('lkChildSecureStatus'),rows=$('lkChildSecureRows'),nav=$('lkChildSecureNav'),previous=$('lkChildPrev'),next=$('lkChildNext'),pageLabel=$('lkChildPage'),reload=$('lkChildReload');
  let key='',epoch=0,page=0,busy=false,editRecord=null,saving=false,addChoices=[],readyGarderies=new Set(),garderieConfigs=new Map(),demoChildren=new Set(),view='tous';
  const editPanel=$('lkChildEditPanel'),editForm=$('lkChildEditForm'),nameInput=$('lkChildEditName'),birthInput=$('lkChildEditBirth'),entryInput=$('lkChildEditEntry'),saveButton=$('lkChildEditSave'),cancelButton=$('lkChildEditCancel'),editStatus=$('lkChildEditStatus'),feedback=$('lkChildEditFeedback');
+ const editAllergyButton=$('lkChildEditAllergies');
  const addButton=$('lkChildAdd'),editTitle=$('lkChildEditTitle'),editHint=$('lkChildEditHint'),garderieWrap=$('lkChildGarderieWrap'),garderieSelect=$('lkChildGarderie');
  const managePanel=$('lkChildManagePanel'),manageForm=$('lkChildManageForm'),manageName=$('lkChildManageName'),manageAction=$('lkChildManageAction'),manageDateWrap=$('lkChildManageDateWrap'),manageDate=$('lkChildManageDate'),manageHint=$('lkChildManageHint'),manageSave=$('lkChildManageSave'),manageCancel=$('lkChildManageCancel'),manageStatus=$('lkChildManageStatus');
  const filterWrap=$('lkChildFilterWrap'),filterSelect=$('lkChildFilter'),allergyPanel=$('lkChildAllergyPanel'),viewButtons=$('lkChildViewButtons'),manageChoices=$('lkChildManageChoices');
@@ -3877,7 +3883,7 @@ const lkCarte=(()=>{
  const labels={actif:'Actif',accepte:'Accepté',en_attente:'En attente',a_verifier:'À confirmer',termine:'Terminé',annule:'Annulé'};
  const dateText=value=>typeof value==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)?value:'Non renseignée';
  function closeEdit(){
-  editRecord=null;saving=false;hideChildDialog(allergyPanel);allergyPanel.replaceChildren();hideChildDialog(editPanel);editForm.reset();editStatus.textContent='';hideChildDialog(managePanel);manageForm.reset();manageChoices.replaceChildren();manageAction.replaceChildren();manageDateWrap.hidden=true;manageDate.required=false;manageSave.disabled=true;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;manageStatus.textContent='';manageHint.textContent='';
+  editRecord=null;saving=false;hideChildDialog(allergyPanel);allergyPanel.replaceChildren();hideChildDialog(editPanel);editAllergyButton.hidden=true;editAllergyButton.disabled=false;editForm.reset();editStatus.textContent='';hideChildDialog(managePanel);manageForm.reset();manageChoices.replaceChildren();manageAction.replaceChildren();manageDateWrap.hidden=true;manageDate.required=false;manageSave.disabled=true;manageCancel.disabled=false;manageAction.disabled=false;manageDate.disabled=false;manageStatus.textContent='';manageHint.textContent='';
   saveButton.disabled=false;cancelButton.disabled=false;reload.disabled=busy;garderieWrap.hidden=true;garderieSelect.required=false;garderieSelect.replaceChildren();updateAdd();
  }
  function sync(){
@@ -3912,8 +3918,13 @@ const lkCarte=(()=>{
   }
  }
  function renderAllergyCell(cell,item,r){
-  const badge=element('button',r?lkAllergyLabels[r.statut]:'Indisponible',cell);badge.type='button';badge.className='lk-allergy-badge';badge.dataset.state=r?.statut||'indisponible';
-  badge.setAttribute('aria-label','Allergies — '+(item.prenom||'Enfant')+' : '+badge.textContent);
+  const badge=element('button','',cell);badge.type='button';badge.className='lk-allergy-badge';badge.dataset.state=r?.statut||'indisponible';
+  const allowed=roleAccess==='responsable'&&['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription);
+  const caption=r?lkAllergyLabels[r.statut]:'Information indisponible';
+  element('strong',allowed?'✎ Allergies':'Voir allergies',badge);
+  element('span',caption,badge);
+  badge.title=allowed?'Consulter ou modifier les allergies et consignes':'Consulter les allergies et consignes';
+  badge.setAttribute('aria-label',(allowed?'Consulter ou modifier':'Consulter')+' les allergies de '+(item.prenom||'cet enfant')+' : '+caption);
   badge.onclick=()=>startAllergy(item);
  }
  async function startAllergy(item){
@@ -3927,20 +3938,21 @@ const lkCarte=(()=>{
   let existing;
   try{existing=(await lkReadAllergies([item.id])).get(item.id);if(!valid())return;lkPaintAllergy(box,existing);}
   catch(e){if(valid())lkPaintAllergy(box,null);return;}
-  if(!existing||roleAccess!=='responsable'||!['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription))return;
+  if(!existing){element('p','Impossible de confirmer le registre. Fermez et actualisez avant de réessayer.',allergyPanel);return;}
+  if(roleAccess!=='responsable'||!['a_verifier','en_attente','accepte','actif'].includes(item.statut_inscription)){element('p','Consultation seulement.',allergyPanel).className='muted';return;}
   const form=element('form','',allergyPanel);
-  const label=element('label','Statut des allergies',form);label.htmlFor='lkChildAllergyStatus';
+  const label=element('label','Statut des allergies (à confirmer avec le parent)',form);label.htmlFor='lkChildAllergyStatus';
   const select=element('select','',form);select.id='lkChildAllergyStatus';
   for(const [v,t] of Object.entries(lkAllergyLabels)){const op=element('option',t,select);op.value=v;}
   select.value=existing.statut;
   const fields=element('div','',form);fields.id='lkChildAllergyFields';
-  const al=element('label','Allergies connues',fields);al.htmlFor='lkChildAllergyText';
+  const al=element('label','Allergies connues — précisez les allergènes',fields);al.htmlFor='lkChildAllergyText';
   const details=element('textarea','',fields);details.id='lkChildAllergyText';details.maxLength=500;details.value=existing.allergies||'';
   const cl=element('label','Consignes particulières (facultatif)',fields);cl.htmlFor='lkChildAllergyInstructions';
   const consignes=element('textarea','',fields);consignes.id='lkChildAllergyInstructions';consignes.maxLength=1000;consignes.value=existing.consignes||'';
   const verify=element('label','',form);verify.id='lkChildAllergyVerifyWrap';const check=element('input','',verify);check.type='checkbox';verify.append('J’ai vérifié ces renseignements.');
   element('p','Utilisez uniquement des renseignements fictifs pendant les essais.',form).className='muted';
-  const save=element('button','Enregistrer',form);save.type='submit';save.className='action';
+  const save=element('button','Enregistrer les allergies',form);save.type='submit';save.className='action';
   const msg=element('p','',form);msg.setAttribute('role','status');
   const syncFields=()=>{const known=select.value==='connues',needs=select.value!=='a_verifier';fields.hidden=!known;details.required=known;details.disabled=!known||saving;consignes.disabled=!known||saving;verify.hidden=!needs;check.required=needs;check.disabled=!needs||saving;save.disabled=saving||(needs&&!check.checked)||(known&&!details.value.trim());};
   select.onchange=()=>{check.checked=false;syncFields();};details.oninput=consignes.oninput=()=>{check.checked=false;syncFields();};check.onchange=syncFields;syncFields();
@@ -3960,10 +3972,16 @@ const lkCarte=(()=>{
  function dateToday(){const d=new Date(),parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d).map(p=>[p.type,p.value]));return parts.year+'-'+parts.month+'-'+parts.day;}
  function startEdit(item){
   if(!key||key!==context()||roleAccess!=='responsable'||busy||saving||editRecord)return;
-  editRecord={...item};feedback.textContent='';editStatus.textContent='';editTitle.textContent='Modifier le dossier';editHint.textContent='Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.';updateAdd();
+  editRecord={...item};editAllergyButton.hidden=false;editAllergyButton.disabled=false;feedback.textContent='';editStatus.textContent='';editTitle.textContent='Modifier le dossier';editHint.textContent='Les dates doivent être vérifiées. Le statut d’inscription et les dates de départ ne changent pas.';updateAdd();
   nameInput.value=item.prenom||'';birthInput.value=item.date_naissance||'';entryInput.value=item.date_entree||'';birthInput.max=dateToday();entryInput.min=birthInput.value;
   editHint.textContent+=' Départ prévu : '+dateText(item.date_depart)+' · Sortie : '+dateText(item.date_sortie)+'.';openChildDialog(editPanel);reload.disabled=true;previous.disabled=true;next.disabled=true;nameInput.focus();
  }
+ editAllergyButton.onclick=()=>{
+  if(saving||busy||roleAccess!=='responsable'||!editRecord||editRecord.adding||editRecord.managing||editRecord.allergy||key!==context())return;
+  const item=editRecord,changed=nameInput.value!==(item.prenom||'')||birthInput.value!==(item.date_naissance||'')||entryInput.value!==(item.date_entree||'');
+  if(changed){editStatus.textContent='Enregistrez ou annulez vos modifications avant d’ouvrir les allergies.';return;}
+  closeEdit();void startAllergy(item);
+ };
  function managementOptions(item){
   const ready=readyGarderies.has(item.garderie_id),pending=['a_verifier','en_attente'].includes(item.statut_inscription),config=garderieConfigs.get(item.garderie_id),demo=demoChildren.has(item.id)&&config?.mode_demo===true&&config.calcul_automatique===false;
   if(item.statut_inscription==='annule')return [{id:'reactiver',label:'Réactiver l’inscription',enabled:!item.date_depart&&!item.date_sortie}];
@@ -4027,7 +4045,7 @@ const lkCarte=(()=>{
   if(typeof crypto.randomUUID!=='function'){feedback.textContent='Création indisponible dans ce navigateur.';return;}
   editRecord={id:crypto.randomUUID(),adding:true,choices:addChoices.map(x=>({...x})),request:null};
   editForm.reset();feedback.textContent='';editStatus.textContent='';
-  editTitle.textContent='Ajouter un enfant';editHint.textContent='Seuls des renseignements fictifs sont permis pendant les essais. Le dossier sera à vérifier, sans confirmer l’inscription.';
+  editAllergyButton.hidden=true;editTitle.textContent='Ajouter un enfant';editHint.textContent='Seuls des renseignements fictifs sont permis pendant les essais. Le dossier sera à vérifier, sans confirmer l’inscription.';
   garderieSelect.replaceChildren();
   for(const choice of editRecord.choices){const option=element('option',choice.nom,garderieSelect);option.value=choice.id;}
   garderieWrap.hidden=editRecord.choices.length===1;garderieSelect.required=!garderieWrap.hidden;
@@ -4056,7 +4074,7 @@ const lkCarte=(()=>{
    const result=await chatTimeout(item.adding?sb.rpc('lk_ajouter_enfant',newRequest):sb.rpc('lk_modifier_dossier_enfant',{p_enfant_id:item.id,p_prenom:name,p_date_naissance:birth,p_date_entree:entry,p_ancien_prenom:item.prenom??null,p_ancienne_date_naissance:item.date_naissance??null,p_ancienne_date_entree:item.date_entree??null}));
    if(!valid())return;
    if(result.error||String(result.data)!==String(item.id))throw Error('Modification non confirmée');
-   closeEdit();if(item.adding)setView('inscriptions');else if(view!=='tous')setView(childView({...item,date_naissance:birth,date_entree:entry}));feedback.textContent=item.adding?'Dossier ajouté — inscription à vérifier.':'Dossier mis à jour.';lkToast(feedback.textContent,true);await refresh();
+   closeEdit();if(item.adding)setView('inscriptions');else if(view!=='tous')setView(childView({...item,date_naissance:birth,date_entree:entry}));feedback.textContent=item.adding?'Dossier ajouté — inscription à vérifier. Renseignez les allergies dans son dossier.':'Dossier mis à jour.';lkToast(feedback.textContent,true);await refresh();
   }catch(e){if(valid()){editStatus.textContent=item.adding?'Ajout non confirmé. Réessayez avec les mêmes valeurs ou annulez et vérifiez le registre avant de créer un autre dossier.':'Modification non confirmée. Vérifiez les dates et les autorisations. Annulez puis actualisez si le dossier a changé.';lkToast(editStatus.textContent,false);}}
   finally{if(valid()){saving=false;saveButton.disabled=false;cancelButton.disabled=false;}}
  };
