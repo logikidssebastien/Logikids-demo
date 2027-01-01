@@ -980,6 +980,18 @@ const lkNavImage=body=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(lk
 imagesNavigation.personnel=lkNavImage('<circle cx="30" cy="35" r="10" fill="#c49a43"/><circle cx="70" cy="35" r="10" fill="#c49a43"/><path d="M12 68v-8q0-13 18-13t18 13v8zM52 68v-8q0-13 18-13t18 13v8z" fill="#557ca7"/><circle cx="50" cy="39" r="14" fill="#17365d" stroke="#fff" stroke-width="2"/><path d="M28 79V66q0-16 22-16t22 16v13z" fill="#17365d" stroke="#fff" stroke-width="2"/>');
 imagesNavigation.sacSecure=imagesNavigation.sac=lkNavImage('<path d="M40 28v-7q10-10 20 0v7" fill="none" stroke="#17365d" stroke-width="6" stroke-linecap="round"/><rect x="23" y="26" width="54" height="55" rx="14" fill="#285589" stroke="#17365d" stroke-width="3"/><path d="M26 43h48" stroke="#caa34e" stroke-width="4"/><rect x="32" y="51" width="36" height="19" rx="6" fill="#eac36c" stroke="#17365d" stroke-width="2"/><path d="M38 57h24" stroke="#17365d" stroke-width="2" stroke-linecap="round"/>');
 
+// Un seul répertoire d'icônes pour tous les rôles, toutes les entrées et leurs raccourcis.
+imagesNavigation.contrats=imagesNavigation.contratsParent=lkNavImage('<rect x="25" y="17" width="48" height="65" rx="6" fill="#fff" stroke="#17365d" stroke-width="4"/><path d="M35 31h27M35 42h27M35 53h17" stroke="#285589" stroke-width="4" stroke-linecap="round"/><path d="m48 70 7-8 7 5 19-19 5 5-24 24-14 3z" fill="#d1a34f" stroke="#17365d" stroke-width="2" stroke-linejoin="round"/>');
+imagesNavigation.journalFamille=imagesNavigation.journal;
+imagesNavigation.roleAccueil=lkNavImage('<path d="M50 17 78 28v21c0 17-13 28-28 36-15-8-28-19-28-36V28z" fill="#285589" stroke="#17365d" stroke-width="3"/><path d="m37 49 9 9 19-23" fill="none" stroke="#eac36c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>');
+imagesNavigation.carteGarderies=imagesNavigation.adminCarteReseau=lkNavImage('<path d="m18 33 21-10 22 10 21-10v47L61 82 39 72 18 82z" fill="#d6e6f5" stroke="#17365d" stroke-width="3" stroke-linejoin="round"/><path d="M39 23v49m22-39v49" stroke="#17365d" stroke-width="3"/><path d="M50 18a15 15 0 0 1 15 15c0 10-15 25-15 25S35 43 35 33a15 15 0 0 1 15-15z" fill="#d1a34f" stroke="#17365d" stroke-width="3"/><circle cx="50" cy="33" r="5" fill="#17365d"/>');
+imagesNavigation.adminDashboard=lkNavImage('<rect x="19" y="18" width="62" height="64" rx="7" fill="#fff" stroke="#17365d" stroke-width="3"/><rect x="28" y="50" width="11" height="22" rx="2" fill="#557ca7"/><rect x="45" y="40" width="11" height="32" rx="2" fill="#285589"/><rect x="62" y="29" width="11" height="43" rx="2" fill="#d1a34f"/>');
+imagesNavigation.adminAbonnements=lkNavImage('<rect x="16" y="27" width="68" height="47" rx="7" fill="#285589" stroke="#17365d" stroke-width="3"/><path d="M16 41h68" stroke="#d1a34f" stroke-width="8"/><rect x="26" y="53" width="14" height="10" rx="2" fill="#eac36c"/><path d="M47 60h25" stroke="#fff" stroke-width="3" stroke-linecap="round"/>');
+// Les grandes tuiles du tableau existant utilisent la même illustration.
+for(const t of document.querySelectorAll('.dashboard-tile[data-go],.dashboard-tile[data-quick-module="sac"]')){
+ const icon=t.querySelector('.tile-art'),src=imagesNavigation[t.dataset.go||'sacSecure'];
+ if(icon&&src)icon.src=src;
+}
 $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const illustration=imagesNavigation[id];
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
@@ -1044,7 +1056,7 @@ const rolePages={
 function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements','adminDashboard','adminCarteReseau','contrats','contratsParent','personnel'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
   superadmin:[['📊','Tableau de bord général','Suivre les inscriptions et le taux d’accès actifs configurés.','adminDashboard'],['🗺️','Carte du réseau','Consulter les garderies clientes par secteur.','adminCarteReseau'],['💳','Abonnements','Consulter et personnaliser les réglages des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
-  responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['📄','Contrats','Configurer les tarifs, les horaires et les contrats de garde.','contrats'],['🧾','Facturation','Heures, parent payeur et factures.','facturation'],['👥','Personnel','Répertoire des employés et comptes rattachés.','personnel']],
+  responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['📄','Contrats','Configurer les tarifs, les horaires et les contrats de garde.','contrats'],['🧾','Facturation','Heures, parent payeur et factures.','facturation'],['👥','Personnel','Répertoire des employés et comptes rattachés.','personnel'],['👨‍👩‍👧','Parents','Dossiers et coordonnées des parents rattachés.','parents']],
   educatrice:[['🧾','Factures autorisées','Consulter uniquement les factures autorisées.','facturation'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['📖','Journal quotidien','Saisir les activités de démonstration.','journal'],['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte']],
   parent:[['📄','Mes contrats','Consulter et signer les contrats transmis par la direction.','contratsParent'],['🧾','Mes factures','Consulter les factures qui vous sont destinées.','facturation'],['🟢','Présences et absences','Consulter et déclarer une absence.','presenceSecure'],['💬','Messages privés','Accéder aux conversations autorisées, sans accès à celles des autres familles.','compte'],['📖','Journal de mon enfant','Voir uniquement les journaux publiés pour les enfants liés à votre compte.','journalFamille'],['🎒','Sac à dos intelligent','Consulter les demandes autorisées.','sacSecure']],
   inconnu:[['🔐','Compte sécurisé','Vérifiez auprès de la garderie que votre compte est autorisé.','compte']],
@@ -1442,7 +1454,23 @@ function roleAccessUpdate(role, detail=''){
   $('roleTag').textContent=names[role]||names.inconnu;
   $('roleExplanation').textContent=(explanations[role]||'')+(detail?' '+detail:'');
   const cartes=[...(roleCards[role]||[])].sort((a,b)=>a[1].localeCompare(b[1],document.documentElement.lang||'fr',{sensitivity:'base'}));
-  $('roleCards').innerHTML=cartes.map(([icone,titre,description,page])=>`<div class="role-card"><h3>${icone} ${titre}</h3><p>${description}</p>${page?`<button type="button" class="role-link" data-role-target="${page}">Ouvrir</button>`:''}</div>`).join('');
+  // Même composition pour chaque espace : accès clavier natif et notifications inchangés.
+  $('roleCards').replaceChildren(...cartes.map(([icone,titre,description,page])=>{
+    const permitted=page&&roleAccessPermits(page);
+    const card=document.createElement(permitted?'button':'article');
+    card.className='role-shortcut'+(permitted?' role-link':' role-shortcut-info');
+    if(permitted){card.type='button';card.dataset.roleTarget=page;}
+    const symbol=document.createElement('span');symbol.className='role-shortcut-symbol';symbol.setAttribute('aria-hidden','true');
+    const illustration=icone==='🟢'?null:imagesNavigation[page||'roleAccueil'];
+    if(illustration){const image=document.createElement('img');image.src=illustration;image.alt='';image.decoding='async';symbol.append(image);}
+    else if(icone==='🟢'){symbol.classList.add('role-shortcut-presence');const dot=document.createElement('span');symbol.append(dot);}
+    else{symbol.textContent=icone;}
+    const label=document.createElement('span');label.className='role-shortcut-title';label.textContent=titre;
+    const summary=document.createElement('span');summary.className='role-shortcut-description';summary.textContent=description;
+    card.append(symbol,label,summary);
+    if(permitted){const arrow=document.createElement('span');arrow.className='role-shortcut-arrow';arrow.textContent='›';arrow.setAttribute('aria-hidden','true');card.append(arrow);}
+    return card;
+  }));
   document.querySelectorAll('#menu .key').forEach(b=>{b.hidden=!roleAccessPermits(b.dataset.page)||(b.dataset.page==='presences'&&roleAccess!=='demo');});
   // Les raccourcis de l'espace personnel suivent le même ordre et les mêmes libellés.
   const nav=$('menu');
@@ -6820,9 +6848,30 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
   if(!e.placeholder)e.placeholder=e.name==='whatsapp'?'+1 418-555-1234':'418-555-1234';
   if(!e.autocomplete||e.autocomplete==='off')e.autocomplete='tel';
  }
- document.addEventListener('focusin',e=>{const x=e.target;setup(x);if(x instanceof HTMLInputElement&&x.matches(selector)&&x.value&&!e.target.oninput){x.value=format(x.value,x.name==='whatsapp');}});
+ // Le premier clic sélectionne le numéro entier, sans le supprimer.
+ // La saisie native remplace la sélection; quitter le champ ne change rien.
+ const firstSelection=new WeakSet();
+ const isPhone=x=>x instanceof HTMLInputElement&&x.matches(selector)&&!x.disabled&&!x.readOnly;
+ function selectNumber(x){
+  if(!x.value)return;
+  try{x.setSelectionRange(0,x.value.length);}catch(_){try{x.select();}catch(_){}}
+ }
+ document.addEventListener('focusin',e=>{
+  const x=e.target;if(!isPhone(x))return;setup(x);
+  if(x.value){firstSelection.add(x);selectNumber(x);}
+ });
+ // Un clic peut déplacer le curseur après focusin : rétablir la sélection
+ // uniquement au premier clic. Les clics suivants permettent une correction partielle.
+ document.addEventListener('click',e=>{
+  const x=e.target;if(!isPhone(x)||!firstSelection.has(x))return;
+  firstSelection.delete(x);
+  if(document.activeElement===x)selectNumber(x);
+ });
+ document.addEventListener('focusout',e=>{if(isPhone(e.target))firstSelection.delete(e.target);});
+ document.addEventListener('keydown',e=>{if(isPhone(e.target)&&!['Tab','Shift','Control','Alt','Meta'].includes(e.key))firstSelection.delete(e.target);});
  document.addEventListener('input',e=>{
   const x=e.target;if(!(x instanceof HTMLInputElement)||!x.matches(selector)||e.isComposing)return;
+  firstSelection.delete(x);
   // Le personnel possède déjà son propre format validé à dix chiffres.
   if(x.closest('#lkStaffDialog'))return;
   setup(x);const old=x.value,at=x.selectionStart,newValue=format(old,x.name==='whatsapp');
@@ -6930,4 +6979,44 @@ body[data-access-role="responsable"] #formParent,body[data-access-role="responsa
 })();
 </script>
 
+
+<style>
+/* Espace central partagé : raccourcis compacts et uniformes, sans incidence sur les droits. */
+#roleCards{grid-template-columns:repeat(auto-fit,minmax(182px,1fr));gap:14px;margin:20px 0}
+#roleAccueil #roleCards .role-shortcut{
+ position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+ min-width:0;min-height:164px;width:100%;gap:7px;text-align:left;white-space:normal;
+ color:#17365d!important;background:linear-gradient(155deg,#fff 15%,#eef5fc 100%)!important;
+ border:1px solid #c6d6e7!important;border-bottom:4px solid #d4ab58!important;
+ border-radius:14px;padding:14px 32px 14px 14px!important;margin:0!important;
+ box-shadow:0 3px 7px #16365d16!important;box-sizing:border-box;
+}
+#roleCards .role-shortcut-symbol{display:flex;align-items:center;justify-content:center;width:52px;height:52px;font-size:28px;flex:none}
+#roleCards .role-shortcut-symbol img{display:block;width:52px;height:52px;object-fit:contain}
+#roleCards .role-shortcut-presence span{display:block;width:34px;height:34px;border-radius:100%;background:linear-gradient(145deg,#80e895,#28a851);border:1px solid #2b9a53;box-shadow:0 2px 5px #1e914330}
+#roleCards .role-shortcut-title{font-size:16px;font-weight:850;line-height:1.25;overflow-wrap:anywhere}
+#roleCards .role-shortcut-description{font-size:12.5px;font-weight:500;line-height:1.4;color:#3f5874;overflow-wrap:anywhere}
+#roleCards .role-shortcut-arrow{position:absolute;right:13px;top:22px;color:#17365d;font-size:27px;line-height:1;font-weight:600}
+#roleCards button.role-shortcut{cursor:pointer;transition:box-shadow .15s,transform .15s,border-color .15s}
+#roleAccueil #roleCards button.role-shortcut:hover{transform:translateY(-2px);border-color:#547da7!important;box-shadow:0 6px 14px #14365d25!important}
+#roleCards button.role-shortcut:focus-visible{outline:3px solid #ab7924;outline-offset:3px}
+#roleCards .role-shortcut>.lk-journal-badge{position:absolute;right:9px;bottom:9px}
+#roleCards .role-shortcut-info{cursor:default}
+@media(max-width:790px){
+ #roleCards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+ #roleAccueil #roleCards .role-shortcut{min-height:158px;padding:12px 22px 12px 12px!important}
+ #roleCards .role-shortcut-title{font-size:15px}
+ #roleCards .role-shortcut-description{font-size:13px}
+ #roleCards .role-shortcut-arrow{right:8px;font-size:24px}
+}
+@media(max-width:340px){#roleCards{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#roleCards button.role-shortcut{transition:none!important;transform:none!important}}
+</style>
+
+<style>
+/* Sélection douce et lisible du téléphone, sans modifier sa valeur. */
+input[type="tel"]::selection,input[name="telephone"]::selection,
+input[name="whatsapp"]::selection,input[name="phone"]::selection,
+input[name="tel"]::selection{background:#e1e6ed;color:#536275}
+</style>
 </body></html>
