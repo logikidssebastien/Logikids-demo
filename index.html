@@ -6489,7 +6489,7 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
 .lk-staff-name,.lk-staff-photo-row,.lk-staff-job,.lk-staff-pagination{display:flex;align-items:center;gap:10px}
 .lk-staff-job{padding:9px 0;border-bottom:1px solid #dbe2eb}
 .lk-staff-job>div{flex:1}.lk-staff-job small,.lk-staff-photo-row small{display:block;color:#526075}
-.lk-staff-trash{color:#ffffff!important;background:#a51d2d!important;background-image:none!important;border-color:#801321!important;text-shadow:none!important;font-weight:700!important}
+.lk-staff-trash{color:#ffffff!important;background:#17365d!important;background-image:none!important;border-color:#17365d!important;text-shadow:none!important;font-weight:700!important}
 .lk-staff-pagination{justify-content:center;margin-top:10px}
 #lkStaffJobsDialog{width:min(520px,calc(100vw - 24px));max-height:86vh;overflow:auto;border:0;border-radius:14px;padding:18px;background:#fff;color:#17375e}
 #lkStaffJobsDialog::backdrop{background:#152c4985}
@@ -6514,24 +6514,6 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
   for(const [t,input] of [['Garderie',garden],['Rechercher',search],['Statut',filter]]){const l=el('label',t,tools);l.append(input);}
   const add=button('＋ Ajouter un employé',tools,()=>edit(null),'action');add.disabled=true;
   const manage=button('⚙ Gérer les postes',tools,()=>showJobs());manage.disabled=true;
-  button('🔐 Permissions et accès',tools,()=>void showPermissions());
-  async function showPermissions(){
-   if(!valid()||!garden.value||busy)return;const gid=garden.value;close();
-   const header=el('div',null,dialog);header.className='lk-staff-header';el('h3','Permissions et accès',header);button('✕',header,()=>{if(!busy)close();});
-   const content=el('div',null,dialog);dialog.showModal();
-   const current=()=>valid()&&dialog.open&&dialog.contains(content)&&gid===garden.value;
-   el('p','Délégation des corrections de montants uniquement. Les autres permissions ne sont pas modifiées.',content);
-   const status=el('p','Chargement…',content);status.setAttribute('role','status');
-   const select=el('select',null,content);select.setAttribute('aria-label','Employé');select.add(new Option('Choisir un employé',''));
-   const details=el('div',null,content);
-   try{const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(!current())return;if(r.error)throw r.error;
-    const rows=r.data||[];for(const p of employees.filter(p=>p.actif))select.add(new Option(p.prenom+' '+p.nom,p.id));status.textContent='Sélectionnez un employé actif.';
-    select.onchange=()=>{details.replaceChildren();const p=employees.find(p=>p.id===select.value);if(!p)return;const a=rows.find(a=>p.compte_id&&a.educatrice_id===p.compte_id);if(!a){el('p','Compte à rattacher ou non admissible à cette délégation.',details);return;}
-     const lab=el('label','Autoriser les corrections de montants',details);const check=el('input',null,lab);check.type='checkbox';check.style.width='auto';check.checked=!!a.montants;
-     const save=button('Enregistrer',details,async()=>{if(!current()||busy)return;busy=true;save.disabled=true;select.disabled=true;check.disabled=true;try{const out=await sb.rpc('lk_definir_autorisations_corrections',{p_garderie:gid,p_educatrice:a.educatrice_id,p_pointages:false,p_montants:check.checked,p_version:a.version??null});if(out.error||typeof out.data!=='string')throw out.error||Error('Non confirmé');if(current()){lkToast('Autorisation enregistrée',true);close();}}catch(e){if(current())status.textContent='Autorisation non confirmée : '+e.message;}finally{busy=false;save.disabled=false;select.disabled=false;check.disabled=false;}},'action');
-    };
-   }catch(e){if(current())status.textContent='Lecture impossible : '+e.message;}
-  }
   button('Actualiser',tools,()=>void load());
   const info=el('p','Chargement…',root);info.setAttribute('role','status');const list=el('div',null,root);list.className='lk-staff-list';
   const modes={temps_plein:'Temps plein',temps_partiel:'Temps partiel',remplacement:'Remplacement',autre:'Autre'};
@@ -6618,15 +6600,22 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    if(p?.compte_id&&!Array.from(account.options).some(o=>o.value===p.compte_id))account.add(new Option('Compte rattaché (non actif)',p.compte_id));account.value=p?.compte_id||'';account.disabled=!!p?.compte_id;
    account.onchange=()=>{const a=accounts.find(a=>a.compte_id===account.value);if(a&&!controls.courriel.value)controls.courriel.value=a.courriel||'';};
    el('p','Le rattachement ne crée pas de compte ni de mot de passe. L’inactivation du dossier retire les délégations financières, mais ne ferme pas le compte de connexion.',f);
+   const perm=el('section',null,f);perm.style.margin='8px 0';el('strong','Permissions et accès',perm);
+   const permButton=button('Chargement…',perm,()=>{wanted=!wanted;drawPermission();});permButton.style.cssText='display:block;width:100%;margin:6px 0;padding:10px;text-align:left;border-radius:8px;';
+   const permStatus=el('small','',perm);let wanted=false,permissionRow=null,permissionReady=false,permissionChanged=false,permissionSeq=0;
+   function drawPermission(){permButton.textContent=(wanted?'🔓 ':'🔒 ')+'Correction des montants — '+(wanted?'Autorisée':'Non autorisée');permButton.style.setProperty('background',wanted?'#17365d':'#f0f2f5','important');permButton.style.setProperty('color',wanted?'#ffffff':'#414b59','important');permButton.setAttribute('aria-pressed',String(wanted));permButton.disabled=!permissionReady||!permissionRow||state.value!=='true';}
+   permButton.onclick=()=>{wanted=!wanted;permissionChanged=true;drawPermission();};
+   async function readPermission(){const seq=++permissionSeq;permissionReady=false;permissionRow=null;permissionChanged=false;wanted=false;drawPermission();permStatus.textContent='Vérification…';try{if(!account.value){permStatus.textContent='Rattachez un compte pour accorder cette permission.';return;}const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(seq!==permissionSeq||!formCurrent())return;if(r.error)throw r.error;permissionRow=(r.data||[]).find(a=>a.educatrice_id===account.value)||null;wanted=!!permissionRow?.montants;permissionReady=true;permStatus.textContent=permissionRow?'':'Compte non admissible à cette délégation.';}catch(e){if(seq===permissionSeq)permStatus.textContent='Lecture impossible : '+e.message;}finally{if(seq===permissionSeq)drawPermission();}}
+   const previousAccountChange=account.onchange;account.onchange=()=>{previousAccountChange();void readPermission();};state.onchange=drawPermission;
    const message=el('p','',f);message.setAttribute('role','status');const save=el('button','Enregistrer',f);save.type='submit';save.className='action';
    f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||photoBusy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));
     if(payload.telephone&&payload.telephone.replace(/\D/g,'').length!==10){message.textContent='Le téléphone doit contenir 10 chiffres.';phone.focus();return;}
     payload.poste=postSelect.value==='__autre__'?custom.value.trim():postSelect.value;payload.poste_nouveau=postSelect.value==='__autre__';payload.photo_action=photoAction;if(photoAction==='remplacer')payload.photo=photoValue;
     payload.actif=state.value==='true';payload.compte_id=account.value||null;if(p?.actif&&!payload.actif&&!confirm('Rendre le dossier inactif et retirer ses délégations financières ?'))return;busy=true;save.disabled=true;
-    try{const r=await sb.rpc('lk_personnel_enregistrer',{p_garderie:gid,p_id:p?.id||null,p_version:p?.version??null,p_dossier:payload});if(r.error||typeof r.data!=='string')throw r.error||Error('Enregistrement non confirmé');if(valid()){lkToast('Dossier enregistré',true);close();void read();}}
+    try{const r=await sb.rpc('lk_personnel_enregistrer',{p_garderie:gid,p_id:p?.id||null,p_version:p?.version??null,p_dossier:payload});if(r.error||typeof r.data!=='string')throw r.error||Error('Enregistrement non confirmé');if(permissionChanged&&payload.actif&&permissionRow&&payload.compte_id){const out=await sb.rpc('lk_definir_autorisations_corrections',{p_garderie:gid,p_educatrice:payload.compte_id,p_pointages:!!permissionRow.pointages,p_montants:wanted,p_version:permissionRow.version??null});if(out.error||typeof out.data!=='string'){alert('Dossier enregistré, mais permission non confirmée. Ouvrez le dossier pour réessayer.');if(valid()){close();void read();}return;}}if(valid()){lkToast('Dossier enregistré',true);close();void read();}}
     catch(err){if(valid())message.textContent='Enregistrement non confirmé : '+err.message;}
     finally{busy=false;save.disabled=false;}
-   };dialog.showModal();
+   };dialog.showModal();void readPermission();
   }
   try{const r=await sb.rpc('lk_garderies_corrections');if(!valid())return;if(r.error)throw r.error;for(const g of r.data||[])garden.add(new Option(g.nom,g.id));if(!garden.options.length){info.textContent='Aucune garderie autorisée.';return;}if([...garden.options].some(o=>o.value===gardenId))garden.value=gardenId;garden.onchange=()=>{close();void read();};search.oninput=()=>{pageNo=0;render();};filter.onchange=()=>{pageNo=0;render();};void read();}
   catch(e){if(valid())info.textContent='Garderies indisponibles : '+e.message;}
