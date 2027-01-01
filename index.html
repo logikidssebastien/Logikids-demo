@@ -2984,7 +2984,7 @@ function estimateSignedPeriod(child,dates,contracts,signatures,links,rates,recor
   const row={amount:null,label:'Aucun contrat signé applicable',reserved:false};daily.set(day,row);
   if(candidates.length>1){issues.add('Plusieurs contrats signés se chevauchent : vérifier les dates.');row.label='Contrats en conflit';continue;}
   if(!candidates.length){if(presence.length)issues.add('Pointage sans contrat signé applicable.');continue;}
-  const d=candidates[0];covered++;used.set(d.id,d);row.reserved=d.jours.includes(weekday);
+  const d=candidates[0];covered++;used.set(d.id,d);row.contractId=d.id;row.mode=d.mode_tarification;row.reserved=d.jours.includes(weekday);
   if(day>todayDate&&row.reserved)future=true;
   if((child.date_depart&&day>=child.date_depart)||(child.date_sortie&&day>=child.date_sortie)){issues.add('Contrat et date de départ à vérifier.');row.label='Départ : à vérifier';continue;}
   if(!row.reserved){row.amount=0;row.label='Jour non réservé';if(presence.length)issues.add('Présence hors des jours réservés : à vérifier.');continue;}
@@ -3025,12 +3025,27 @@ async function calculate(){closeDay();const k=ctx(),n=epoch,request=++calcSeq,st
  if(!current())return;if(rateResult.error)throw rateResult.error;
  const rates=new Map();for(const r of rateResult.data||[]){const y=Number(r.annee),v=Number(r.tarif);if(!Number.isInteger(y)||r.tarif===null||!Number.isFinite(v)||v<0||rates.has(y))throw Error('Table des tarifs annuels incohérente');rates.set(y,Math.round(v*100));}
  const revisions=await window.lkLoadContractRevisions(contracts.map(x=>x.id));if(!current())return;if(revisions.error)throw revisions.error;
+ const adjustments=new Map();
+ for(const gid of billingGardens){for(let offset=0;;offset+=200){const q=await sb.rpc('lk_lire_corrections_montants',{p_garderie:gid,p_debut:start,p_fin:end}).range(offset,offset+199);if(!current())return;if(q.error)throw q.error;for(const a of q.data||[])adjustments.set(gid+':'+a.enfant_id+':'+a.contrat_id+':'+a.jour,a);if((q.data||[]).length<200)break;}}
  const localToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());let rows=[];for(let offset=0;;offset+=500){const r=await sb.from('logikids_presences_secure').select('id,enfant_id,garderie_id,jour,arrivee,depart,duree_minutes,annule_le').gte('jour',start).lte('jour',end).order('id').range(offset,offset+499);if(!current())return;if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)break;}const wrap=document.createElement('div');wrap.className='lk-bill-register-scroll';const table=document.createElement('table');table.className='lk-bill-table'+(inline?' lk-bill-week':'');const header=table.createTHead().insertRow();for(const label of ['Enfant','Type de contrat',...(inline?dates.map(dayLabel):[]),'Jours présents','Jours facturables','Heures réelles','Estimé']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);}const body=table.createTBody();wrap.append(table);hours.append(wrap);const legend=document.createElement('p');legend.className='muted';legend.textContent='✓ Présence complète · ● Pointage incomplet · — Aucun pointage. Montants sous les symboles : jours réservés ou heures confirmées.';hours.append(legend);
 let estimated=0,missing=0,review=0;
 for(const c of [...children].sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),'fr-CA'))){const allRecords=rows.filter(x=>x.enfant_id===c.id&&x.garderie_id===c.garderie_id),records=allRecords.filter(x=>!x.annule_le);const p=records.filter(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)&&x.duree_minutes>=0);const minutes=p.reduce((s,x)=>s+x.duree_minutes,0);const line=body.insertRow(),nameCell=line.insertCell(),open=document.createElement('button');open.type='button';open.className='lk-bill-child';open.textContent=c.prenom+' ⌄';open.setAttribute('aria-expanded','false');nameCell.append(open);const modeCell=line.insertCell();const dayCells=inline?dates.map(()=>line.insertCell()):[];line.insertCell().textContent=String(new Set(records.filter(x=>x.arrivee).map(x=>x.jour)).size);const billedCell=line.insertCell();billedCell.textContent='—';line.insertCell().textContent=Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');const amountCell=line.insertCell();amountCell.textContent='—';const detailRow=body.insertRow();detailRow.hidden=true;const detailCell=detailRow.insertCell();detailCell.colSpan=6+dayCells.length;
 function setOpen(value){detailRow.hidden=!value;open.setAttribute('aria-expanded',String(value));open.textContent=c.prenom+(value?' ⌃':' ⌄');}
 open.addEventListener('click',()=>setOpen(detailRow.hidden));
 const result=estimateSignedPeriod(c,dates,contracts,signatures,revisions.data,rates,records,localToday);
+for(const [day,row] of result.daily){
+ if(!row.reserved||!['journalier','horaire'].includes(row.mode)||!row.contractId)continue;
+ const a=adjustments.get(c.garderie_id+':'+c.id+':'+row.contractId+':'+day);
+ row.adjustment=a||null;row.originalAmount=row.amount;
+ if(!a||a.montant_cents===null)continue;
+ if(!Number.isSafeInteger(a.montant_cents)||a.montant_cents<0||row.amount===null||result.total===null){
+  result.issues.push('Correction enregistrée mais montant de base indisponible le '+day+' : à vérifier.');continue;
+ }
+ result.total+=a.montant_cents-row.amount;
+ if(a.montant_cents===0)result.billedDays--;
+ row.amount=a.montant_cents;row.label=a.montant_cents===0?'Frais annulés — contrat conservé':'Montant corrigé';
+}
+
 billedCell.textContent=result.total===null?'—':String(result.billedDays)+(result.issues.length?' *':'');
 const modeLabels={journalier:'Fixe / jour',hebdomadaire:'Fixe / semaine',horaire:'Horaire'},frequencyLabels={hebdomadaire:'Chaque semaine',deux_semaines:'Toutes les deux semaines',mensuelle:'Chaque mois'};
 const modeList=[...new Set(result.used.map(x=>modeLabels[x.mode_tarification]))],freqList=[...new Set(result.used.map(x=>frequencyLabels[x.frequence]))];
@@ -3052,6 +3067,32 @@ function showDay(day){
  const head=document.createElement('div');head.className='lk-pointage-head';const heading=document.createElement('h3');heading.textContent='Pointage — '+c.prenom;const close=document.createElement('button');close.type='button';close.className='action secondary';close.textContent='✕';close.setAttribute('aria-label','Fermer');close.onclick=closeDay;head.append(heading,close);selectedDayPanel.append(head);
  const dateLabel=document.createElement('p');dateLabel.textContent=dayLabel(day)+' ('+day+')';selectedDayPanel.append(dateLabel);dayDialog.append(selectedDayPanel);dayDialog.showModal();
  const calculation=result.daily.get(day);if(calculation){const bill=document.createElement('p');bill.textContent=calculation.label+(calculation.amount!==null?' — '+money(calculation.amount/100):'');selectedDayPanel.append(bill);}
+ if(calculation?.reserved&&['journalier','horaire'].includes(calculation.mode)&&calculation.contractId&&(calculation.originalAmount!=null||calculation.adjustment?.montant_cents!=null)){
+  const section=document.createElement('details');section.open=true;const title=document.createElement('summary');title.textContent='Corriger les frais de cette journée';section.append(title);
+  const base=document.createElement('p');base.textContent='Tarif calculé : '+(calculation.originalAmount==null?'à vérifier':money(calculation.originalAmount/100));section.append(base);
+  if(calculation.adjustment?.montant_cents!=null){const old=document.createElement('p');old.textContent='Dernière correction : '+calculation.adjustment.motif;section.append(old);}
+  const form=document.createElement('form');form.className='lk-bill-correction';
+  form.innerHTML='<label>Montant corrigé ($ CA)<input name="montant" type="number" min="0" max="100000" step="0.01" required></label><label>Motif de correction (obligatoire)<input name="motif" maxlength="500" required></label><button class="action" type="submit">Enregistrer le montant</button><button class="action lk-cancel-pointage" type="button" name="annuler">🗑 Annuler les frais</button>';
+  form.elements.montant.value=calculation.amount==null?'':(calculation.amount/100).toFixed(2);
+  const restore=document.createElement('button');restore.type='button';restore.className='action secondary';restore.textContent='Rétablir le tarif du contrat';restore.hidden=calculation.adjustment?.montant_cents==null;form.append(restore);
+  const message=document.createElement('p');message.setAttribute('role','status');form.append(message);
+  async function save(amount){
+   if(!current()||!dayDialog.open||correctionBusy)return;
+   const motif=form.elements.motif.value.trim();if(!motif){message.textContent='Inscrivez le motif de correction.';form.elements.motif.focus();return;}
+   if(!confirm((amount===null?'Rétablir le tarif prévu au contrat ?':amount===0?'Annuler les frais de cette journée ?':'Corriger le montant à '+money(amount/100)+' ?')+' Les présences et les factures déjà émises restent inchangées.'))return;
+   correctionBusy=true;for(const b of form.querySelectorAll('button'))b.disabled=true;message.textContent='Enregistrement…';
+   try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==k||!current()||!dayDialog.open)throw Error('Session modifiée');
+    const response=await sb.rpc('lk_corriger_montant_jour',{p_enfant:c.id,p_contrat:calculation.contractId,p_jour:day,p_montant_cents:amount,p_motif:motif,p_version:calculation.adjustment?.id??null});
+    if(response.error||typeof response.data!=='string'||!response.data)throw response.error||Error('Correction non confirmée');
+    if(current()){lkToast('Correction financière enregistrée',true);void calculate();}
+   }catch(err){if(current())message.textContent='Correction non confirmée : '+err.message;}
+   finally{correctionBusy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;}
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();if(form.reportValidity()&&calculation.originalAmount!=null)void save(Math.round(Number(form.elements.montant.value)*100));});
+  form.elements.annuler.onclick=()=>{if(calculation.originalAmount!=null)void save(0);};restore.onclick=()=>void save(null);
+  if(calculation.originalAmount==null){form.elements.montant.disabled=true;form.elements.annuler.disabled=true;form.querySelector('[type=submit]').disabled=true;}
+  section.append(form);selectedDayPanel.append(section);
+ }
  const stamp=t=>{if(!t)return null;const base=Date.parse(day+'T'+t+':00Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(Number.isFinite(d.getTime())&&tm(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
  const entries=records.filter(r=>r.jour===day);const info=document.createElement('p');
  if(!entries.length){
@@ -3094,7 +3135,7 @@ function showDay(day){
  catch(err){if(current())lkToast('Annulation non confirmée : '+err.message,false);}finally{correctionBusy=false;cancel.disabled=false;}
  };
 }
-function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':day<=localToday?'Aucun pointage — cliquer pour ajouter':'Aucun pointage — journée future');const bill=result.daily.get(day);if(bill?.reserved){const small=document.createElement('small');small.className='lk-bill-reserved';small.textContent=bill.amount!==null?money(bill.amount/100):'Réservé';b.append(small);b.title+=' · '+bill.label;}b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
+function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':day<=localToday?'Aucun pointage — cliquer pour ajouter':'Aucun pointage — journée future');const bill=result.daily.get(day);if(bill?.reserved){const small=document.createElement('small');small.className='lk-bill-reserved';small.textContent=bill.amount!==null?money(bill.amount/100):'Réservé';if(bill.adjustment?.montant_cents!=null){small.style.color='#b91c1c';small.title='Montant corrigé';}b.append(small);b.title+=' · '+bill.label;}b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
 function dayStrip(days,root){const strip=document.createElement('div');strip.className='lk-bill-day-strip';for(const day of days)strip.append(dayButton(day,true));root.append(strip);}
 function fold(title,root){const d=document.createElement('details');d.className='lk-bill-calendar-fold';const t=document.createElement('summary');t.textContent=title;d.append(t);root.append(d);return d;}
 function weeklyGroups(days,root){let i=0;while(i<days.length){let j=i+1;while(j<days.length&&parseDay(days[j]).getUTCDay()!==1)j++;const seg=days.slice(i,j);const w=fold(dayLabel(seg[0])+' — '+dayLabel(seg[seg.length-1]),root);dayStrip(seg,w);i=j;}}
