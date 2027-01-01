@@ -2038,7 +2038,18 @@ function afficherFacturesParents(){
 function factureDocument(f){
  const info=billing.reglages,vr=billing.versements.filter(v=>v.facture===f.id);
  const lignes=f.lignes.map(j=>`<tr><td>${safe(j.jour)}</td><td>${j.passages}</td><td>${j.heures.toFixed(2)} h</td></tr>`).join('');
- return `<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><title>${safe(f.numero)} — LOGIKIDS démonstration</title><style>body{font:14px system-ui,Arial;margin:36px;color:#14345f}h1{color:#123565;border-bottom:3px solid #cba048;padding-bottom:10px}table{width:100%;border-collapse:collapse;margin:15px 0}th,td{padding:8px;border-bottom:1px solid #ccc;text-align:left}.total{font-size:22px;font-weight:bold}.demo{background:#fff3da;padding:12px;border-left:4px solid #cba048}footer{margin-top:30px;color:#777}@media print{body{margin:20mm}.demo{border:1px solid #cba048}}</style></head><body><h1>LOGIKIDS — Facture de démonstration</h1><p class="demo"><strong>SIMULATION UNIQUEMENT — Aucun paiement réel — Non destinée à un usage fiscal ou contractuel.</strong></p><p><b>${safe(info.nom)}</b><br>${safe(info.adresse)}<br>${safe(info.telephone)}<br>${safe(info.courriel)}</p><h2>${safe(f.numero)}</h2><p>Enfant fictif : <strong>${safe(f.enfantNom)}</strong><br>Période : ${safe(f.debut)} au ${safe(f.fin)}<br>Échéance : ${safe(f.echeance)}<br>Mode de facturation : ${safe(f.modeLabel)}<br>Tarif appliqué : ${money(f.tarif)}</p><h3>Heures de garde confirmées</h3><table><tr><th>Jour</th><th>Passages</th><th>Heures</th></tr>${lignes||'<tr><td colspan="3">Aucune présence complète enregistrée</td></tr>'}</table><p><strong>Total des heures : ${f.heures.toFixed(2)} h · Journées : ${f.jours}</strong></p><p class="total">Montant : ${money(f.montant)}</p><h3>Versements fictifs</h3><table><tr><th>Date</th><th>Montant</th><th>Note</th></tr>${vr.map(v=>`<tr><td>${safe(v.date)}</td><td>${money(v.montant)}</td><td>${safe(v.note||'')}</td></tr>`).join('')||'<tr><td colspan="3">Aucun versement</td></tr>'}</table><p><b>Total versé : ${money(versementsFacture(f))}</b><br><b>Solde à payer : ${money(soldeFacture(f))}</b></p><footer>LOGIKIDS — Document fictif pour essai. Pour un usage réel, vérifier les conditions du contrat et les obligations légales du Québec.</footer></body></html>`;
+ return `<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><title>${safe(f.numero)} — LOGIKIDS démonstration</title><style>body{font:14px system-ui,Arial;margin:36px;color:#14345f}h1{color:#123565;border-bottom:3px solid #cba048;padding-bottom:10px}table{width:100%;border-collapse:collapse;margin:15px 0}th,td{padding:8px;border-bottom:1px solid #ccc;text-align:left}.total{font-size:22px;font-weight:bold}.demo{background:#fff3da;padding:12px;border-left:4px solid #cba048}footer{margin-top:30px;color:#777}@media print{body{margin:20mm}.demo{border:1px solid #cba048}}</style></head><body><h1>LOGIKIDS — Facture de démonstration</h1><p class="demo"><strong>SIMULATION UNIQUEMENT — Aucun paiement réel — Non destinée à un usage fiscal ou contractuel.</strong></p><p><b>${safe(info.nom)}</b><br>${safe(info.adresse)}<br>${safe(info.telephone)}<br>${safe(info.courriel)}</p><h2>${safe(f.numero)}</h2><p>Enfant fictif : <strong>${safe(f.enfantNom)}</strong><br>Période : ${safe(f.debut)} au ${safe(f.fin)}<br>Échéance : ${safe(f.echeance)}<br>Mode de facturation : ${safe(f.modeLabel)}<br>Tarif appliqué : ${money(f.tarif)}</p><h3>Heures de garde confirmées</h3><table><tr><th>Jour</th><th>Passages</th><th>Heures</th></tr>${lignes||'<tr><td colspan="3">Aucune présence complète enregistrée</td></tr>'}</table><p><strong>Total des heures : ${f.heures.toFixed(2)} h · Journées : ${f.jours}</strong></p><p class="total">Montant : ${money(f.montant)}</p><h3>Versements fictifs</h3><table><tr><th>Date</th><th>Montant</th><th>Note</th></tr>${vr.map(v=>`<tr><td>${safe(v.date)}</td><td>${money(v.montant)}</td><td>${safe(v.note||'')}</td></tr>`).join('')||'<tr><td colspan="3">Aucun versement</td></tr>'}</table><p><b>Total versé : ${money(versementsFacture(f))}</b><br><b>Solde à payer : ${money(soldeFacture(f))}</b></p><footer>LOGIKIDS — Document fictif pour essai. Pour un usage réel, vérifier les conditions du contrat et les obligations légales du Québec.</footer>
+<style>
+#lkStaffDialog .lk-staff-permissions{margin:10px 0}
+#lkStaffDialog .lk-staff-permission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+#lkStaffDialog .lk-staff-permission{display:flex;align-items:center;gap:7px;text-align:left;min-height:52px;width:100%;border:1px solid #cbd4e0;border-radius:8px;background:#f0f2f5!important;color:#485466!important;font-weight:700;padding:8px;box-shadow:none}
+#lkStaffDialog .lk-staff-permission[data-selected=true][data-pending=false]{background:#17365d!important;color:#fff!important;border-color:#17365d}
+#lkStaffDialog .lk-staff-permission[data-selected=true][data-pending=true]{background:#e4edf8!important;border:2px solid #17365d}
+#lkStaffDialog .lk-staff-permission small{display:block;font-size:10px;font-weight:500;margin-top:2px}
+#lkStaffDialog .lk-staff-permission:disabled{opacity:.6}
+@media(max-width:340px){#lkStaffDialog .lk-staff-permission-grid{grid-template-columns:1fr}}
+</style>
+</body></html>`;
 }
 function preparerImpression(id){
  const f=billing.factures.find(x=>x.id===id);if(!f)return;
@@ -3032,7 +3043,7 @@ function estimateSignedPeriod(child,dates,contracts,signatures,links,rates,recor
  const label=(t,parent,child)=>{const x=el('label',t,parent);x.append(child);return x;};
  async function load(){
   const k=context(),seq=++run;box.replaceChildren();box.hidden=!k;box.dataset.authorized='false';window.lkApplyBillingTabs?.();if(!k)return;
-  const dir=roleAccess==='responsable',current=()=>k===context()&&seq===run;
+  const dir=roleAccess==='responsable',current=()=>k===context()&&seq===run;if(dir){box.hidden=true;return;}
   const section=el('div',null,box);el('h3',dir?'Autorisations des éducatrices':'Corrections de facturation autorisées',section);
   const status=el('p','Chargement…',section);status.setAttribute('role','status');const tools=el('div',null,section);const content=el('div',null,section);
   button('Actualiser',tools,()=>void load());
@@ -6163,10 +6174,10 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
  const page=document.getElementById('facturation'),hours=document.getElementById('lkBillingHoursPanel'),invoice=document.getElementById('lkBillingInvoicePanel');
  if(!page||!hours||!invoice)return;
  const bar=document.createElement('div');bar.className='lk-billing-tabs';bar.setAttribute('role','group');bar.setAttribute('aria-label','Sections de la facturation');bar.hidden=true;hours.before(bar);
- const labels=[['hours','🕒','Heures et montants'],['invoices','🧾','Factures'],['payments','💳','Paiements'],['archives','📁','Archives'],['permissions','🛡️','Autorisations']];
+ const labels=[['hours','🕒','Heures et montants'],['invoices','🧾','Factures'],['payments','💳','Paiements'],['archives','📁','Archives'],['permissions','🛡️','Corrections']];
  const buttons=labels.map(([key,icon,label])=>{const b=document.createElement('button');b.type='button';b.className='lk-billing-tab';b.dataset.tab=key;const i=document.createElement('span');i.textContent=icon;i.setAttribute('aria-hidden','true');const t=document.createElement('span');t.textContent=label;b.append(i,t);bar.append(b);b.onclick=()=>select(key);return b;});
  let selected='',lastUser='';
- const canPermissions=()=>roleAccess==='responsable'||(roleAccess==='educatrice'&&document.getElementById('lkCorrectionsDeleguees')?.dataset.authorized==='true');
+ const canPermissions=()=>roleAccess==='educatrice'&&document.getElementById('lkCorrectionsDeleguees')?.dataset.authorized==='true';
  function select(key){if(!chatUser?.id||!['responsable','parent','educatrice'].includes(roleAccess))return;if(key==='hours'&&roleAccess!=='responsable'||key==='permissions'&&!canPermissions())key='invoices';selected=key;apply();}
  function apply(){
   const user=chatUser?.id&&['responsable','parent','educatrice'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
@@ -6174,7 +6185,7 @@ main .lk-expense-total{font-weight:850;color:#0c2248}
   bar.hidden=!user;if(!user){delete page.dataset.lkBillingTab;return;}
   if(!selected||selected==='hours'&&roleAccess!=='responsable'||selected==='permissions'&&!canPermissions())selected=roleAccess==='responsable'?'hours':'invoices';
   page.dataset.lkBillingTab=selected;
-  bar.classList.toggle('lk-billing-three',roleAccess!=='responsable'&&!canPermissions());bar.classList.toggle('lk-billing-four',roleAccess!=='responsable'&&canPermissions());
+  bar.classList.toggle('lk-billing-three',roleAccess!=='responsable'&&!canPermissions());bar.classList.toggle('lk-billing-four',roleAccess==='responsable'||canPermissions());
   buttons.forEach(b=>{b.hidden=b.dataset.tab==='hours'&&roleAccess!=='responsable'||b.dataset.tab==='permissions'&&!canPermissions();if(b.dataset.tab==='permissions')b.lastElementChild.textContent=roleAccess==='responsable'?'Autorisations':'Corrections';b.setAttribute('aria-pressed',String(b.dataset.tab===selected));});
   const h=document.getElementById('lkBillingInvoiceHeading');if(h)h.textContent=selected==='payments'?'Paiements et soldes':selected==='archives'?'Archives et corbeille':roleAccess==='parent'?'Mes factures':'Factures sécurisées';
  }
@@ -6600,22 +6611,29 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    if(p?.compte_id&&!Array.from(account.options).some(o=>o.value===p.compte_id))account.add(new Option('Compte rattaché (non actif)',p.compte_id));account.value=p?.compte_id||'';account.disabled=!!p?.compte_id;
    account.onchange=()=>{const a=accounts.find(a=>a.compte_id===account.value);if(a&&!controls.courriel.value)controls.courriel.value=a.courriel||'';};
    el('p','Le rattachement ne crée pas de compte ni de mot de passe. L’inactivation du dossier retire les délégations financières, mais ne ferme pas le compte de connexion.',f);
-   const perm=el('section',null,f);perm.style.margin='8px 0';el('strong','Permissions et accès',perm);
-   const permButton=button('Chargement…',perm,()=>{wanted=!wanted;drawPermission();});permButton.style.cssText='display:block;width:100%;margin:6px 0;padding:10px;text-align:left;border-radius:8px;';
-   const permStatus=el('small','',perm);let wanted=false,permissionRow=null,permissionReady=false,permissionChanged=false,permissionSeq=0;
-   function drawPermission(){permButton.textContent=(wanted?'🔓 ':'🔒 ')+'Correction des montants — '+(wanted?'Autorisée':'Non autorisée');permButton.style.setProperty('background',wanted?'#17365d':'#f0f2f5','important');permButton.style.setProperty('color',wanted?'#ffffff':'#414b59','important');permButton.setAttribute('aria-pressed',String(wanted));permButton.disabled=!permissionReady||!permissionRow||state.value!=='true';}
-   permButton.onclick=()=>{wanted=!wanted;permissionChanged=true;drawPermission();};
-   async function readPermission(){const seq=++permissionSeq;permissionReady=false;permissionRow=null;permissionChanged=false;wanted=false;drawPermission();permStatus.textContent='Vérification…';try{if(!account.value){permStatus.textContent='Rattachez un compte pour accorder cette permission.';return;}const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(seq!==permissionSeq||!formCurrent())return;if(r.error)throw r.error;permissionRow=(r.data||[]).find(a=>a.educatrice_id===account.value)||null;wanted=!!permissionRow?.montants;permissionReady=true;permStatus.textContent=permissionRow?'':'Compte non admissible à cette délégation.';}catch(e){if(seq===permissionSeq)permStatus.textContent='Lecture impossible : '+e.message;}finally{if(seq===permissionSeq)drawPermission();}}
+   const perm=el('section',null,f);perm.className='lk-staff-permissions';el('strong','Permissions et accès',perm);
+   const grid=el('div',null,perm);grid.className='lk-staff-permission-grid';
+   const defs=[['montants','Correction des montants'],['facturation','Facturation complète'],['comptabilite','Comptabilité'],['contrats','Contrats'],['pointages','Correction des présences'],['menus','Menus et repas']];
+   const buttons=new Map();let choices={},wanted=false,permissionRow=null,permissionReady=false,permissionChanged=false,permissionSeq=0,prepReady=false;
+   const permStatus=el('small','',perm);permStatus.setAttribute('role','status');
+   for(const [key,label] of defs){const b=button('',grid,()=>{if(key==='montants'){wanted=!wanted;permissionChanged=true;}else choices[key]=!choices[key];drawPermission();},'lk-staff-permission');b.dataset.permission=key;buttons.set(key,b);}
+   function drawPermission(){
+    for(const [key,label] of defs){const b=buttons.get(key),active=key==='montants'?wanted:!!choices[key],pending=key!=='montants';b.replaceChildren();const lock=el('span',active&&!pending?'🔓':'🔒',b);lock.setAttribute('aria-hidden','true');const t=el('span',label,b);if(pending)el('small',active?'Préparée · accès non activé':'À configurer',t);
+      b.dataset.selected=String(active);b.dataset.pending=String(pending);b.setAttribute('aria-pressed',String(active));b.disabled=state.value!=='true'||(pending?!prepReady:!permissionReady||!permissionRow);
+    }
+   }
+   async function readPreparation(){try{const r=await sb.rpc('lk_personnel_permissions_lire',{p_garderie:gid,p_id:p?.id||null});if(!formCurrent())return;if(r.error)throw r.error;choices=r.data||{};prepReady=true;}catch(e){if(formCurrent())permStatus.textContent='Préparation indisponible : '+e.message;}finally{if(formCurrent())drawPermission();}}
+   async function readPermission(){const seq=++permissionSeq;permissionReady=false;permissionRow=null;permissionChanged=false;wanted=false;drawPermission();permStatus.textContent='Vérification…';try{if(!account.value){permStatus.textContent='Rattachez un compte pour activer les corrections.';return;}const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(seq!==permissionSeq||!formCurrent())return;if(r.error)throw r.error;permissionRow=(r.data||[]).find(a=>a.educatrice_id===account.value)||null;wanted=!!permissionRow?.montants;permissionReady=true;permStatus.textContent=permissionRow?'Les autres accès sont préparés, mais pas encore activés.':'Compte non admissible à la délégation.';}catch(e){if(seq===permissionSeq)permStatus.textContent='Lecture impossible : '+e.message;}finally{if(seq===permissionSeq)drawPermission();}}
    const previousAccountChange=account.onchange;account.onchange=()=>{previousAccountChange();void readPermission();};state.onchange=drawPermission;
    const message=el('p','',f);message.setAttribute('role','status');const save=el('button','Enregistrer',f);save.type='submit';save.className='action';
    f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||photoBusy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));
     if(payload.telephone&&payload.telephone.replace(/\D/g,'').length!==10){message.textContent='Le téléphone doit contenir 10 chiffres.';phone.focus();return;}
     payload.poste=postSelect.value==='__autre__'?custom.value.trim():postSelect.value;payload.poste_nouveau=postSelect.value==='__autre__';payload.photo_action=photoAction;if(photoAction==='remplacer')payload.photo=photoValue;
     payload.actif=state.value==='true';payload.compte_id=account.value||null;if(p?.actif&&!payload.actif&&!confirm('Rendre le dossier inactif et retirer ses délégations financières ?'))return;busy=true;save.disabled=true;
-    try{const r=await sb.rpc('lk_personnel_enregistrer',{p_garderie:gid,p_id:p?.id||null,p_version:p?.version??null,p_dossier:payload});if(r.error||typeof r.data!=='string')throw r.error||Error('Enregistrement non confirmé');if(permissionChanged&&payload.actif&&permissionRow&&payload.compte_id){const out=await sb.rpc('lk_definir_autorisations_corrections',{p_garderie:gid,p_educatrice:payload.compte_id,p_pointages:!!permissionRow.pointages,p_montants:wanted,p_version:permissionRow.version??null});if(out.error||typeof out.data!=='string'){alert('Dossier enregistré, mais permission non confirmée. Ouvrez le dossier pour réessayer.');if(valid()){close();void read();}return;}}if(valid()){lkToast('Dossier enregistré',true);close();void read();}}
+    try{if(!prepReady)throw Error('Les permissions ne sont pas chargées. Réouvrez le dossier.');const r=await sb.rpc('lk_personnel_enregistrer_permissions',{p_garderie:gid,p_id:p?.id||null,p_version:p?.version??null,p_dossier:payload,p_preparation:choices,p_montants:permissionChanged&&payload.actif?wanted:null,p_version_autorisation:permissionRow?.version??null});if(r.error||typeof r.data!=='string')throw r.error||Error('Enregistrement non confirmé');if(valid()){lkToast('Dossier et permissions enregistrés',true);close();void read();}}
     catch(err){if(valid())message.textContent='Enregistrement non confirmé : '+err.message;}
     finally{busy=false;save.disabled=false;}
-   };dialog.showModal();void readPermission();
+   };dialog.showModal();drawPermission();void readPreparation();void readPermission();
   }
   try{const r=await sb.rpc('lk_garderies_corrections');if(!valid())return;if(r.error)throw r.error;for(const g of r.data||[])garden.add(new Option(g.nom,g.id));if(!garden.options.length){info.textContent='Aucune garderie autorisée.';return;}if([...garden.options].some(o=>o.value===gardenId))garden.value=gardenId;garden.onchange=()=>{close();void read();};search.oninput=()=>{pageNo=0;render();};filter.onchange=()=>{pageNo=0;render();};void read();}
   catch(e){if(valid())info.textContent='Garderies indisponibles : '+e.message;}
@@ -6624,4 +6642,15 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
  new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['class']});sync();
 })();
 </script>
+
+<style>
+#lkStaffDialog .lk-staff-permissions{margin:10px 0}
+#lkStaffDialog .lk-staff-permission-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+#lkStaffDialog .lk-staff-permission{display:flex;align-items:center;gap:7px;text-align:left;min-height:52px;width:100%;border:1px solid #cbd4e0;border-radius:8px;background:#f0f2f5!important;color:#485466!important;font-weight:700;padding:8px;box-shadow:none}
+#lkStaffDialog .lk-staff-permission[data-selected=true][data-pending=false]{background:#17365d!important;color:#fff!important;border-color:#17365d}
+#lkStaffDialog .lk-staff-permission[data-selected=true][data-pending=true]{background:#e4edf8!important;border:2px solid #17365d}
+#lkStaffDialog .lk-staff-permission small{display:block;font-size:10px;font-weight:500;margin-top:2px}
+#lkStaffDialog .lk-staff-permission:disabled{opacity:.6}
+@media(max-width:340px){#lkStaffDialog .lk-staff-permission-grid{grid-template-columns:1fr}}
+</style>
 </body></html>
