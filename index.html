@@ -397,6 +397,21 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 
 </style>
 <style>.lk-bill-day .lk-bill-reserved{display:block;font-size:11px;font-weight:700;white-space:nowrap;margin-top:2px;color:#17375e}.lk-bill-table td{vertical-align:middle}</style>
+<style>
+.lk-pointage-dialog{width:min(500px,calc(100vw - 28px));max-height:85vh;overflow:auto;padding:0;border:0;border-radius:16px;background:#fff;color:#1c3557;box-shadow:0 16px 50px #081e4355}
+.lk-pointage-dialog::backdrop{background:#102c4880}
+.lk-pointage-dialog .lk-bill-day-detail{padding:22px;margin:0}
+.lk-pointage-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.lk-pointage-head h3{margin:0;font-size:20px}
+.lk-pointage-dialog details{margin:14px 0}
+.lk-pointage-dialog summary{cursor:pointer;font-weight:700;color:#18365f}
+.lk-pointage-dialog .lk-bill-correction{display:grid;gap:8px;margin:12px 0}
+.lk-pointage-dialog input{width:100%}
+.lk-cancel-pointage{background:#a32f3a!important;color:white!important;margin-top:10px}
+.lk-pointage-dialog .lk-cancel-pointage{width:100%}
+#facturation .lk-bill-day-present .lk-bill-reserved{color:#fff!important}
+#facturation .lk-bill-table.lk-bill-week{min-width:800px}
+</style>
 </head>
 <body>
 <div class="app-shell">
@@ -2788,13 +2803,13 @@ const lkPresence=(()=>{
  const context=()=>chatUser?.id+':'+roleAccess;
  const fmt=v=>v?new Date(v).toLocaleTimeString('fr-CA',{hour:'2-digit',minute:'2-digit',timeZone:'America/Toronto'}):'—';
  async function refresh(){const n=++epoch,ctx=context(),day=date.value;rows.replaceChildren();if(!allowed()||!day){status.textContent='Connexion et date requises.';return;}status.textContent='Chargement…';try{
- const results=await Promise.all([sb.from('logikids_enfants_secure').select('id,garderie_id,prenom'),sb.from('logikids_presences_secure').select('id,enfant_id,arrivee,depart,duree_minutes').eq('jour',day),sb.from('logikids_absences_secure').select('id,enfant_id,periode,motif').eq('jour',day)]);if(n!==epoch||ctx!==context())return;for(const r of results)if(r.error)throw r.error;
+ const results=await Promise.all([sb.from('logikids_enfants_secure').select('id,garderie_id,prenom'),sb.from('logikids_presences_secure').select('id,enfant_id,arrivee,depart,duree_minutes,annule_le').eq('jour',day),sb.from('logikids_absences_secure').select('id,enfant_id,periode,motif').eq('jour',day)]);if(n!==epoch||ctx!==context())return;for(const r of results)if(r.error)throw r.error;
  const [children,presences,absences]=results.map(r=>r.data||[]);status.textContent=children.length+' enfant(s) autorisé(s).';
 
  if(selectionContext!==ctx){selectionContext=ctx;selectedId='';}
  children.sort((a,b)=>String(a.prenom||'').localeCompare(String(b.prenom||''),'fr-CA'));
  const el=(tag,text='',cls='')=>{const e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;return e;};
- const records=children.map(child=>{const p=presences.find(x=>x.enfant_id===child.id),a=absences.filter(x=>x.enfant_id===child.id);return {child,p,a,state:p?.depart?'depart':p?.arrivee?'arrive':a.length?'absent':'attente'};});
+ const records=children.map(child=>{const p=presences.find(x=>x.enfant_id===child.id&&!x.annule_le),cancelled=presences.find(x=>x.enfant_id===child.id&&x.annule_le),a=absences.filter(x=>x.enfant_id===child.id);return {child,p,cancelled,a,state:p?.depart?'depart':p?.arrivee?'arrive':a.length?'absent':'attente'};});
  const labels={arrive:'Arrivé',depart:'Parti',absent:'Absent',attente:'En attente'};
  const counts=el('div','','lk-p-counts');
  for(const state of ['arrive','attente','absent','depart']){const c=el('div','','lk-p-count');c.append(el('strong',String(records.filter(x=>x.state===state).length)),el('span',({arrive:'Présents',attente:'En attente',absent:'Absents',depart:'Partis'})[state]));counts.append(c);}
@@ -2811,10 +2826,10 @@ const lkPresence=(()=>{
  let opened='';
  function toggleDetail(id,force=false){for(const [key,v] of views){const show=key===id&&(force||opened!==id);v.detail.hidden=!show;v.edit.setAttribute('aria-expanded',String(show));}opened=force||opened!==id?id:'';}
  function makeButton(label,cls,enabled,fn){const b=el('button',label,cls);b.type='button';b.disabled=!enabled;b.addEventListener('click',()=>{if(!b.disabled&&!busy&&ctx===context()&&day===date.value)fn();});return b;}
- function actions(target,record){target.replaceChildren();const p=record?.p,child=record?.child,a=record?.a||[],todayStaff=!!child&&staff()&&day===today();
+ function actions(target,record){target.replaceChildren();const p=record?.p,child=record?.child,cancelled=record?.cancelled,a=record?.a||[],todayStaff=!!child&&staff()&&day===today();
   const payload=child?{enfant_id:child.id,garderie_id:child.garderie_id,jour:day}:null;
   target.append(
-   makeButton('Arrivé','lk-p-arrive',todayStaff&&!p,()=>void write(()=>sb.from('logikids_presences_secure').insert({...payload,arrivee:new Date().toISOString()}).select('id').single(),ctx,day)),
+   makeButton('Arrivé','lk-p-arrive',todayStaff&&!p,()=>{if(cancelled){if(roleAccess!=='responsable'){lkToast('Une nouvelle arrivée après annulation doit être enregistrée par la direction.',false);return;}void write(async()=>{const r=await sb.rpc('lk_reprendre_pointage_v1',{p_id:cancelled.id});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);}else void write(()=>sb.from('logikids_presences_secure').insert({...payload,arrivee:new Date().toISOString()}).select('id').single(),ctx,day);}),
    makeButton('Parti','lk-p-depart',todayStaff&&!!p?.arrivee&&!p?.depart,()=>void write(()=>sb.from('logikids_presences_secure').update({depart:new Date().toISOString()}).eq('id',p.id).is('depart',null).select('id').single(),ctx,day)),
    makeButton('Absent','lk-p-absent',!!child&&allowed(),()=>{const v=views.get(child.id);if(!v)return;choose(child.id);toggleDetail(child.id,true);v.form.hidden=false;v.form.querySelector('select')?.focus();})
   );
@@ -2824,21 +2839,24 @@ const lkPresence=(()=>{
  function choose(id){if(selectedId!==id)closeDetails();selectedId=id;select.value=id;for(const [key,v] of views)v.name.setAttribute('aria-pressed',String(key===id));actions(topActions,records.find(r=>r.child.id===id));}
  select.addEventListener('change',()=>{closeDetails();choose(select.value);});
  for(const record of records){
-  const {child,p,a,state}=record,payload={enfant_id:child.id,garderie_id:child.garderie_id,jour:day};
+  const {child,p,cancelled,a,state}=record,payload={enfant_id:child.id,garderie_id:child.garderie_id,jour:day};
   const row=el('div','','lk-p-line'),name=el('button',child.prenom,'lk-p-name');name.type='button';name.title='Sélectionner '+child.prenom;
   const pill=el('span',labels[state],'lk-p-status');pill.dataset.state=state;
   const edit=el('button',roleAccess==='responsable'&&p?.arrivee?'✎':'⌄','lk-p-edit');edit.type='button';edit.title=roleAccess==='responsable'&&p?.arrivee?'Corriger les heures':'Voir les détails';edit.setAttribute('aria-label',edit.title+' — '+child.prenom);edit.setAttribute('aria-expanded','false');
   const detail=el('div','','lk-p-detail');detail.hidden=true;
   detail.append(el('p','Arrivée : '+fmt(p?.arrivee)+' — Départ : '+fmt(p?.depart)+(p?.duree_minutes!=null?' — Total : '+Math.floor(p.duree_minutes/60)+' h '+p.duree_minutes%60+' min':'')));
   for(const x of a)detail.append(el('p','Absence ('+x.periode+') : '+x.motif));
- if(roleAccess==='responsable'&&p?.arrivee){
- const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='✎ Corriger les heures et consulter l’historique';details.append(summary);
- const f=document.createElement('form');f.innerHTML='<label>Arrivée</label><input type="time" name="arrivee" required><label>Départ (facultatif)</label><input type="time" name="depart"><label>Motif de correction (facultatif)</label><input name="motif" maxlength="500"><button class="action" type="submit">Enregistrer la correction</button>';
+ if(cancelled&&!p&&roleAccess==='responsable')detail.append(el('p','Pointage annulé : les anciennes heures ne sont plus comptabilisées.'));
+ if(roleAccess==='responsable'&&(p?.arrivee||cancelled)){
+ const historyRecord=p||cancelled;
+ const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent=p?'✎ Corriger les heures et consulter l’historique':'Pointage annulé — historique';details.append(summary);
+ if(p){const f=document.createElement('form');f.innerHTML='<label>Arrivée</label><input type="time" name="arrivee" required><label>Départ (facultatif)</label><input type="time" name="depart"><label>Motif de correction (facultatif)</label><input name="motif" maxlength="500"><button class="action" type="submit">Enregistrer la correction</button>';
  const clock=v=>v?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):'';
  f.elements.arrivee.value=clock(p.arrivee);f.elements.depart.value=clock(p.depart);
  const stamp=t=>{if(!t)return null;const target=day+'T'+t+':00';const base=Date.parse(target+'Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(clock(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
  f.addEventListener('submit',e=>{e.preventDefault();if(!confirm('Confirmer la correction des heures ?'))return;void write(async()=>{const r=await sb.rpc('logikids_corriger_presence',{p_id:p.id,p_arrivee:stamp(f.elements.arrivee.value),p_depart:stamp(f.elements.depart.value),p_motif:f.elements.motif.value.trim()||'Motif non renseigné'});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(f);
- const history=document.createElement('div');details.append(history);details.addEventListener('toggle',async()=>{if(!details.open)return;history.textContent='Chargement de l’historique…';const r=await sb.from('logikids_presence_historique').select('modifie_le,ancienne_arrivee,ancien_depart,nouvelle_arrivee,nouveau_depart,motif,modifie_par').eq('presence_id',p.id).order('modifie_le',{ascending:false});if(ctx!==context()||!details.isConnected)return;history.replaceChildren();if(r.error){history.textContent='Historique indisponible : '+r.error.message;return;}if(!r.data.length)history.textContent='Aucune correction.';for(const h of r.data){const line=document.createElement('p');line.textContent=new Date(h.modifie_le).toLocaleString('fr-CA',{timeZone:'America/Toronto'})+' — '+fmt(h.ancienne_arrivee)+' / '+fmt(h.ancien_depart)+' → '+fmt(h.nouvelle_arrivee)+' / '+fmt(h.nouveau_depart)+' — '+h.motif+' — Compte : '+h.modifie_par;history.append(line);}});detail.append(details);}
+ const cancel=makeButton('🗑 Annuler le pointage','action lk-cancel-pointage',true,()=>{if(!confirm('Annuler ce pointage ? Les heures ne seront plus comptées. L’historique sera conservé.'))return;void write(async()=>{const r=await sb.rpc('lk_annuler_pointage_v1',{p_id:p.id,p_arrivee:p.arrivee,p_depart:p.depart});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(cancel);}
+ const history=document.createElement('div');details.append(history);details.addEventListener('toggle',async()=>{if(!details.open)return;history.textContent='Chargement de l’historique…';const r=await sb.from('logikids_presence_historique').select('modifie_le,ancienne_arrivee,ancien_depart,nouvelle_arrivee,nouveau_depart,motif,modifie_par').eq('presence_id',historyRecord.id).order('modifie_le',{ascending:false});if(ctx!==context()||!details.isConnected)return;history.replaceChildren();if(r.error){history.textContent='Historique indisponible : '+r.error.message;return;}if(!r.data.length)history.textContent='Aucune correction.';for(const h of r.data){const line=document.createElement('p');line.textContent=new Date(h.modifie_le).toLocaleString('fr-CA',{timeZone:'America/Toronto'})+' — '+fmt(h.ancienne_arrivee)+' / '+fmt(h.ancien_depart)+' → '+fmt(h.nouvelle_arrivee)+' / '+fmt(h.nouveau_depart)+' — '+h.motif+' — Compte : '+h.modifie_par;history.append(line);}});detail.append(details);}
 
  function buildAbsence(){ const form=document.createElement('form');form.innerHTML='<label>Période</label><select name="periode"><option value="journee">Journée</option><option value="am">Avant-midi</option><option value="pm">Après-midi</option></select><label>Motif</label><input name="motif" required maxlength="500"><button class="action secondary" type="submit">Déclarer une absence</button>';form.addEventListener('submit',e=>{e.preventDefault();const v=get(form);if(!v.motif.trim())return;void write(()=>sb.from('logikids_absences_secure').insert({...payload,periode:v.periode,motif:v.motif.trim()}).select('id').single(),ctx,day);});form.hidden=true;detail.append(form);return form;
 }
@@ -2874,14 +2892,17 @@ const old=[...page.children].slice(1); page.children[0].after(panel);
 panel.innerHTML=`<h3>Heures et montants à facturer</h3><p class="hint">Estimation selon les contrats signés. Les présences physiques restent indépendantes. Jours réservés, fermetures et suppléments à vérifier avant facturation. Prototype : données fictives uniquement.</p><div class="lk-bill-period"><label for="lkBillPeriod">Période</label><select id="lkBillPeriod"><option value="last">Semaine précédente</option><option value="day">Aujourd’hui</option><option value="week" selected>Cette semaine</option><option value="fortnight">Deux semaines</option><option value="month">Ce mois-ci</option><option value="year">Cette année</option><option value="custom">Personnalisée</option></select><div class="lk-bill-nav"><button type="button" id="lkBillPrevPeriod" class="action secondary" aria-label="Période précédente">‹</button><span id="lkBillPeriodCaption"></span><button type="button" id="lkBillNextPeriod" class="action secondary" aria-label="Période suivante">›</button></div><div id="lkBillRange" class="lk-bill-range"><label>Du<input id="lkBillStart" type="date"></label><label>Au<input id="lkBillEnd" type="date"></label></div><div class="lk-bill-tools"><button type="button" class="action secondary" id="lkBillRefresh">Actualiser</button><button type="button" class="action secondary" id="lkBillCalc">Recalculer</button></div></div><p id="lkBillStatus" role="status" aria-live="polite"></p><div id="lkBillHours"></div><details class="lk-bill-fold" id="lkBillContracts"><summary>Contrats et tarifs</summary><form id="lkBillForm"><label>Enfant</label><select name="enfant" required></select><label>Mode de tarification</label><select name="mode"><option value="hebdomadaire">Forfait hebdomadaire</option><option value="journalier">Tarif journalier</option><option value="horaire">Tarif horaire</option></select><label>Tarif ($ CA)</label><input name="tarif" type="number" min="0" max="9999999999.99" step="0.01" required><label>Heures contractuelles par semaine</label><input name="heures" type="number" min="0" max="168" step="0.01" value="40" required><label>Date de début</label><input name="debut" type="date" required><label>Date de fin (facultative)</label><input name="fin" type="date"><button class="action" type="submit">Enregistrer l’entente</button><button class="action secondary" type="button" id="lkBillCancel">Nouvelle entente</button></form><div id="lkBillList"></div></details>`;
 const f=$('lkBillForm'), status=$('lkBillStatus'), list=$('lkBillList'), hours=$('lkBillHours');let children=[],ententes=[],editing=null,epoch=0,busy=false,calcSeq=0,loaded=false,correctionBusy=false,navMode="week",billingGardens=[];
 const ctx=()=>roleAccess==='responsable'&&chatUser?.id&&sb?chatUser.id:'';
+const dayDialog=document.createElement('dialog');dayDialog.className='lk-pointage-dialog';dayDialog.setAttribute('aria-label','Détails du pointage');panel.append(dayDialog);
+function closeDay(){if(dayDialog.open)dayDialog.close();dayDialog.replaceChildren();}
+dayDialog.addEventListener('click',e=>{if(e.target===dayDialog)closeDay();});
 function msg(t,ok=false){status.textContent=t;status.style.color=ok?'#15803d':'#9a3412';}
 function reset(){editing=null;f.reset();f.elements.debut.value=today();f.elements.heures.value=40;}
-function sync(){const secure=!!ctx();panel.hidden=!secure;old.forEach(x=>x.hidden=roleAccess!=='demo');if(!secure){epoch++;calcSeq++;loaded=false;$('lkBillContracts').open=false;children=[];ententes=[];billingGardens=[];list.replaceChildren();hours.replaceChildren();f.elements.enfant.replaceChildren();reset();status.textContent='';}return secure;}
+function sync(){const secure=!!ctx();panel.hidden=!secure;old.forEach(x=>x.hidden=roleAccess!=='demo');if(!secure){closeDay();epoch++;calcSeq++;loaded=false;$('lkBillContracts').open=false;children=[];ententes=[];billingGardens=[];list.replaceChildren();hours.replaceChildren();f.elements.enfant.replaceChildren();reset();status.textContent='';}return secure;}
 async function readAllForBilling(table,field,gids,current,columns='*'){
  const rows=[];for(const gid of gids){for(let offset=0;;offset+=200){const r=await sb.from(table).select(columns).eq('garderie_id',gid).order(field).range(offset,offset+199);if(!current())throw Error('Session ou période modifiée');if(r.error)throw r.error;rows.push(...(r.data||[]));if((r.data||[]).length<200)break;}}return rows;
 }
 async function refresh(){
- if(!sync())return;const k=ctx(),n=++epoch,current=()=>k===ctx()&&n===epoch;loaded=false;calcSeq++;f.hidden=true;list.replaceChildren();hours.replaceChildren();msg('Chargement…');
+ if(!sync())return;closeDay();const k=ctx(),n=++epoch,current=()=>k===ctx()&&n===epoch;loaded=false;calcSeq++;f.hidden=true;list.replaceChildren();hours.replaceChildren();msg('Chargement…');
  try{
   const [m,a]=await Promise.all([sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',k),sb.from('daycare_memberships').select('daycare_id,active').eq('user_id',k).eq('active',true)]);
   if(!current())return;if(m.error||a.error)throw m.error||a.error;
@@ -2999,17 +3020,18 @@ function estimateSignedPeriod(child,dates,contracts,signatures,links,rates,recor
  return {total: Number.isSafeInteger(total)?total:null,billedDays,covered,issues:[...issues],used:[...used.values()],daily,future};
 }
 
-async function calculate(){const k=ctx(),n=epoch,request=++calcSeq,start=startInput.value,end=endInput.value;const current=()=>k===ctx()&&n===epoch&&request===calcSeq&&start===startInput.value&&end===endInput.value;hours.replaceChildren();if(!loaded||!k||!start||!end||start>end){msg('Choisir une période valide.');return;}const span=dayCount(start,end);if(!Number.isSafeInteger(span)||span>366){msg('Choisir une période de 366 jours ou moins.');return;}const dates=Array.from({length:span},(_,i)=>plusDays(start,i));const inline=span<=7;msg('Calcul des contrats signés et des présences…');try{
+async function calculate(){closeDay();const k=ctx(),n=epoch,request=++calcSeq,start=startInput.value,end=endInput.value;const current=()=>k===ctx()&&n===epoch&&request===calcSeq&&start===startInput.value&&end===endInput.value;hours.replaceChildren();if(!loaded||!k||!start||!end||start>end){msg('Choisir une période valide.');return;}const span=dayCount(start,end);if(!Number.isSafeInteger(span)||span>366){msg('Choisir une période de 366 jours ou moins.');return;}const dates=Array.from({length:span},(_,i)=>plusDays(start,i));const inline=span<=7;msg('Calcul des contrats signés et des présences…');try{
  const [contracts,signatures,rateResult]=await Promise.all([readAllForBilling('lk_brouillons_contrats','id',billingGardens,current,'id,enfant_id,garderie_id,date_debut,date_fin'),readAllForBilling('lk_signatures_contrats','contrat_id',billingGardens,current,'contrat_id,direction_le,parent_le,document'),sb.from('lk_tarifs_reduits').select('annee,tarif').order('annee')]);
  if(!current())return;if(rateResult.error)throw rateResult.error;
  const rates=new Map();for(const r of rateResult.data||[]){const y=Number(r.annee),v=Number(r.tarif);if(!Number.isInteger(y)||r.tarif===null||!Number.isFinite(v)||v<0||rates.has(y))throw Error('Table des tarifs annuels incohérente');rates.set(y,Math.round(v*100));}
  const revisions=await window.lkLoadContractRevisions(contracts.map(x=>x.id));if(!current())return;if(revisions.error)throw revisions.error;
- const localToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());let rows=[];for(let offset=0;;offset+=500){const r=await sb.from('logikids_presences_secure').select('id,enfant_id,garderie_id,jour,arrivee,depart,duree_minutes').gte('jour',start).lte('jour',end).order('id').range(offset,offset+499);if(!current())return;if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)break;}const wrap=document.createElement('div');wrap.className='lk-bill-register-scroll';const table=document.createElement('table');table.className='lk-bill-table'+(inline?' lk-bill-week':'');const header=table.createTHead().insertRow();for(const label of ['Enfant','Type de contrat',...(inline?dates.map(dayLabel):[]),'Jours présents','Heures réelles','Estimé']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);}const body=table.createTBody();wrap.append(table);hours.append(wrap);const legend=document.createElement('p');legend.className='muted';legend.textContent='✓ Présence complète · ● Pointage incomplet · — Aucun pointage. Montants sous les symboles : jours réservés ou heures confirmées.';hours.append(legend);
+ const localToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());let rows=[];for(let offset=0;;offset+=500){const r=await sb.from('logikids_presences_secure').select('id,enfant_id,garderie_id,jour,arrivee,depart,duree_minutes,annule_le').gte('jour',start).lte('jour',end).order('id').range(offset,offset+499);if(!current())return;if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)break;}const wrap=document.createElement('div');wrap.className='lk-bill-register-scroll';const table=document.createElement('table');table.className='lk-bill-table'+(inline?' lk-bill-week':'');const header=table.createTHead().insertRow();for(const label of ['Enfant','Type de contrat',...(inline?dates.map(dayLabel):[]),'Jours présents','Jours facturables','Heures réelles','Estimé']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);}const body=table.createTBody();wrap.append(table);hours.append(wrap);const legend=document.createElement('p');legend.className='muted';legend.textContent='✓ Présence complète · ● Pointage incomplet · — Aucun pointage. Montants sous les symboles : jours réservés ou heures confirmées.';hours.append(legend);
 let estimated=0,missing=0,review=0;
-for(const c of [...children].sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),'fr-CA'))){const records=rows.filter(x=>x.enfant_id===c.id&&x.garderie_id===c.garderie_id);const p=records.filter(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)&&x.duree_minutes>=0);const minutes=p.reduce((s,x)=>s+x.duree_minutes,0);const line=body.insertRow(),nameCell=line.insertCell(),open=document.createElement('button');open.type='button';open.className='lk-bill-child';open.textContent=c.prenom+' ⌄';open.setAttribute('aria-expanded','false');nameCell.append(open);const modeCell=line.insertCell();const dayCells=inline?dates.map(()=>line.insertCell()):[];line.insertCell().textContent=String(new Set(p.map(x=>x.jour)).size);line.insertCell().textContent=Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');const amountCell=line.insertCell();amountCell.textContent='—';const detailRow=body.insertRow();detailRow.hidden=true;const detailCell=detailRow.insertCell();detailCell.colSpan=5+dayCells.length;
+for(const c of [...children].sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),'fr-CA'))){const allRecords=rows.filter(x=>x.enfant_id===c.id&&x.garderie_id===c.garderie_id),records=allRecords.filter(x=>!x.annule_le);const p=records.filter(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)&&x.duree_minutes>=0);const minutes=p.reduce((s,x)=>s+x.duree_minutes,0);const line=body.insertRow(),nameCell=line.insertCell(),open=document.createElement('button');open.type='button';open.className='lk-bill-child';open.textContent=c.prenom+' ⌄';open.setAttribute('aria-expanded','false');nameCell.append(open);const modeCell=line.insertCell();const dayCells=inline?dates.map(()=>line.insertCell()):[];line.insertCell().textContent=String(new Set(records.filter(x=>x.arrivee).map(x=>x.jour)).size);const billedCell=line.insertCell();billedCell.textContent='—';line.insertCell().textContent=Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');const amountCell=line.insertCell();amountCell.textContent='—';const detailRow=body.insertRow();detailRow.hidden=true;const detailCell=detailRow.insertCell();detailCell.colSpan=6+dayCells.length;
 function setOpen(value){detailRow.hidden=!value;open.setAttribute('aria-expanded',String(value));open.textContent=c.prenom+(value?' ⌃':' ⌄');}
 open.addEventListener('click',()=>setOpen(detailRow.hidden));
 const result=estimateSignedPeriod(c,dates,contracts,signatures,revisions.data,rates,records,localToday);
+billedCell.textContent=result.total===null?'—':String(result.billedDays)+(result.issues.length?' *':'');
 const modeLabels={journalier:'Fixe / jour',hebdomadaire:'Fixe / semaine',horaire:'Horaire'},frequencyLabels={hebdomadaire:'Chaque semaine',deux_semaines:'Toutes les deux semaines',mensuelle:'Chaque mois'};
 const modeList=[...new Set(result.used.map(x=>modeLabels[x.mode_tarification]))],freqList=[...new Set(result.used.map(x=>frequencyLabels[x.frequence]))];
 modeCell.textContent=modeList.join(' / ')||'Sans contrat signé';
@@ -3022,21 +3044,20 @@ if(result.future){const p=document.createElement('p');p.className='muted';p.text
 const note=document.createElement('p');note.className='muted';note.textContent='Fermetures, exceptions et suppléments à vérifier. Aucune facture créée par cette estimation.';detail.append(note);
 detailCell.append(detail);
 
-const selectedDayPanel=document.createElement('div');selectedDayPanel.className='lk-bill-day-detail';selectedDayPanel.hidden=true;detailCell.append(selectedDayPanel);
 const tm=v=>v?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):'';
 const duration=m=>Number.isFinite(m)?Math.floor(m/60)+' h '+String(m%60).padStart(2,'0'):'—';
-let selectedDay='';
 function showDay(day){
- if(!current())return;if(selectedDay===day&&!detailRow.hidden&&!selectedDayPanel.hidden){selectedDayPanel.hidden=true;selectedDay='';if(inline)setOpen(false);return;}
- setOpen(true);selectedDay=day;selectedDayPanel.hidden=false;selectedDayPanel.replaceChildren();if(!inline)selectedDayPanel.scrollIntoView({block:'nearest',behavior:'smooth'});
- const heading=document.createElement('strong');heading.textContent=c.prenom+' — '+dayLabel(day)+' ('+day+')';selectedDayPanel.append(heading);
+ if(!current()||!page.classList.contains('active')||correctionBusy)return;
+ closeDay();const selectedDayPanel=document.createElement('div');selectedDayPanel.className='lk-bill-day-detail';
+ const head=document.createElement('div');head.className='lk-pointage-head';const heading=document.createElement('h3');heading.textContent='Pointage — '+c.prenom;const close=document.createElement('button');close.type='button';close.className='action secondary';close.textContent='✕';close.setAttribute('aria-label','Fermer');close.onclick=closeDay;head.append(heading,close);selectedDayPanel.append(head);
+ const dateLabel=document.createElement('p');dateLabel.textContent=dayLabel(day)+' ('+day+')';selectedDayPanel.append(dateLabel);dayDialog.append(selectedDayPanel);dayDialog.showModal();
  const calculation=result.daily.get(day);if(calculation){const bill=document.createElement('p');bill.textContent=calculation.label+(calculation.amount!==null?' — '+money(calculation.amount/100):'');selectedDayPanel.append(bill);}
  const entries=records.filter(r=>r.jour===day);const info=document.createElement('p');
- if(!entries.length){info.textContent='Aucun pointage enregistré.';selectedDayPanel.append(info);return;}
+ if(!entries.length){info.textContent=allRecords.some(x=>x.jour===day&&x.annule_le)?'Pointage annulé — les heures ne sont plus comptabilisées. Historique disponible dans Présences et absences.':'Aucun pointage enregistré.';selectedDayPanel.append(info);return;}
  if(entries.length!==1){info.textContent='Plusieurs pointages : consulter Présences et absences pour vérifier cette journée.';selectedDayPanel.append(info);return;}
  const r=entries[0];info.textContent='Arrivée : '+(tm(r.arrivee)||'—')+' · Départ : '+(tm(r.depart)||'—')+' · Total : '+duration(r.duree_minutes);selectedDayPanel.append(info);
  if(!r.arrivee)return;
- const correction=document.createElement('details');const summary=document.createElement('summary');summary.textContent='✎ Corriger les heures';correction.append(summary);
+ const correction=document.createElement('details');const summary=document.createElement('summary');summary.textContent='✎ Modifier le pointage';correction.append(summary);
  const f=document.createElement('form');f.className='lk-bill-correction';f.innerHTML='<label>Arrivée<input type="time" name="arrivee" required></label><label>Départ<input type="time" name="depart"></label><label>Motif de correction (facultatif)<input name="motif" maxlength="500"></label><button class="action" type="submit">Enregistrer la correction</button>';
  f.elements.arrivee.value=tm(r.arrivee);f.elements.depart.value=tm(r.depart);
  const stamp=t=>{if(!t)return null;const base=Date.parse(day+'T'+t+':00Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(Number.isFinite(d.getTime())&&tm(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
@@ -3046,6 +3067,12 @@ function showDay(day){
  catch(err){if(current())lkToast('Correction non confirmée : '+err.message,false);}finally{correctionBusy=false;submit.disabled=false;}
  });
  correction.append(f);selectedDayPanel.append(correction);
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='action lk-cancel-pointage';cancel.textContent='🗑 Annuler le pointage';selectedDayPanel.append(cancel);
+ cancel.onclick=async()=>{if(!current()||!dayDialog.open||correctionBusy||!confirm('Annuler ce pointage ? Les heures seront retirées du calcul, l’historique sera conservé. Le tarif fixe reste indépendant. Les factures déjà émises ne seront pas modifiées.'))return;
+ correctionBusy=true;cancel.disabled=true;
+ try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==k||!current()||!dayDialog.open)throw Error('Session modifiée');const outcome=await sb.rpc('lk_annuler_pointage_v1',{p_id:r.id,p_arrivee:r.arrivee,p_depart:r.depart});if(outcome.error||outcome.data!==r.id)throw outcome.error||Error('Annulation non confirmée');if(current()){lkToast('Pointage annulé — historique conservé',true);void calculate();}}
+ catch(err){if(current())lkToast('Annulation non confirmée : '+err.message,false);}finally{correctionBusy=false;cancel.disabled=false;}
+ };
 }
 function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':'Aucun pointage');const bill=result.daily.get(day);if(bill?.reserved){const small=document.createElement('small');small.className='lk-bill-reserved';small.textContent=bill.amount!==null?money(bill.amount/100):'Réservé';b.append(small);b.title+=' · '+bill.label;}b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
 function dayStrip(days,root){const strip=document.createElement('div');strip.className='lk-bill-day-strip';for(const day of days)strip.append(dayButton(day,true));root.append(strip);}
@@ -3058,7 +3085,7 @@ else{const months=new Map();for(const d of dates){const m=d.slice(0,7);if(!month
 
 }const t=document.createElement('p');t.className='lk-bill-total';t.textContent='Total de base estimé : '+money(estimated)+(missing||review?' (partiel : '+missing+' sans montant, '+review+' à vérifier)':'');hours.append(t);msg('Contrats signés et présences réelles calculés séparément.',true);}catch(e){if(current()){hours.replaceChildren();msg('Calcul impossible : '+e.message);}}}
 const contractPage=$('contrats');const billingVisible=()=>page.classList.contains('active')||contractPage.classList.contains('active');
-let previous='',previousPage='';function navBilling(){const next=ctx(),active=billingVisible()?(contractPage.classList.contains('active')?'contrats':'facturation'):'';if(next!==previous||active!==previousPage){previous=next;previousPage=active;if(!next){sync();return;}if(active)void refresh();else{epoch++;calcSeq++;loaded=false;list.replaceChildren();hours.replaceChildren();}}}
+let previous='',previousPage='';function navBilling(){const next=ctx(),active=billingVisible()?(contractPage.classList.contains('active')?'contrats':'facturation'):'';if(next!==previous||active!==previousPage){previous=next;previousPage=active;if(!next){sync();return;}if(active)void refresh();else{closeDay();epoch++;calcSeq++;loaded=false;list.replaceChildren();hours.replaceChildren();}}}
 new MutationObserver(navBilling).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});for(const p of [page,contractPage])new MutationObserver(navBilling).observe(p,{attributes:true,attributeFilter:['class']});sync();
 })();
 
