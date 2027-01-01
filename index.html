@@ -3020,6 +3020,71 @@ function estimateSignedPeriod(child,dates,contracts,signatures,links,rates,recor
  return {total: Number.isSafeInteger(total)?total:null,billedDays,covered,issues:[...issues],used:[...used.values()],daily,future};
 }
 
+
+// Délégation de corrections financières. Aucune modification des autorisations de pointage.
+(()=>{
+ const box=document.createElement('div');box.className='card';box.id='lkCorrectionsDeleguees';box.hidden=true;panel.after(box);
+ let run=0,previous='',busy=false;
+ const context=()=>page.classList.contains('active')&&sb&&chatUser?.id&&['responsable','educatrice'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
+ const el=(tag,t,parent)=>{const x=document.createElement(tag);if(t!=null)x.textContent=t;if(parent)parent.append(x);return x;};
+ const button=(t,parent,fn,cls='action secondary')=>{const x=el('button',t,parent);x.type='button';x.className=cls;x.onclick=fn;return x;};
+ const label=(t,parent,child)=>{const x=el('label',t,parent);x.append(child);return x;};
+ async function load(){
+  const k=context(),seq=++run;box.replaceChildren();box.hidden=!k;if(!k)return;
+  const dir=roleAccess==='responsable',current=()=>k===context()&&seq===run;
+  const section=el('details',null,box);section.open=!dir;el('summary',dir?'Autorisations des éducatrices':'Corrections de facturation autorisées',section);
+  const status=el('p','Chargement…',section);status.setAttribute('role','status');const tools=el('div',null,section);const content=el('div',null,section);
+  button('Actualiser',tools,()=>void load());
+  try{
+   const res=await sb.rpc('lk_garderies_corrections');if(!current())return;if(res.error)throw res.error;
+   const rows=res.data||[];if(!rows.length){if(!dir)box.hidden=true;else status.textContent='Aucune garderie disponible.';return;}
+   const garden=el('select');for(const g of rows)garden.add(new Option(g.nom,g.id));label('Garderie',tools,garden);
+   const date=el('input');date.type='date';date.value=today();if(!dir)label('Date',tools,date);
+   let query=0;
+   async function read(){
+    const q=++query,gid=garden.value,day=date.value,valid=()=>current()&&q===query&&gid===garden.value&&day===date.value;content.replaceChildren();status.textContent='Chargement…';
+    try{
+     const r=dir?await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid}):await sb.rpc('lk_montants_delegues_jour',{p_garderie:gid,p_jour:day});if(!valid())return;if(r.error)throw r.error;
+     status.textContent=dir?'Choisissez les éducatrices autorisées à corriger les montants. Les autres accès restent inchangés.':'Corrections de montants uniquement. Aucune modification du contrat ou des factures émises.';
+     if(!(r.data||[]).length){el('p',dir?'Aucune éducatrice active dans cette garderie.':'Aucun montant journalier ou horaire confirmé pour cette date.',content);return;}
+     for(const a of r.data){
+      const row=el('div',null,content);row.className='item';el('strong',dir?a.nom:a.prenom,row);
+      if(dir){
+       const check=el('input');check.type='checkbox';check.checked=a.montants;label(' Autoriser les corrections de montants',row,check);
+       const save=button('Enregistrer',row,async()=>{
+        if(!valid()||busy)return;busy=true;save.disabled=true;check.disabled=true;
+        try{const out=await sb.rpc('lk_definir_autorisations_corrections',{p_garderie:gid,p_educatrice:a.educatrice_id,p_pointages:false,p_montants:check.checked,p_version:a.version??null});if(out.error||typeof out.data!=='string')throw out.error||Error('Non confirmé');if(valid()){lkToast('Autorisation enregistrée',true);void read();}}
+        catch(e){if(valid())status.textContent='Autorisation non confirmée : '+e.message;}
+        finally{busy=false;save.disabled=false;check.disabled=false;}
+       },'action');
+      }else{
+       el('p','Tarif calculé : '+money(a.base_cents/100)+' · Montant actuel : '+money(a.montant_cents/100),row);
+       if(a.motif)el('p','Dernier motif : '+a.motif,row);
+       const form=el('form',null,row);form.className='lk-bill-correction';
+       const amount=el('input');amount.type='number';amount.min='0';amount.max='100000';amount.step='0.01';amount.required=true;amount.value=(a.montant_cents/100).toFixed(2);label('Montant corrigé ($ CA)',form,amount);
+       const reason=el('input');reason.maxLength=500;reason.required=true;label('Motif de correction',form,reason);
+       const msg=el('p','',form);msg.setAttribute('role','status');
+       async function save(value){if(!valid()||busy)return;if(!reason.value.trim()){msg.textContent='Inscrivez un motif.';reason.focus();return;}if(!confirm('Enregistrer cette correction ? Les pointages et les factures déjà émises resteront inchangés.'))return;
+        busy=true;for(const b of form.querySelectorAll('button'))b.disabled=true;
+        try{const out=await sb.rpc('lk_corriger_montant_jour',{p_enfant:a.enfant_id,p_contrat:a.contrat_id,p_jour:day,p_montant_cents:value,p_motif:reason.value.trim(),p_version:a.version??null});if(out.error||typeof out.data!=='string')throw out.error||Error('Non confirmé');if(valid()){lkToast('Correction enregistrée',true);void read();}}
+        catch(e){if(valid())msg.textContent='Correction non confirmée : '+e.message;}
+        finally{busy=false;for(const b of form.querySelectorAll('button'))b.disabled=false;}
+       }
+       const submit=el('button','Enregistrer le montant',form);submit.type='submit';submit.className='action';form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())void save(Math.round(Number(amount.value)*100));};
+       button('🗑 Annuler les frais',form,()=>void save(0),'action lk-cancel-pointage');if(a.version!=null)button('Rétablir le tarif du contrat',form,()=>void save(null));
+      }
+     }
+    }catch(e){if(valid())status.textContent='Lecture impossible : '+e.message;}
+   }
+   garden.onchange=()=>void read();date.onchange=()=>void read();void read();
+  }catch(e){if(current()){status.textContent='Autorisations indisponibles : '+e.message;}}
+ }
+ function sync(){const k=context();if(k!==previous){previous=k;void load();}}
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ new MutationObserver(sync).observe(page,{attributes:true,attributeFilter:['class']});
+ sync();
+})();
+
 async function calculate(){closeDay();const k=ctx(),n=epoch,request=++calcSeq,start=startInput.value,end=endInput.value;const current=()=>k===ctx()&&n===epoch&&request===calcSeq&&start===startInput.value&&end===endInput.value;hours.replaceChildren();if(!loaded||!k||!start||!end||start>end){msg('Choisir une période valide.');return;}const span=dayCount(start,end);if(!Number.isSafeInteger(span)||span>366){msg('Choisir une période de 366 jours ou moins.');return;}const dates=Array.from({length:span},(_,i)=>plusDays(start,i));const inline=span<=7;msg('Calcul des contrats signés et des présences…');try{
  const [contracts,signatures,rateResult]=await Promise.all([readAllForBilling('lk_brouillons_contrats','id',billingGardens,current,'id,enfant_id,garderie_id,date_debut,date_fin'),readAllForBilling('lk_signatures_contrats','contrat_id',billingGardens,current,'contrat_id,direction_le,parent_le,document'),sb.from('lk_tarifs_reduits').select('annee,tarif').order('annee')]);
  if(!current())return;if(rateResult.error)throw rateResult.error;
