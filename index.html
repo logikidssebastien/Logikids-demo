@@ -3052,15 +3052,35 @@ function showDay(day){
  const head=document.createElement('div');head.className='lk-pointage-head';const heading=document.createElement('h3');heading.textContent='Pointage — '+c.prenom;const close=document.createElement('button');close.type='button';close.className='action secondary';close.textContent='✕';close.setAttribute('aria-label','Fermer');close.onclick=closeDay;head.append(heading,close);selectedDayPanel.append(head);
  const dateLabel=document.createElement('p');dateLabel.textContent=dayLabel(day)+' ('+day+')';selectedDayPanel.append(dateLabel);dayDialog.append(selectedDayPanel);dayDialog.showModal();
  const calculation=result.daily.get(day);if(calculation){const bill=document.createElement('p');bill.textContent=calculation.label+(calculation.amount!==null?' — '+money(calculation.amount/100):'');selectedDayPanel.append(bill);}
+ const stamp=t=>{if(!t)return null;const base=Date.parse(day+'T'+t+':00Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(Number.isFinite(d.getTime())&&tm(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
  const entries=records.filter(r=>r.jour===day);const info=document.createElement('p');
- if(!entries.length){info.textContent=allRecords.some(x=>x.jour===day&&x.annule_le)?'Pointage annulé — les heures ne sont plus comptabilisées. Historique disponible dans Présences et absences.':'Aucun pointage enregistré.';selectedDayPanel.append(info);return;}
+ if(!entries.length){
+  info.textContent=allRecords.some(x=>x.jour===day&&x.annule_le)?'Pointage annulé — les heures ne sont plus comptabilisées.':'Aucun pointage enregistré.';selectedDayPanel.append(info);
+  if(day>localToday){const note=document.createElement('p');note.className='muted';note.textContent='Journée future : aucun pointage physique ne peut être enregistré.';selectedDayPanel.append(note);return;}
+  const add=document.createElement('details');add.open=true;const title=document.createElement('summary');title.textContent='＋ Ajouter un pointage';add.append(title);
+  const form=document.createElement('form');form.className='lk-bill-correction';
+  form.innerHTML='<label>Heure d’arrivée<input type="time" name="arrivee" required></label><label>Heure de départ (facultative)<input type="time" name="depart"></label><button class="action" type="submit">Enregistrer le pointage</button>';
+  const message=document.createElement('p');message.setAttribute('role','status');message.setAttribute('aria-live','polite');form.append(message);
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();if(!current()||!dayDialog.open||correctionBusy||!form.reportValidity())return;
+    let arrivee,depart;
+    try{arrivee=stamp(form.elements.arrivee.value);depart=stamp(form.elements.depart.value);if(!arrivee)throw Error('Saisissez l’heure d’arrivée.');if(depart&&depart<arrivee)throw Error('Le départ précède l’arrivée.');if(Date.parse(arrivee)>Date.now()||(depart&&Date.parse(depart)>Date.now()))throw Error('Les heures de présence ne peuvent pas être dans le futur.');}catch(err){message.textContent=err.message;return;}
+    correctionBusy=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;message.textContent='Enregistrement…';
+    try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==k||!current()||!dayDialog.open)throw Error('Session modifiée');
+      const outcome=await sb.rpc('lk_ajouter_pointage_v1',{p_enfant_id:c.id,p_jour:day,p_arrivee:arrivee,p_depart:depart});
+      if(outcome.error||typeof outcome.data!=='string'||!outcome.data)throw outcome.error||Error('Enregistrement non confirmé');
+      if(current()){lkToast('Pointage enregistré',true);void calculate();}
+    }catch(err){if(current())message.textContent='Enregistrement non confirmé : '+err.message;}
+    finally{correctionBusy=false;submit.disabled=false;}
+  });
+  add.append(form);selectedDayPanel.append(add);return;
+ }
  if(entries.length!==1){info.textContent='Plusieurs pointages : consulter Présences et absences pour vérifier cette journée.';selectedDayPanel.append(info);return;}
  const r=entries[0];info.textContent='Arrivée : '+(tm(r.arrivee)||'—')+' · Départ : '+(tm(r.depart)||'—')+' · Total : '+duration(r.duree_minutes);selectedDayPanel.append(info);
  if(!r.arrivee)return;
  const correction=document.createElement('details');const summary=document.createElement('summary');summary.textContent='✎ Modifier le pointage';correction.append(summary);
  const f=document.createElement('form');f.className='lk-bill-correction';f.innerHTML='<label>Arrivée<input type="time" name="arrivee" required></label><label>Départ<input type="time" name="depart"></label><label>Motif de correction (facultatif)<input name="motif" maxlength="500"></label><button class="action" type="submit">Enregistrer la correction</button>';
  f.elements.arrivee.value=tm(r.arrivee);f.elements.depart.value=tm(r.depart);
- const stamp=t=>{if(!t)return null;const base=Date.parse(day+'T'+t+':00Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(Number.isFinite(d.getTime())&&tm(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
  f.addEventListener('submit',async e=>{e.preventDefault();if(!current()||correctionBusy||!f.reportValidity())return;const reason=f.elements.motif.value.trim()||'Motif non renseigné';let arrivee,depart;try{arrivee=stamp(f.elements.arrivee.value);depart=stamp(f.elements.depart.value);if(depart&&depart<arrivee)throw Error('Le départ précède l’arrivée.');}catch(err){lkToast(err.message,false);return;}if(!confirm('Enregistrer la correction ? Les factures déjà émises ne seront pas modifiées automatiquement.'))return;
  correctionBusy=true;const submit=f.querySelector('[type="submit"]');submit.disabled=true;
  try{const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==k||!current())throw Error('Session modifiée');const result=await sb.rpc('logikids_corriger_presence',{p_id:r.id,p_arrivee:arrivee,p_depart:depart,p_motif:reason});if(result.error||!result.data)throw result.error||Error('Correction non confirmée');if(current()){lkToast('Correction enregistrée',true);void calculate();}}
@@ -3074,7 +3094,7 @@ function showDay(day){
  catch(err){if(current())lkToast('Annulation non confirmée : '+err.message,false);}finally{correctionBusy=false;cancel.disabled=false;}
  };
 }
-function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':'Aucun pointage');const bill=result.daily.get(day);if(bill?.reserved){const small=document.createElement('small');small.className='lk-bill-reserved';small.textContent=bill.amount!==null?money(bill.amount/100):'Réservé';b.append(small);b.title+=' · '+bill.label;}b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
+function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':day<=localToday?'Aucun pointage — cliquer pour ajouter':'Aucun pointage — journée future');const bill=result.daily.get(day);if(bill?.reserved){const small=document.createElement('small');small.className='lk-bill-reserved';small.textContent=bill.amount!==null?money(bill.amount/100):'Réservé';b.append(small);b.title+=' · '+bill.label;}b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
 function dayStrip(days,root){const strip=document.createElement('div');strip.className='lk-bill-day-strip';for(const day of days)strip.append(dayButton(day,true));root.append(strip);}
 function fold(title,root){const d=document.createElement('details');d.className='lk-bill-calendar-fold';const t=document.createElement('summary');t.textContent=title;d.append(t);root.append(d);return d;}
 function weeklyGroups(days,root){let i=0;while(i<days.length){let j=i+1;while(j<days.length&&parseDay(days[j]).getUTCDay()!==1)j++;const seg=days.slice(i,j);const w=fold(dayLabel(seg[0])+' — '+dayLabel(seg[seg.length-1]),root);dayStrip(seg,w);i=j;}}
