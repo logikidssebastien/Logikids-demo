@@ -2854,21 +2854,21 @@ const lkPresence=(()=>{
   const {child,p,cancelled,a,state}=record,payload={enfant_id:child.id,garderie_id:child.garderie_id,jour:day};
   const row=el('div','','lk-p-line'),name=el('button',child.prenom,'lk-p-name');name.type='button';name.title='Sélectionner '+child.prenom;
   const pill=el('span',labels[state],'lk-p-status');pill.dataset.state=state;
-  const edit=el('button',roleAccess==='responsable'&&p?.arrivee?'✎':'⌄','lk-p-edit');edit.type='button';edit.title=roleAccess==='responsable'&&p?.arrivee?'Corriger les heures':'Voir les détails';edit.setAttribute('aria-label',edit.title+' — '+child.prenom);edit.setAttribute('aria-expanded','false');
+  const edit=el('button',staff()&&p?.arrivee?'✎':'⌄','lk-p-edit');edit.type='button';edit.title=staff()&&p?.arrivee?'Corriger les heures':'Voir les détails';edit.setAttribute('aria-label',edit.title+' — '+child.prenom);edit.setAttribute('aria-expanded','false');
   const detail=el('div','','lk-p-detail');detail.hidden=true;
   detail.append(el('p','Arrivée : '+fmt(p?.arrivee)+' — Départ : '+fmt(p?.depart)+(p?.duree_minutes!=null?' — Total : '+Math.floor(p.duree_minutes/60)+' h '+p.duree_minutes%60+' min':'')));
   for(const x of a)detail.append(el('p','Absence ('+x.periode+') : '+x.motif));
  if(cancelled&&!p&&roleAccess==='responsable')detail.append(el('p','Pointage annulé : les anciennes heures ne sont plus comptabilisées.'));
- if(roleAccess==='responsable'&&(p?.arrivee||cancelled)){
+ if(staff()&&p?.arrivee||roleAccess==='responsable'&&cancelled){
  const historyRecord=p||cancelled;
  const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent=p?'✎ Corriger les heures et consulter l’historique':'Pointage annulé — historique';details.append(summary);
  if(p){const f=document.createElement('form');f.innerHTML='<label>Arrivée</label><input type="time" name="arrivee" required><label>Départ (facultatif)</label><input type="time" name="depart"><label>Motif de correction (facultatif)</label><input name="motif" maxlength="500"><button class="action" type="submit">Enregistrer la correction</button>';
  const clock=v=>v?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):'';
  f.elements.arrivee.value=clock(p.arrivee);f.elements.depart.value=clock(p.depart);
  const stamp=t=>{if(!t)return null;const target=day+'T'+t+':00';const base=Date.parse(target+'Z');for(const offset of [4,5]){const d=new Date(base+offset*3600000);if(clock(d)===t)return d.toISOString();}throw Error('Heure locale invalide');};
- f.addEventListener('submit',e=>{e.preventDefault();if(!confirm('Confirmer la correction des heures ?'))return;void write(async()=>{const r=await sb.rpc('logikids_corriger_presence',{p_id:p.id,p_arrivee:stamp(f.elements.arrivee.value),p_depart:stamp(f.elements.depart.value),p_motif:f.elements.motif.value.trim()||'Motif non renseigné'});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(f);
- const cancel=makeButton('🗑 Annuler le pointage','action lk-cancel-pointage',true,()=>{if(!confirm('Annuler ce pointage ? Les heures ne seront plus comptées. L’historique sera conservé.'))return;void write(async()=>{const r=await sb.rpc('lk_annuler_pointage_v1',{p_id:p.id,p_arrivee:p.arrivee,p_depart:p.depart});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(cancel);}
- const history=document.createElement('div');details.append(history);details.addEventListener('toggle',async()=>{if(!details.open)return;history.textContent='Chargement de l’historique…';const r=await sb.from('logikids_presence_historique').select('modifie_le,ancienne_arrivee,ancien_depart,nouvelle_arrivee,nouveau_depart,motif,modifie_par').eq('presence_id',historyRecord.id).order('modifie_le',{ascending:false});if(ctx!==context()||!details.isConnected)return;history.replaceChildren();if(r.error){history.textContent='Historique indisponible : '+r.error.message;return;}if(!r.data.length)history.textContent='Aucune correction.';for(const h of r.data){const line=document.createElement('p');line.textContent=new Date(h.modifie_le).toLocaleString('fr-CA',{timeZone:'America/Toronto'})+' — '+fmt(h.ancienne_arrivee)+' / '+fmt(h.ancien_depart)+' → '+fmt(h.nouvelle_arrivee)+' / '+fmt(h.nouveau_depart)+' — '+h.motif+' — Compte : '+h.modifie_par;history.append(line);}});detail.append(details);}
+ f.addEventListener('submit',e=>{e.preventDefault();if(!confirm('Confirmer la correction des heures ?'))return;void write(async()=>{const r=await sb.rpc('logikids_corriger_presence',{p_id:p.id,p_arrivee:stamp(f.elements.arrivee.value),p_depart:stamp(f.elements.depart.value),p_motif:f.elements.motif.value.trim()||'Motif non renseigné'});if(!r.error){void window.lkRefreshPresenceApprovals?.();}return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});details.append(f);
+ const cancel=makeButton('🗑 Annuler le pointage','action lk-cancel-pointage',roleAccess==='responsable',()=>{if(!confirm('Annuler ce pointage ? Les heures ne seront plus comptées. L’historique sera conservé.'))return;void write(async()=>{const r=await sb.rpc('lk_annuler_pointage_v1',{p_id:p.id,p_arrivee:p.arrivee,p_depart:p.depart});return {error:r.error,data:r.data?{id:r.data}:null};},ctx,day);});if(roleAccess==='responsable')details.append(cancel);}
+ const history=document.createElement('div');if(roleAccess==='responsable')details.append(history);details.addEventListener('toggle',async()=>{if(roleAccess!=='responsable')return;if(!details.open)return;history.textContent='Chargement de l’historique…';const r=await sb.from('logikids_presence_historique').select('modifie_le,ancienne_arrivee,ancien_depart,nouvelle_arrivee,nouveau_depart,motif,modifie_par').eq('presence_id',historyRecord.id).order('modifie_le',{ascending:false});if(ctx!==context()||!details.isConnected)return;history.replaceChildren();if(r.error){history.textContent='Historique indisponible : '+r.error.message;return;}if(!r.data.length)history.textContent='Aucune correction.';for(const h of r.data){const line=document.createElement('p');line.textContent=new Date(h.modifie_le).toLocaleString('fr-CA',{timeZone:'America/Toronto'})+' — '+fmt(h.ancienne_arrivee)+' / '+fmt(h.ancien_depart)+' → '+fmt(h.nouvelle_arrivee)+' / '+fmt(h.nouveau_depart)+' — '+h.motif+' — Compte : '+h.modifie_par;history.append(line);}});detail.append(details);}
 
  function buildAbsence(){ const form=document.createElement('form');form.innerHTML='<label>Période</label><select name="periode"><option value="journee">Journée</option><option value="am">Avant-midi</option><option value="pm">Après-midi</option></select><label>Motif</label><input name="motif" required maxlength="500"><button class="action secondary" type="submit">Déclarer une absence</button>';form.addEventListener('submit',e=>{e.preventDefault();const v=get(form);if(!v.motif.trim())return;void write(()=>sb.from('logikids_absences_secure').insert({...payload,periode:v.periode,motif:v.motif.trim()}).select('id').single(),ctx,day);});form.hidden=true;detail.append(form);return form;
 }
@@ -3800,7 +3800,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
  }
  function paint(){
   if(!key||key!==ctx()){
-   window.lkPaintUnifiedBadge();if(!panel.hidden){panel.replaceChildren();element('h3','Notifications',panel);element('p','Aucune notification pour ce compte.',panel);}return;
+   window.lkPaintUnifiedBadge();if(!panel.hidden){panel.replaceChildren();element('h3','Notifications',panel);element('p','Aucune notification pour ce compte.',panel);if(roleAccess==='educatrice'&&window.lkPresenceApprovalCount){panel.lastElementChild?.remove();option('🔴 Présences — '+window.lkPresenceApprovalCount+' à approuver',()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');window.lkOpenPresenceApprovals?.();});}}return;
   }
   if(roleAccess==='responsable'){
    window.lkMealPending=0;window.lkPaintUnifiedBadge();
@@ -3809,7 +3809,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
    panel.replaceChildren();element('h3','Notifications',panel);
    element('p',error?'Demandes indisponibles. Réessayez.':placePending?`${placePending} demande(s) de place en attente`:'Aucune demande de place en attente.',panel);
    if(!error&&placePending)option('🔴 Consulter les demandes de places',openRequests);
-   paintContracts();return;
+   paintContracts();if(window.lkPresenceApprovalCount)option('🔴 Présences — '+window.lkPresenceApprovalCount+' à approuver',()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');window.lkOpenPresenceApprovals?.();});return;
   }
   const pending=error?[]:rows.filter(r=>!reads.some(x=>x.evenement_id===r.evenement_id&&x.confirme_le));
   const unread=unreadDecisions();window.lkMealPending=error?null:pending.length;window.lkPaintUnifiedBadge();
@@ -3875,7 +3875,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   }
   const directionCount=roleAccess==='responsable'&&key&&key===ctx()&&!error?placePending:0;
   const contractsCount=key&&key===ctx()?pendingContracts().length:0;
-  const bellCount=(roleAccess==='responsable'?directionCount:count+(parent?unreadDecisions().length:0))+contractsCount;
+  const bellCount=(roleAccess==='responsable'?directionCount:count+(parent?unreadDecisions().length:0))+contractsCount+(roleAccess==='responsable'||roleAccess==='educatrice'?window.lkPresenceApprovalCount||0:0);
   document.querySelectorAll('[data-role-target="contratsParent"],[data-page="contratsParent"],[data-role-target="contrats"],[data-page="contrats"]').forEach(b=>{
    const target=b.dataset.roleTarget||b.dataset.page;
    const show=(parent&&target==='contratsParent')||(roleAccess==='responsable'&&target==='contrats');
@@ -6613,17 +6613,18 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    el('p','Le rattachement ne crée pas de compte ni de mot de passe. L’inactivation du dossier retire les délégations financières, mais ne ferme pas le compte de connexion.',f);
    const perm=el('section',null,f);perm.className='lk-staff-permissions';el('strong','Permissions et accès',perm);
    const grid=el('div',null,perm);grid.className='lk-staff-permission-grid';
-   const defs=[['montants','Correction des montants'],['facturation','Facturation complète'],['comptabilite','Comptabilité'],['contrats','Contrats'],['pointages','Correction des présences'],['menus','Menus et repas']];
+   const defs=[['approbation','Approbation des présences'],['facturation','Gestion des factures'],['comptabilite','Comptabilité et dépenses'],['contrats','Gestion des contrats']];
    const buttons=new Map();let choices={},wanted=false,permissionRow=null,permissionReady=false,permissionChanged=false,permissionSeq=0,prepReady=false;
-   const permStatus=el('small','',perm);permStatus.setAttribute('role','status');
-   for(const [key,label] of defs){const b=button('',grid,()=>{if(key==='montants'){wanted=!wanted;permissionChanged=true;}else choices[key]=!choices[key];drawPermission();},'lk-staff-permission');b.dataset.permission=key;buttons.set(key,b);}
+   const permStatus=el('small','',perm);permStatus.setAttribute('role','status');const legacy=button('Retirer l’accès financier existant',perm,()=>{wanted=!wanted;permissionChanged=wanted!==!!permissionRow?.montants;drawPermission();},'action secondary');legacy.hidden=true;
+   for(const [key,label] of defs){const b=button('',grid,()=>{choices[key]=!choices[key];drawPermission();},'lk-staff-permission');b.dataset.permission=key;buttons.set(key,b);}
    function drawPermission(){
-    for(const [key,label] of defs){const b=buttons.get(key),active=key==='montants'?wanted:!!choices[key],pending=key!=='montants';b.replaceChildren();const lock=el('span',active&&!pending?'🔓':'🔒',b);lock.setAttribute('aria-hidden','true');const t=el('span',label,b);if(pending)el('small',active?'Préparée · accès non activé':'À configurer',t);
-      b.dataset.selected=String(active);b.dataset.pending=String(pending);b.setAttribute('aria-pressed',String(active));b.disabled=state.value!=='true'||(pending?!prepReady:!permissionReady||!permissionRow);
+    legacy.hidden=!permissionReady||!permissionRow?.montants;legacy.disabled=state.value!=='true';legacy.textContent=wanted?'Retirer l’accès financier existant':'Conserver l’accès financier existant';
+    for(const [key,label] of defs){const b=buttons.get(key),active=!!choices[key],pending=key!=='approbation';b.replaceChildren();const lock=el('span',active&&!pending?'🔓':'🔒',b);lock.setAttribute('aria-hidden','true');const t=el('span',label,b);if(pending)el('small',active?'Préparée · accès non activé':'À configurer',t);
+      b.dataset.selected=String(active);b.dataset.pending=String(pending);b.setAttribute('aria-pressed',String(active));b.disabled=state.value!=='true'||!prepReady||(!pending&&(!permissionReady||!permissionRow));
     }
    }
-   async function readPreparation(){try{const r=await sb.rpc('lk_personnel_permissions_lire',{p_garderie:gid,p_id:p?.id||null});if(!formCurrent())return;if(r.error)throw r.error;choices=r.data||{};prepReady=true;}catch(e){if(formCurrent())permStatus.textContent='Préparation indisponible : '+e.message;}finally{if(formCurrent())drawPermission();}}
-   async function readPermission(){const seq=++permissionSeq;permissionReady=false;permissionRow=null;permissionChanged=false;wanted=false;drawPermission();permStatus.textContent='Vérification…';try{if(!account.value){permStatus.textContent='Rattachez un compte pour activer les corrections.';return;}const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(seq!==permissionSeq||!formCurrent())return;if(r.error)throw r.error;permissionRow=(r.data||[]).find(a=>a.educatrice_id===account.value)||null;wanted=!!permissionRow?.montants;permissionReady=true;permStatus.textContent=permissionRow?'Les autres accès sont préparés, mais pas encore activés.':'Compte non admissible à la délégation.';}catch(e){if(seq===permissionSeq)permStatus.textContent='Lecture impossible : '+e.message;}finally{if(seq===permissionSeq)drawPermission();}}
+   async function readPreparation(){try{const r=await sb.rpc('lk_personnel_permissions_lire',{p_garderie:gid,p_id:p?.id||null});if(!formCurrent())return;if(r.error)throw r.error;choices=r.data||{};delete choices.pointages;delete choices.menus;prepReady=true;}catch(e){if(formCurrent())permStatus.textContent='Préparation indisponible : '+e.message;}finally{if(formCurrent())drawPermission();}}
+   async function readPermission(){const seq=++permissionSeq;permissionReady=false;permissionRow=null;permissionChanged=false;wanted=false;drawPermission();permStatus.textContent='Vérification…';try{if(!account.value){permStatus.textContent='Rattachez un compte pour activer les approbations.';return;}const r=await sb.rpc('lk_lister_autorisations_corrections',{p_garderie:gid});if(seq!==permissionSeq||!formCurrent())return;if(r.error)throw r.error;permissionRow=(r.data||[]).find(a=>a.educatrice_id===account.value)||null;wanted=!!permissionRow?.montants;permissionReady=true;permStatus.textContent=permissionRow?(wanted?'Accès existant aux corrections de montants conservé. Les trois délégations complètes restent à configurer.':'Les trois délégations complètes restent à configurer.'):'Compte non admissible à la délégation.';}catch(e){if(seq===permissionSeq)permStatus.textContent='Lecture impossible : '+e.message;}finally{if(seq===permissionSeq)drawPermission();}}
    const previousAccountChange=account.onchange;account.onchange=()=>{previousAccountChange();void readPermission();};state.onchange=drawPermission;
    const message=el('p','',f);message.setAttribute('role','status');const footer=el('div',null,f);footer.className='lk-fixed-form-actions';const save=el('button','Enregistrer',footer);save.type='submit';save.className='action';
    f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||photoBusy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));
@@ -6717,6 +6718,54 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
   const d=dialogOf(e.target);if(!confirmClose(d)){e.preventDefault();e.stopImmediatePropagation();}
  },true);
  document.addEventListener('close',e=>{modified.delete(e.target);},true);
+})();
+</script>
+
+<style>
+#lkPresenceApprovalPanel{margin:10px 0}
+#lkPresenceApprovalPanel .lk-approval-item{border-bottom:1px solid #dbe4ef;padding:10px 0}
+#lkPresenceApprovalPanel summary{cursor:pointer;font-weight:800;color:#17365d}
+#lkPresenceApprovalPanel p{margin:5px 0;overflow-wrap:anywhere}
+</style>
+<script>
+(()=>{
+ const page=document.getElementById('presenceSecure'),anchor=document.getElementById('lkPStatus');if(!page||!anchor)return;
+ const block=document.createElement('details');block.id='lkPresenceApprovalPanel';block.className='card';block.hidden=true;anchor.after(block);
+ const summary=document.createElement('summary'),badge=document.createElement('span');badge.className='lk-journal-badge';badge.hidden=true;summary.append('Approbations des présences ',badge);block.append(summary);
+ const body=document.createElement('div');block.append(body);
+ let key='',busy=false,epoch=0,cached=[];
+ const context=()=>sb&&chatUser?.id&&['responsable','educatrice'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
+ const el=(t,label,parent)=>{const e=document.createElement(t);e.textContent=label;parent.append(e);return e;};
+ const time=v=>v?new Date(v).toLocaleTimeString('fr-CA',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit'}):'—';
+ function paint(rows){
+  cached=rows;block.hidden=!context()||roleAccess!=='responsable'&&!rows.length;
+  const count=rows.filter(x=>x.peut_approuver).length;
+  window.lkPresenceApprovalCount=count;badge.hidden=!count;badge.textContent=String(count);window.lkPaintUnifiedBadge?.();
+  body.replaceChildren();if(!rows.length){el('p','Aucune correction à approuver.',body);return;}
+  for(const x of rows){
+   const row=el('div','',body);row.className='lk-approval-item';
+   el('strong',x.enfant+' — '+x.jour,row);
+   el('p','Arrivée : '+time(x.ancienne_arrivee)+' → '+time(x.nouvelle_arrivee),row);
+   el('p','Départ : '+time(x.ancien_depart)+' → '+time(x.nouveau_depart),row);
+   el('p','Auteur : '+x.auteur+' · '+x.motif,row);
+   if(x.peut_approuver){
+    const b=el('button','Approuver',row);b.type='button';b.className='action';
+    b.onclick=async()=>{if(busy||key!==context())return;busy=true;b.disabled=true;const n=epoch;try{const r=await sb.rpc('lk_approbations_presences_approuver',{p_historique:x.historique_id});if(r.error||r.data!==true)throw r.error||Error('Approbation non confirmée.');if(n===epoch&&key===context())lkToast('Correction approuvée',true);}catch(e){if(n===epoch&&key===context())lkToast(e.message,false);}finally{if(n===epoch){busy=false;void refresh();}}};
+   }else el('p','Un autre approbateur doit valider cette correction.',row);
+  }
+ }
+ async function refresh(){
+  const k=context();if(k!==key){key=k;epoch++;busy=false;paint([]);}
+  if(!k||busy||document.hidden)return;busy=true;const n=epoch;
+  try{
+   const rows=[];for(let off=0;;off+=200){const r=await sb.rpc('lk_approbations_presences_lister').range(off,off+199);if(n!==epoch||key!==context())return;if(r.error)throw r.error;rows.push(...(r.data||[]));if((r.data||[]).length<200)break;}
+   if(n===epoch&&key===context())paint(rows);
+  }catch(e){if(n===epoch&&key===context()){paint([]);if(roleAccess==='responsable'){block.hidden=false;body.replaceChildren();el('p','Approbations indisponibles. Actualisez pour réessayer.',body);}}}
+  finally{if(n===epoch)busy=false;}
+ }
+ window.lkRefreshPresenceApprovals=refresh;window.lkOpenPresenceApprovals=()=>{block.hidden=false;block.open=true;block.scrollIntoView({block:'nearest'});void refresh();};
+ new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,10000);void refresh();
 })();
 </script>
 </body></html>
