@@ -396,6 +396,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 #lkChildAllergyVerifyWrap{display:flex;align-items:center;gap:4px;margin:12px 0}
 
 </style>
+<style>.lk-bill-day .lk-bill-reserved{display:block;font-size:11px;font-weight:700;white-space:nowrap;margin-top:2px;color:#17375e}.lk-bill-table td{vertical-align:middle}</style>
 </head>
 <body>
 <div class="app-shell">
@@ -2870,14 +2871,29 @@ const lkAbsenceBadge=(()=>{
 (()=>{
 const page=$('facturation'), panel=document.createElement('div'); panel.className='card';panel.id='lkBillingHoursPanel';
 const old=[...page.children].slice(1); page.children[0].after(panel);
-panel.innerHTML=`<h3>Heures et montants à facturer</h3><p class="hint">Prototype : données fictives uniquement. Aucun paiement ni facture officielle.</p><div class="lk-bill-period"><label for="lkBillPeriod">Période</label><select id="lkBillPeriod"><option value="last">Semaine précédente</option><option value="day">Aujourd’hui</option><option value="week" selected>Cette semaine</option><option value="fortnight">Deux semaines</option><option value="month">Ce mois-ci</option><option value="year">Cette année</option><option value="custom">Personnalisée</option></select><div class="lk-bill-nav"><button type="button" id="lkBillPrevPeriod" class="action secondary" aria-label="Période précédente">‹</button><span id="lkBillPeriodCaption"></span><button type="button" id="lkBillNextPeriod" class="action secondary" aria-label="Période suivante">›</button></div><div id="lkBillRange" class="lk-bill-range"><label>Du<input id="lkBillStart" type="date"></label><label>Au<input id="lkBillEnd" type="date"></label></div><div class="lk-bill-tools"><button type="button" class="action secondary" id="lkBillRefresh">Actualiser</button><button type="button" class="action secondary" id="lkBillCalc">Recalculer</button></div></div><p id="lkBillStatus" role="status" aria-live="polite"></p><div id="lkBillHours"></div><details class="lk-bill-fold" id="lkBillContracts"><summary>Contrats et tarifs</summary><form id="lkBillForm"><label>Enfant</label><select name="enfant" required></select><label>Mode de tarification</label><select name="mode"><option value="hebdomadaire">Forfait hebdomadaire</option><option value="journalier">Tarif journalier</option><option value="horaire">Tarif horaire</option></select><label>Tarif ($ CA)</label><input name="tarif" type="number" min="0" max="9999999999.99" step="0.01" required><label>Heures contractuelles par semaine</label><input name="heures" type="number" min="0" max="168" step="0.01" value="40" required><label>Date de début</label><input name="debut" type="date" required><label>Date de fin (facultative)</label><input name="fin" type="date"><button class="action" type="submit">Enregistrer l’entente</button><button class="action secondary" type="button" id="lkBillCancel">Nouvelle entente</button></form><div id="lkBillList"></div></details>`;
-const f=$('lkBillForm'), status=$('lkBillStatus'), list=$('lkBillList'), hours=$('lkBillHours');let children=[],ententes=[],editing=null,epoch=0,busy=false,calcSeq=0,loaded=false,correctionBusy=false,navMode="week";
+panel.innerHTML=`<h3>Heures et montants à facturer</h3><p class="hint">Estimation selon les contrats signés. Les présences physiques restent indépendantes. Jours réservés, fermetures et suppléments à vérifier avant facturation. Prototype : données fictives uniquement.</p><div class="lk-bill-period"><label for="lkBillPeriod">Période</label><select id="lkBillPeriod"><option value="last">Semaine précédente</option><option value="day">Aujourd’hui</option><option value="week" selected>Cette semaine</option><option value="fortnight">Deux semaines</option><option value="month">Ce mois-ci</option><option value="year">Cette année</option><option value="custom">Personnalisée</option></select><div class="lk-bill-nav"><button type="button" id="lkBillPrevPeriod" class="action secondary" aria-label="Période précédente">‹</button><span id="lkBillPeriodCaption"></span><button type="button" id="lkBillNextPeriod" class="action secondary" aria-label="Période suivante">›</button></div><div id="lkBillRange" class="lk-bill-range"><label>Du<input id="lkBillStart" type="date"></label><label>Au<input id="lkBillEnd" type="date"></label></div><div class="lk-bill-tools"><button type="button" class="action secondary" id="lkBillRefresh">Actualiser</button><button type="button" class="action secondary" id="lkBillCalc">Recalculer</button></div></div><p id="lkBillStatus" role="status" aria-live="polite"></p><div id="lkBillHours"></div><details class="lk-bill-fold" id="lkBillContracts"><summary>Contrats et tarifs</summary><form id="lkBillForm"><label>Enfant</label><select name="enfant" required></select><label>Mode de tarification</label><select name="mode"><option value="hebdomadaire">Forfait hebdomadaire</option><option value="journalier">Tarif journalier</option><option value="horaire">Tarif horaire</option></select><label>Tarif ($ CA)</label><input name="tarif" type="number" min="0" max="9999999999.99" step="0.01" required><label>Heures contractuelles par semaine</label><input name="heures" type="number" min="0" max="168" step="0.01" value="40" required><label>Date de début</label><input name="debut" type="date" required><label>Date de fin (facultative)</label><input name="fin" type="date"><button class="action" type="submit">Enregistrer l’entente</button><button class="action secondary" type="button" id="lkBillCancel">Nouvelle entente</button></form><div id="lkBillList"></div></details>`;
+const f=$('lkBillForm'), status=$('lkBillStatus'), list=$('lkBillList'), hours=$('lkBillHours');let children=[],ententes=[],editing=null,epoch=0,busy=false,calcSeq=0,loaded=false,correctionBusy=false,navMode="week",billingGardens=[];
 const ctx=()=>roleAccess==='responsable'&&chatUser?.id&&sb?chatUser.id:'';
 function msg(t,ok=false){status.textContent=t;status.style.color=ok?'#15803d':'#9a3412';}
 function reset(){editing=null;f.reset();f.elements.debut.value=today();f.elements.heures.value=40;}
-function sync(){const secure=!!ctx();panel.hidden=!secure;old.forEach(x=>x.hidden=roleAccess!=='demo');if(!secure){epoch++;calcSeq++;loaded=false;$('lkBillContracts').open=false;children=[];ententes=[];list.replaceChildren();hours.replaceChildren();f.elements.enfant.replaceChildren();reset();status.textContent='';}return secure;}
-async function refresh(){if(!sync())return;const k=ctx(),n=++epoch;loaded=false;calcSeq++;f.hidden=true;list.replaceChildren();hours.replaceChildren();msg('Chargement…');try{const [c,a]=await Promise.all([sb.from('logikids_enfants_secure').select('id,garderie_id,prenom'),sb.from('logikids_ententes_facturation').select('*').order('date_debut',{ascending:false})]);if(k!==ctx()||n!==epoch)return;if(c.error||a.error)throw c.error||a.error;children=c.data||[];ententes=a.data||[];f.elements.enfant.replaceChildren(new Option('Choisir un enfant',''));children.forEach(x=>f.elements.enfant.add(new Option(x.prenom,x.id)));reset();f.hidden=false;for(const a of ententes){const child=children.find(c=>c.id===a.enfant_id&&c.garderie_id===a.garderie_id);if(!child)continue;const row=document.createElement('div');row.className='item';const p=document.createElement('p');p.textContent=`${child.prenom} — ${a.mode_tarification} — ${money(Number(a.tarif))} — ${a.heures_semaine} h/semaine — ${a.date_debut} au ${a.date_fin||'sans fin'}${a.actif?'':' (inactive)'}`;row.append(p);const b=document.createElement('button');b.type='button';b.className='action secondary';b.textContent='Modifier';b.onclick=()=>{editing=a.id;f.elements.enfant.value=a.enfant_id;f.elements.mode.value=a.mode_tarification;f.elements.tarif.value=a.tarif;f.elements.heures.value=a.heures_semaine;f.elements.debut.value=a.date_debut;f.elements.fin.value=a.date_fin||'';f.scrollIntoView({block:'center'});};row.append(b);list.append(row);}loaded=true;msg(`${ententes.length} entente(s) autorisée(s).`,true);void calculate();}catch(e){if(k===ctx()&&n===epoch)msg('Lecture impossible : '+e.message);}}
-f.addEventListener('submit',async e=>{e.preventDefault();const k=ctx();if(!k||busy)return;const v=f.elements,c=children.find(x=>x.id===v.enfant.value);if(!c)return;const payload={garderie_id:c.garderie_id,enfant_id:c.id,mode_tarification:v.mode.value,tarif:Number(v.tarif.value),heures_semaine:Number(v.heures.value),date_debut:v.debut.value,date_fin:v.fin.value||null};if(payload.date_fin&&payload.date_fin<payload.date_debut){msg('Date de fin invalide.');return;}if(ententes.some(a=>a.id!==editing&&a.actif&&a.enfant_id===c.id&&a.date_debut<=(payload.date_fin||'9999-12-31')&&(!a.date_fin||a.date_fin>=payload.date_debut))){msg('Une entente active couvre déjà cette période.');return;}busy=true;f.querySelector('[type=submit]').disabled=true;try{const auth=await sb.auth.getUser();if(auth.error||auth.data.user?.id!==k||ctx()!==k)throw Error('Session modifiée');const q=sb.from('logikids_ententes_facturation');const r=await (editing?q.update(payload).eq('id',editing):q.insert(payload)).select('id').single();if(r.error)throw r.error;if(ctx()!==k)return;await refresh();if(ctx()===k)msg('Entente enregistrée.',true);}catch(e){if(ctx()===k)msg('Enregistrement impossible : '+e.message);}finally{busy=false;f.querySelector('[type=submit]').disabled=false;}});
+function sync(){const secure=!!ctx();panel.hidden=!secure;old.forEach(x=>x.hidden=roleAccess!=='demo');if(!secure){epoch++;calcSeq++;loaded=false;$('lkBillContracts').open=false;children=[];ententes=[];billingGardens=[];list.replaceChildren();hours.replaceChildren();f.elements.enfant.replaceChildren();reset();status.textContent='';}return secure;}
+async function readAllForBilling(table,field,gids,current,columns='*'){
+ const rows=[];for(const gid of gids){for(let offset=0;;offset+=200){const r=await sb.from(table).select(columns).eq('garderie_id',gid).order(field).range(offset,offset+199);if(!current())throw Error('Session ou période modifiée');if(r.error)throw r.error;rows.push(...(r.data||[]));if((r.data||[]).length<200)break;}}return rows;
+}
+async function refresh(){
+ if(!sync())return;const k=ctx(),n=++epoch,current=()=>k===ctx()&&n===epoch;loaded=false;calcSeq++;f.hidden=true;list.replaceChildren();hours.replaceChildren();msg('Chargement…');
+ try{
+  const [m,a]=await Promise.all([sb.from('membres_garderie').select('garderie_id,role').eq('utilisateur_id',k),sb.from('daycare_memberships').select('daycare_id,active').eq('user_id',k).eq('active',true)]);
+  if(!current())return;if(m.error||a.error)throw m.error||a.error;
+  const active=new Set(a.data.map(x=>x.daycare_id));billingGardens=[...new Set(m.data.filter(x=>x.role==='responsable'&&active.has(x.garderie_id)).map(x=>x.garderie_id))];
+  children=await readAllForBilling('logikids_enfants_secure','id',billingGardens,current,'id,garderie_id,prenom,date_depart,date_sortie');
+  if(!current())return;loaded=true;
+  if(page.classList.contains('active'))void calculate();
+  const note=document.createElement('p');note.className='muted';note.textContent='Anciennes ententes conservées pour consultation. Les montants estimés utilisent exclusivement les contrats signés.';list.append(note);
+  try{ententes=await readAllForBilling('logikids_ententes_facturation','id',billingGardens,current);if(!current())return;for(const a of ententes){const child=children.find(c=>c.id===a.enfant_id&&c.garderie_id===a.garderie_id);if(!child)continue;const row=document.createElement('div');row.className='item';row.textContent=child.prenom+' — '+a.mode_tarification+' — '+money(Number(a.tarif))+' — '+a.date_debut+' au '+(a.date_fin||'sans fin');list.append(row);}}catch(e){if(current()){const p=document.createElement('p');p.textContent='Anciennes ententes indisponibles.';list.append(p);}}
+ }catch(e){if(current())msg('Lecture impossible : '+e.message);}
+}
+f.addEventListener('submit',e=>{e.preventDefault();msg('Utilisez un contrat signé plutôt qu’une ancienne entente.');});
 $('lkBillCancel').onclick=reset;$('lkBillRefresh').onclick=refresh;
 const period=$('lkBillPeriod'),startInput=$('lkBillStart'),endInput=$('lkBillEnd');
 const parseDay=d=>new Date(d+'T00:00:00Z'),iso=d=>d.toISOString().slice(0,10);
@@ -2888,7 +2904,7 @@ function showPeriod(){const a=startInput.value,b=endInput.value;$('lkBillPeriodC
 function setPeriod(){
  const now=parseDay(today()),start=new Date(now),end=new Date(now);
  navMode=period.value;
- if(['week','last','fortnight'].includes(period.value)){start.setUTCDate(now.getUTCDate()-now.getUTCDay()-(period.value==='week'?0:7));end.setTime(start.getTime());end.setUTCDate(end.getUTCDate()+(period.value==='fortnight'?13:6));}
+ if(['week','last','fortnight'].includes(period.value)){start.setUTCDate(now.getUTCDate()-((now.getUTCDay()+6)%7)-(period.value==='last'?7:0));end.setTime(start.getTime());end.setUTCDate(end.getUTCDate()+(period.value==='fortnight'?13:6));}
  else if(period.value==='month'){start.setUTCDate(1);end.setUTCMonth(end.getUTCMonth()+1,0);}
  else if(period.value==='year'){start.setUTCMonth(0,1);end.setUTCMonth(11,31);}
  if(period.value!=='custom'){startInput.value=iso(start);endInput.value=iso(end);}
@@ -2905,16 +2921,106 @@ period.addEventListener('change',()=>{setPeriod();if(loaded)void calculate();});
 $('lkBillPrevPeriod').onclick=()=>jumpPeriod(-1);$('lkBillNextPeriod').onclick=()=>jumpPeriod(1);
 for(const input of [startInput,endInput])input.addEventListener('change',()=>{period.value='custom';navMode='custom';showPeriod();if(loaded)void calculate();});
 $('lkBillCalc').onclick=()=>void calculate();
-async function calculate(){const k=ctx(),n=epoch,request=++calcSeq,start=startInput.value,end=endInput.value;const current=()=>k===ctx()&&n===epoch&&request===calcSeq&&start===startInput.value&&end===endInput.value;hours.replaceChildren();if(!loaded||!k||!start||!end||start>end){msg('Choisir une période valide.');return;}const span=dayCount(start,end);if(!Number.isSafeInteger(span)||span>366){msg('Choisir une période de 366 jours ou moins.');return;}const dates=Array.from({length:span},(_,i)=>plusDays(start,i));const inline=span<=7;msg('Calcul des heures…');try{let rows=[];for(let offset=0;;offset+=500){const r=await sb.from('logikids_presences_secure').select('id,enfant_id,garderie_id,jour,arrivee,depart,duree_minutes').gte('jour',start).lte('jour',end).order('id').range(offset,offset+499);if(!current())return;if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)break;}const wrap=document.createElement('div');wrap.className='lk-bill-register-scroll';const table=document.createElement('table');table.className='lk-bill-table'+(inline?' lk-bill-week':'');const header=table.createTHead().insertRow();for(const label of ['Enfant',...(inline?dates.map(dayLabel):[]),'Jours','Heures','Estimé']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);}const body=table.createTBody();wrap.append(table);hours.append(wrap);const legend=document.createElement('p');legend.className='muted';legend.textContent='✓ Présence complète · ● Pointage incomplet · — Aucun pointage';hours.append(legend);
-let estimated=0,missing=0;
-for(const c of [...children].sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),'fr-CA'))){const records=rows.filter(x=>x.enfant_id===c.id&&x.garderie_id===c.garderie_id);const p=records.filter(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)&&x.duree_minutes>=0);const minutes=p.reduce((s,x)=>s+x.duree_minutes,0);const line=body.insertRow(),nameCell=line.insertCell(),open=document.createElement('button');open.type='button';open.className='lk-bill-child';open.textContent=c.prenom+' ⌄';open.setAttribute('aria-expanded','false');nameCell.append(open);const dayCells=inline?dates.map(()=>line.insertCell()):[];line.insertCell().textContent=String(new Set(p.map(x=>x.jour)).size);line.insertCell().textContent=Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');const amountCell=line.insertCell();amountCell.textContent='—';const detailRow=body.insertRow();detailRow.hidden=true;const detailCell=detailRow.insertCell();detailCell.colSpan=4+dayCells.length;
+// Estimation de la facturation contractuelle, sans émission de facture.
+// Les signatures et les versions déterminent le contrat applicable à chaque date.
+function estimateSignedPeriod(child,dates,contracts,signatures,links,rates,records,todayDate){
+ const issues=new Set(), used=new Map(), daily=new Map(), weeks=new Map();
+ const cs=contracts.filter(c=>c.enfant_id===child.id&&c.garderie_id===child.garderie_id);
+ const ids=new Set(cs.map(c=>c.id)), byId=new Map(cs.map(c=>[c.id,c]));
+ const signed=new Map(), next=new Map(), incoming=new Set();
+ const dateOK=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x+'T00:00:00Z'));
+ const cents=x=>x!==null&&x!==''&&x!==undefined&&Number.isFinite(Number(x))&&Number(x)>=0&&Number(x)<=9999999999.99?Math.round(Number(x)*100):null;
+ const monday=d=>{const dt=parseDay(d);return plusDays(d,-((dt.getUTCDay()+6)%7));};
+ let corrupt=false, total=0, billedDays=0, covered=0, future=false;
+ for(const s of signatures.filter(s=>ids.has(s.contrat_id))){
+  if(!s.direction_le||!s.parent_le)continue;
+  const c=byId.get(s.contrat_id),d=s.document;
+  if(signed.has(c.id)||!d||!dateOK(d.date_debut)||(d.date_fin!=null&&(!dateOK(d.date_fin)||d.date_fin<d.date_debut))||
+     d.date_debut!==c.date_debut||(d.date_fin||null)!==(c.date_fin||null)||
+     !['subventionnee','non_subventionnee'].includes(d.type_place)||!['journalier','hebdomadaire','horaire'].includes(d.mode_tarification)||
+     (d.type_place==='subventionnee'&&d.mode_tarification!=='journalier')||!Array.isArray(d.jours)||!d.jours.length||
+     d.jours.some(j=>!Number.isInteger(j)||j<0||j>6)||new Set(d.jours).size!==d.jours.length||
+     cents(d.tarif)===null||!Number.isFinite(Number(d.heures_jour))||Number(d.heures_jour)<=0||Number(d.heures_jour)>24||
+     !['hebdomadaire','deux_semaines','mensuelle'].includes(d.frequence)){corrupt=true;continue;}
+  signed.set(c.id,{...d,id:c.id,rate:cents(d.tarif)});
+ }
+ for(const l of links.filter(r=>ids.has(r.ancien_id)||ids.has(r.nouveau_id))){
+  if(!ids.has(l.ancien_id)||!ids.has(l.nouveau_id)||l.ancien_id===l.nouveau_id||next.has(l.ancien_id)||incoming.has(l.nouveau_id)){corrupt=true;continue;}
+  next.set(l.ancien_id,l.nouveau_id);incoming.add(l.nouveau_id);
+ }
+ for(const id of ids){const seen=new Set();let cur=id;while(next.has(cur)){if(seen.has(cur)){corrupt=true;break;}seen.add(cur);cur=next.get(cur);}}
+ if(corrupt)return {total:null,billedDays:0,covered:0,issues:['Historique ou contrat signé incohérent : vérifier les données.'],used:[],daily,future:false};
+ const active=day=>[...signed.values()].filter(d=>{
+  if(d.date_debut>day||(d.date_fin&&d.date_fin<day))return false;
+  let cur=d.id;
+  while(next.has(cur)){cur=next.get(cur);const successor=signed.get(cur);if(successor&&successor.date_debut<=day)return false;}
+  return true;
+ });
+ const perDay=new Map();for(const r of records){if(!perDay.has(r.jour))perDay.set(r.jour,[]);perDay.get(r.jour).push(r);}
+ const selected=new Set(dates);
+ for(const day of dates){
+  const presence=perDay.get(day)||[], weekday=parseDay(day).getUTCDay(), candidates=active(day);
+  const row={amount:null,label:'Aucun contrat signé applicable',reserved:false};daily.set(day,row);
+  if(candidates.length>1){issues.add('Plusieurs contrats signés se chevauchent : vérifier les dates.');row.label='Contrats en conflit';continue;}
+  if(!candidates.length){if(presence.length)issues.add('Pointage sans contrat signé applicable.');continue;}
+  const d=candidates[0];covered++;used.set(d.id,d);row.reserved=d.jours.includes(weekday);
+  if(day>todayDate&&row.reserved)future=true;
+  if((child.date_depart&&day>=child.date_depart)||(child.date_sortie&&day>=child.date_sortie)){issues.add('Contrat et date de départ à vérifier.');row.label='Départ : à vérifier';continue;}
+  if(!row.reserved){row.amount=0;row.label='Jour non réservé';if(presence.length)issues.add('Présence hors des jours réservés : à vérifier.');continue;}
+  if(d.mode_tarification==='hebdomadaire'){
+   const w=monday(day);if(!weeks.has(w))weeks.set(w,new Set());weeks.get(w).add(d.id);
+   row.label='Jour réservé — forfait hebdomadaire';continue;
+  }
+  if(d.mode_tarification==='journalier'){
+   const rate=d.type_place==='subventionnee'?rates.get(Number(day.slice(0,4))):d.rate;
+   if(rate==null){issues.add('Tarif annuel non confirmé pour '+day.slice(0,4)+'.');row.label='Tarif annuel indisponible';continue;}
+   row.amount=rate;row.label='Jour réservé — taux fixe';total+=rate;billedDays++;
+  }else{
+   const complete=presence.length===1&&presence[0].arrivee&&presence[0].depart&&Number.isFinite(presence[0].duree_minutes)&&presence[0].duree_minutes>=0;
+   if(!complete){row.label='Heures à confirmer';if(day<=todayDate)issues.add('Pointages horaires absents ou incomplets : heures à confirmer.');continue;}
+   if(day>todayDate){issues.add('Pointage daté dans le futur : à vérifier.');continue;}
+   const minutes=presence[0].duree_minutes;
+   row.amount=Math.round(minutes*d.rate/60);row.label='Tarif horaire — pointage confirmé';total+=row.amount;billedDays++;
+   if(minutes>Number(d.heures_jour)*60)issues.add('Durée supérieure à celle prévue au contrat : vérifier les heures.');
+  }
+  if(d.type_place==='subventionnee'&&presence.some(r=>r.arrivee&&r.depart&&Number(r.duree_minutes)>600))issues.add('Dépassement de 10 h : frais distincts à vérifier, non ajoutés.');
+ }
+ for(const [week,group] of weeks){
+  if(group.size!==1){issues.add('Forfaits hebdomadaires différents dans la même semaine : à vérifier.');continue;}
+  const d=signed.get([...group][0]);const allDays=Array.from({length:7},(_,i)=>plusDays(week,i));
+  const reserved=allDays.filter(day=>d.jours.includes(parseDay(day).getUTCDay()));
+  const completeWeek=reserved.every(day=>selected.has(day)&&active(day).length===1&&active(day)[0].id===d.id&&(!child.date_depart||day<child.date_depart)&&(!child.date_sortie||day<child.date_sortie));
+  if(!completeWeek){issues.add('Forfait hebdomadaire partiel : montant à vérifier, sans prorata automatique.');continue;}
+  total+=d.rate;billedDays+=reserved.length;
+  for(const day of reserved){const row=daily.get(day);row.label='Inclus dans le forfait de la semaine';row.amount=null;}
+  const first=daily.get(reserved[0]);if(first){first.amount=d.rate;first.label='Forfait hebdomadaire (compté une fois)';}
+ }
+ if(!covered)return {total:null,billedDays,covered,issues:[...issues,'Aucun contrat signé applicable à la période.'],used:[...used.values()],daily,future};
+ return {total: Number.isSafeInteger(total)?total:null,billedDays,covered,issues:[...issues],used:[...used.values()],daily,future};
+}
+
+async function calculate(){const k=ctx(),n=epoch,request=++calcSeq,start=startInput.value,end=endInput.value;const current=()=>k===ctx()&&n===epoch&&request===calcSeq&&start===startInput.value&&end===endInput.value;hours.replaceChildren();if(!loaded||!k||!start||!end||start>end){msg('Choisir une période valide.');return;}const span=dayCount(start,end);if(!Number.isSafeInteger(span)||span>366){msg('Choisir une période de 366 jours ou moins.');return;}const dates=Array.from({length:span},(_,i)=>plusDays(start,i));const inline=span<=7;msg('Calcul des contrats signés et des présences…');try{
+ const [contracts,signatures,rateResult]=await Promise.all([readAllForBilling('lk_brouillons_contrats','id',billingGardens,current,'id,enfant_id,garderie_id,date_debut,date_fin'),readAllForBilling('lk_signatures_contrats','contrat_id',billingGardens,current,'contrat_id,direction_le,parent_le,document'),sb.from('lk_tarifs_reduits').select('annee,tarif').order('annee')]);
+ if(!current())return;if(rateResult.error)throw rateResult.error;
+ const rates=new Map();for(const r of rateResult.data||[]){const y=Number(r.annee),v=Number(r.tarif);if(!Number.isInteger(y)||r.tarif===null||!Number.isFinite(v)||v<0||rates.has(y))throw Error('Table des tarifs annuels incohérente');rates.set(y,Math.round(v*100));}
+ const revisions=await window.lkLoadContractRevisions(contracts.map(x=>x.id));if(!current())return;if(revisions.error)throw revisions.error;
+ const localToday=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());let rows=[];for(let offset=0;;offset+=500){const r=await sb.from('logikids_presences_secure').select('id,enfant_id,garderie_id,jour,arrivee,depart,duree_minutes').gte('jour',start).lte('jour',end).order('id').range(offset,offset+499);if(!current())return;if(r.error)throw r.error;rows.push(...r.data);if(r.data.length<500)break;}const wrap=document.createElement('div');wrap.className='lk-bill-register-scroll';const table=document.createElement('table');table.className='lk-bill-table'+(inline?' lk-bill-week':'');const header=table.createTHead().insertRow();for(const label of ['Enfant','Type de contrat',...(inline?dates.map(dayLabel):[]),'Jours présents','Heures réelles','Estimé']){const th=document.createElement('th');th.scope='col';th.textContent=label;header.append(th);}const body=table.createTBody();wrap.append(table);hours.append(wrap);const legend=document.createElement('p');legend.className='muted';legend.textContent='✓ Présence complète · ● Pointage incomplet · — Aucun pointage. Montants sous les symboles : jours réservés ou heures confirmées.';hours.append(legend);
+let estimated=0,missing=0,review=0;
+for(const c of [...children].sort((a,b)=>String(a.prenom).localeCompare(String(b.prenom),'fr-CA'))){const records=rows.filter(x=>x.enfant_id===c.id&&x.garderie_id===c.garderie_id);const p=records.filter(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)&&x.duree_minutes>=0);const minutes=p.reduce((s,x)=>s+x.duree_minutes,0);const line=body.insertRow(),nameCell=line.insertCell(),open=document.createElement('button');open.type='button';open.className='lk-bill-child';open.textContent=c.prenom+' ⌄';open.setAttribute('aria-expanded','false');nameCell.append(open);const modeCell=line.insertCell();const dayCells=inline?dates.map(()=>line.insertCell()):[];line.insertCell().textContent=String(new Set(p.map(x=>x.jour)).size);line.insertCell().textContent=Math.floor(minutes/60)+' h '+String(minutes%60).padStart(2,'0');const amountCell=line.insertCell();amountCell.textContent='—';const detailRow=body.insertRow();detailRow.hidden=true;const detailCell=detailRow.insertCell();detailCell.colSpan=5+dayCells.length;
 function setOpen(value){detailRow.hidden=!value;open.setAttribute('aria-expanded',String(value));open.textContent=c.prenom+(value?' ⌃':' ⌄');}
 open.addEventListener('click',()=>setOpen(detailRow.hidden));
-const agreements=ententes.filter(a=>a.actif&&a.enfant_id===c.id&&a.garderie_id===c.garderie_id&&a.date_debut<=end&&(!a.date_fin||a.date_fin>=start));
-const detail=document.createElement('p');
-if(agreements.length!==1){missing++;detail.textContent='Montant non calculé : une entente unique doit couvrir la période.';}else{const a=agreements[0];const rate=Number(a.tarif);const days=(Date.parse(end+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000+1;let amount=null;
-if(a.date_debut<=start&&(!a.date_fin||a.date_fin>=end)&&Number.isFinite(rate)&&rate>=0){if(a.mode_tarification==='horaire')amount=minutes/60*rate;else if(a.mode_tarification==='journalier')amount=new Set(p.map(x=>x.jour)).size*rate;else if(a.mode_tarification==='hebdomadaire'&&days%7===0)amount=days/7*rate;}
-detail.textContent=amount===null?'Montant non calculé : sélectionner une période entièrement couverte par l’entente (semaines complètes pour un forfait hebdomadaire).':'Montant estimé : '+money(Math.round(amount*100)/100)+' — '+a.mode_tarification+' (brouillon, non transmis)';if(amount===null)missing++;if(amount!==null){const rounded=Math.round(amount*100)/100;estimated+=rounded;amountCell.textContent=money(rounded);const b=document.createElement('button');b.type='button';b.className='action';b.textContent='Créer le brouillon';b.onclick=async()=>{if(!current()||!confirm('Créer cette facture brouillon ?'))return;b.disabled=true;try{const r=await sb.from('logikids_factures').insert({garderie_id:c.garderie_id,enfant_id:c.id,periode_debut:start,periode_fin:end,montant:Math.round(amount*100)/100});if(r.error)throw r.error;if(current()){lkToast('Brouillon enregistré',true);void lkInvoices.refresh();}}catch(e){if(current()){b.disabled=false;lkToast('Création impossible : '+e.message,false);}}};detail.append(' ',b);}}detailCell.append(detail);
+const result=estimateSignedPeriod(c,dates,contracts,signatures,revisions.data,rates,records,localToday);
+const modeLabels={journalier:'Fixe / jour',hebdomadaire:'Fixe / semaine',horaire:'Horaire'},frequencyLabels={hebdomadaire:'Chaque semaine',deux_semaines:'Toutes les deux semaines',mensuelle:'Chaque mois'};
+const modeList=[...new Set(result.used.map(x=>modeLabels[x.mode_tarification]))],freqList=[...new Set(result.used.map(x=>frequencyLabels[x.frequence]))];
+modeCell.textContent=modeList.join(' / ')||'Sans contrat signé';
+const detail=document.createElement('div'),description=document.createElement('p');
+description.textContent=(modeList.length?modeList.join(' / ')+' · '+freqList.join(' / ')+' · ':'')+(result.total===null?'Montant non calculé.':'Montant de base estimé : '+money(result.total/100)+' · '+result.billedDays+' jour(s) comptabilisé(s).');
+detail.append(description);
+if(result.total===null){missing++;}else{estimated+=result.total/100;amountCell.textContent=money(result.total/100)+(result.issues.length?' *':'');}
+if(result.issues.length){if(result.total!==null)review++;const ul=document.createElement('ul');ul.className='muted';for(const issue of result.issues){const li=document.createElement('li');li.textContent=issue;ul.append(li);}detail.append(ul);}
+if(result.future){const p=document.createElement('p');p.className='muted';p.textContent='Jours futurs : montants prévisionnels seulement.';detail.append(p);}
+const note=document.createElement('p');note.className='muted';note.textContent='Fermetures, exceptions et suppléments à vérifier. Aucune facture créée par cette estimation.';detail.append(note);
+detailCell.append(detail);
 
 const selectedDayPanel=document.createElement('div');selectedDayPanel.className='lk-bill-day-detail';selectedDayPanel.hidden=true;detailCell.append(selectedDayPanel);
 const tm=v=>v?new Intl.DateTimeFormat('en-GB',{timeZone:'America/Toronto',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v)):'';
@@ -2924,6 +3030,7 @@ function showDay(day){
  if(!current())return;if(selectedDay===day&&!detailRow.hidden&&!selectedDayPanel.hidden){selectedDayPanel.hidden=true;selectedDay='';if(inline)setOpen(false);return;}
  setOpen(true);selectedDay=day;selectedDayPanel.hidden=false;selectedDayPanel.replaceChildren();if(!inline)selectedDayPanel.scrollIntoView({block:'nearest',behavior:'smooth'});
  const heading=document.createElement('strong');heading.textContent=c.prenom+' — '+dayLabel(day)+' ('+day+')';selectedDayPanel.append(heading);
+ const calculation=result.daily.get(day);if(calculation){const bill=document.createElement('p');bill.textContent=calculation.label+(calculation.amount!==null?' — '+money(calculation.amount/100):'');selectedDayPanel.append(bill);}
  const entries=records.filter(r=>r.jour===day);const info=document.createElement('p');
  if(!entries.length){info.textContent='Aucun pointage enregistré.';selectedDayPanel.append(info);return;}
  if(entries.length!==1){info.textContent='Plusieurs pointages : consulter Présences et absences pour vérifier cette journée.';selectedDayPanel.append(info);return;}
@@ -2940,16 +3047,16 @@ function showDay(day){
  });
  correction.append(f);selectedDayPanel.append(correction);
 }
-function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':'Aucun pointage');b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
+function dayButton(day,withLabel){const entries=records.filter(x=>x.jour===day),complete=entries.some(x=>x.arrivee&&x.depart&&Number.isFinite(x.duree_minutes)),incomplete=entries.length&&!complete;const b=document.createElement('button');b.type='button';b.className='lk-bill-day '+(complete?'lk-bill-day-present':incomplete?'lk-bill-day-pending':'');b.textContent=(withLabel?dayLabel(day)+' ':'')+(complete?'✓':incomplete?'●':'—');b.title=c.prenom+' — '+day+' — '+(complete?'Présence complète':incomplete?'Pointage incomplet':'Aucun pointage');const bill=result.daily.get(day);if(bill?.reserved){const small=document.createElement('small');small.className='lk-bill-reserved';small.textContent=bill.amount!==null?money(bill.amount/100):'Réservé';b.append(small);b.title+=' · '+bill.label;}b.setAttribute('aria-label',b.title);b.onclick=()=>showDay(day);return b;}
 function dayStrip(days,root){const strip=document.createElement('div');strip.className='lk-bill-day-strip';for(const day of days)strip.append(dayButton(day,true));root.append(strip);}
 function fold(title,root){const d=document.createElement('details');d.className='lk-bill-calendar-fold';const t=document.createElement('summary');t.textContent=title;d.append(t);root.append(d);return d;}
-function weeklyGroups(days,root){let i=0;while(i<days.length){let j=i+1;while(j<days.length&&parseDay(days[j]).getUTCDay()!==0)j++;const seg=days.slice(i,j);const w=fold(dayLabel(seg[0])+' — '+dayLabel(seg[seg.length-1]),root);dayStrip(seg,w);i=j;}}
+function weeklyGroups(days,root){let i=0;while(i<days.length){let j=i+1;while(j<days.length&&parseDay(days[j]).getUTCDay()!==1)j++;const seg=days.slice(i,j);const w=fold(dayLabel(seg[0])+' — '+dayLabel(seg[seg.length-1]),root);dayStrip(seg,w);i=j;}}
 if(inline)dates.forEach((d,i)=>dayCells[i].append(dayButton(d,false)));
-else if(span<=14){for(let i=0;i<dates.length;){let j=i+1;while(j<dates.length&&parseDay(dates[j]).getUTCDay()!==0)j++;dayStrip(dates.slice(i,j),detailCell);i=j;}}
+else if(span<=14){for(let i=0;i<dates.length;){let j=i+1;while(j<dates.length&&parseDay(dates[j]).getUTCDay()!==1)j++;dayStrip(dates.slice(i,j),detailCell);i=j;}}
 else if(span<=31)weeklyGroups(dates,detailCell);
 else{const months=new Map();for(const d of dates){const m=d.slice(0,7);if(!months.has(m))months.set(m,[]);months.get(m).push(d);}for(const [m,days] of months){const title=new Intl.DateTimeFormat('fr-CA',{month:'long',year:'numeric',timeZone:'UTC'}).format(parseDay(m+'-01'));const group=fold(title,detailCell);weeklyGroups(days,group);}}
 
-}const t=document.createElement('p');t.className='lk-bill-total';t.textContent='Total estimé : '+money(estimated)+(missing?' (partiel : '+missing+' enfant(s) sans montant)':'');hours.append(t);msg('Heures et montants estimés calculés.',true);}catch(e){if(current()){hours.replaceChildren();msg('Calcul impossible : '+e.message);}}}
+}const t=document.createElement('p');t.className='lk-bill-total';t.textContent='Total de base estimé : '+money(estimated)+(missing||review?' (partiel : '+missing+' sans montant, '+review+' à vérifier)':'');hours.append(t);msg('Contrats signés et présences réelles calculés séparément.',true);}catch(e){if(current()){hours.replaceChildren();msg('Calcul impossible : '+e.message);}}}
 const contractPage=$('contrats');const billingVisible=()=>page.classList.contains('active')||contractPage.classList.contains('active');
 let previous='',previousPage='';function navBilling(){const next=ctx(),active=billingVisible()?(contractPage.classList.contains('active')?'contrats':'facturation'):'';if(next!==previous||active!==previousPage){previous=next;previousPage=active;if(!next){sync();return;}if(active)void refresh();else{epoch++;calcSeq++;loaded=false;list.replaceChildren();hours.replaceChildren();}}}
 new MutationObserver(navBilling).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});for(const p of [page,contractPage])new MutationObserver(navBilling).observe(p,{attributes:true,attributeFilter:['class']});sync();
