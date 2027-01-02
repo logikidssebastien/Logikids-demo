@@ -6587,7 +6587,18 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
 #lkStaffJobsDialog input{width:100%;margin:12px 0 6px}
 #lkStaffJobsDialog details{margin-top:14px}
 </style>
-<style>.lk-municipality-status{display:block;color:#526075;font-size:12px;margin:0 0 4px}</style>
+<style>
+.lk-municipality-status{display:block;color:#526075;font-size:12px;margin:0 0 4px}
+.lk-municipality-field{min-width:0;position:relative;align-self:start}
+.lk-city-dropdown{border:1px solid #9bb1ca;border-radius:8px;background:#fff;color:#17365d;width:100%;box-sizing:border-box;margin-top:2px;box-shadow:0 4px 10px #17365d12;overflow:hidden}
+.lk-city-dropdown[hidden]{display:none!important}
+.lk-city-tally{background:#eef3f9;font-size:12px;font-weight:650;padding:8px 10px;border-bottom:1px solid #dbe3ee;overflow-wrap:anywhere}
+.lk-city-list{max-height:212px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:relative}
+.lk-city-option{padding:10px 12px;min-height:40px;box-sizing:border-box;border-bottom:1px solid #eef2f6;cursor:pointer;line-height:1.35;font-size:14px;overflow-wrap:anywhere}
+.lk-city-option:hover,.lk-city-option.active{background:#17365d;color:#fff}
+.lk-address-search{padding:10px;border:1px solid #cbd9e9;border-radius:9px;background:#f5f8fc}.lk-address-search>small{font-size:12px;color:#526075;display:block;line-height:1.4}.lk-address-option strong,.lk-address-option small{display:block}.lk-address-option small{font-size:12px;margin-top:3px}.lk-address-search .lk-city-list{max-height:260px}
+@media(max-width:540px){.lk-city-list{max-height:190px}.lk-city-option{min-height:44px}}
+</style>
 <script>
 /* Répertoire central des municipalités — source Statistique Canada, millésime 2025.
    Seul le code public de province est envoyé au service. Le texte saisi reste local. */
@@ -6595,7 +6606,7 @@ window.lkMunicipalites=(()=>{
  const provinces=Object.freeze([['24','Québec'],['35','Ontario'],['13','Nouveau-Brunswick'],['12','Nouvelle-Écosse'],['11','Île-du-Prince-Édouard'],['10','Terre-Neuve-et-Labrador'],['46','Manitoba'],['47','Saskatchewan'],['48','Alberta'],['59','Colombie-Britannique'],['60','Yukon'],['61','Territoires du Nord-Ouest'],['62','Nunavut']]);
  const names=new Map(provinces),cache=new Map();
  const normalize=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr-CA').replace(/[\s’'‐‑–-]+/g,' ').trim();
- const matches=(list,q)=>{const n=normalize(q);return list.filter(s=>normalize(s).startsWith(n)).slice(0,40);};
+ const matches=(list,q)=>{const n=normalize(q);return list.filter(s=>normalize(s).startsWith(n));};
  async function load(code){
   if(!names.has(code))return [];
   if(cache.has(code))return cache.get(code);
@@ -6613,26 +6624,104 @@ window.lkMunicipalites=(()=>{
    }throw Error('Pagination incomplète');
   })();cache.set(code,job);try{return await job;}catch(e){if(cache.get(code)===job)cache.delete(code);throw e;}
  }
+ function formatPostal(value){const p=String(value||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);return p.length>3?p.slice(0,3)+' '+p.slice(3):p;}
  function split(legacy){
-  const raw=String(legacy||'');const lines=raw.split('\n');const last=lines.at(-1)||'';
-  if(lines.length>1||!/[0-9]/.test(last)&&last.split(',').length===2){for(const [code,label] of provinces){const suffix=', '+label;if(last.endsWith(suffix)&&last.length>suffix.length)return {street:lines.slice(0,-1).join('\n'),city:last.slice(0,-suffix.length),code};}}
-  return {street:raw,city:'',code:''};
+  const raw=String(legacy||''),lines=raw.split('\n');let postal='',apt='';const tail=lines.at(-1)||'';
+  if(/^[A-Z]\d[A-Z] ?\d[A-Z]\d$/i.test(tail.trim())){postal=formatPostal(lines.pop());}
+  const last=lines.at(-1)||'';let city='',code='';
+  if(lines.length>1||!/[0-9]/.test(last)&&last.split(',').length===2){for(const [c,label] of provinces){const suffix=', '+label;if(last.endsWith(suffix)&&last.length>suffix.length){code=c;city=last.slice(0,-suffix.length);lines.pop();break;}}}
+  if(/^Appartement : .+/.test(lines.at(-1)||'')){apt=lines.pop().slice('Appartement : '.length);}
+  return {street:lines.join('\n'),city,code,postal,apt};
  }
- function compose(street,city,code){const base=street.trim(),local=city.trim(),province=names.get(code)||'';return [base,[local,province].filter(Boolean).join(', ')].filter(Boolean).join('\n');}
- function attach(street,container){
+ function compose(street,city,code,postal='',apt=''){const base=street.trim(),local=city.trim(),province=names.get(code)||'';return [base,apt.trim()?'Appartement : '+apt.trim():'',[local,province].filter(Boolean).join(', '),formatPostal(postal)].filter(Boolean).join('\n');}
+ function orderedProvinces(preferred='24'){
+  const code=names.has(preferred)?preferred:'24';
+  return provinces.slice().sort((a,b)=>a[0]===code?-1:b[0]===code?1:a[1].localeCompare(b[1],'fr-CA'));
+ }
+ /* Recherche d'adresse : aucune donnée personnelle autre que la recherche volontaire
+    n'est envoyée au service; pas de clé dans le navigateur. */
+ function addressSearch(street,container,apply){
+  const make=(tag,text,parent)=>{const x=document.createElement(tag);if(text)x.textContent=text;if(parent)parent.append(x);return x;};
+  const box=make('div','');box.className='lk-wide lk-address-search';container.insertBefore(box,street.closest('label'));
+  const id='lkAddressLookup'+(++addressSearch.serial),label=make('label','Rechercher une adresse (facultatif)',box);label.htmlFor=id;
+  const input=make('input','',box);input.id=id;input.type='search';input.autocomplete='off';input.spellcheck=false;input.maxLength=150;input.placeholder='Numéro civique et rue, ou code postal';input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls',id+'Results');
+  const hint=make('small','Le texte saisi est transmis à Postes Canada pour trouver l’adresse. La saisie manuelle ci-dessous reste disponible.',box);hint.id=id+'Hint';input.setAttribute('aria-describedby',hint.id);
+  const pop=make('div','',box);pop.className='lk-city-dropdown';pop.hidden=true;const status=make('div','',pop);status.className='lk-city-tally';status.setAttribute('role','status');const list=make('div','',pop);list.className='lk-city-list';list.id=id+'Results';list.setAttribute('role','listbox');list.setAttribute('aria-label','Adresses proposées');
+  let timer=null,generation=0,items=[],active=-1,containerId='',suppressed=false,savedQuery='',open=false;
+  const owner=chatUser?.id,valid=()=>box.isConnected&&chatUser?.id===owner&&!!owner&&sb&&roleAccess==='responsable';
+  function toggle(show){open=show;pop.hidden=!show;input.setAttribute('aria-expanded',String(show));if(!show){active=-1;input.removeAttribute('aria-activedescendant');}}
+  function activate(i){if(active>=0){list.children[active]?.classList.remove('active');list.children[active]?.setAttribute('aria-selected','false');}active=i;const option=list.children[i];if(!option)return;option.classList.add('active');option.setAttribute('aria-selected','true');input.setAttribute('aria-activedescendant',option.id);option.scrollIntoView({block:'nearest'});}
+  function render(message){list.replaceChildren();active=-1;input.removeAttribute('aria-activedescendant');status.textContent=message;for(const [i,row] of items.entries()){const opt=make('div','',list);opt.className='lk-city-option lk-address-option';opt.id=id+'Option'+i;opt.dataset.index=String(i);opt.setAttribute('role','option');opt.setAttribute('aria-selected','false');make('strong',row.text,opt);if(row.description)make('small',row.description,opt);if(row.next==='Find')make('small','Autres adresses disponibles — sélectionner pour préciser',opt);}toggle(true);}
+  async function request(body){if(!valid())throw Error('Connexion requise');const r=await chatTimeout(sb.functions.invoke('lk-adresses',{body}),10);if(r.error||!r.data||r.data.ok!==true)throw Error('Recherche indisponible');return r.data;}
+  async function find(term,lastId=''){
+   clearTimeout(timer);const token=++generation;items=[];if(!valid()||(!lastId&&term.trim().length<4)){toggle(false);return;}savedQuery=term;render('Recherche en cours…');
+   try{const data=await request({action:'find',term,lastId});if(token!==generation||!valid())return;items=Array.isArray(data.items)?data.items.filter(x=>typeof x.id==='string'&&typeof x.text==='string'&&['Find','Retrieve'].includes(x.next)):[];render(items.length?`${items.length} suggestion(s) — choisissez la bonne adresse.`:'Aucune adresse trouvée. Précisez la recherche ou saisissez manuellement.');}
+   catch(e){if(token===generation&&valid()){items=[];render('Service d’adresse indisponible ou non configuré. Saisissez manuellement ci-dessous.');}}
+  }
+  async function select(i){const row=items[i];if(!row||!valid())return;if(row.next==='Find'){containerId=row.id;input.value=row.text;void find('',containerId);return;}
+   clearTimeout(timer);const token=++generation;items=[];render('Vérification de l’adresse…');try{const data=await request({action:'retrieve',id:row.id});if(token!==generation||!valid())return;const a=data.address;if(!a||typeof a.street!=='string'||!a.street||!a.city||!a.province||!a.postal)throw Error('Réponse incomplète');if(!apply(a))throw Error('Adresse non reconnue');input.value=[a.street,a.city,a.postal].join(', ');suppressed=true;toggle(false);hint.textContent='Adresse importée. Vérifiez les champs avant d’enregistrer.';}
+   catch(e){if(token===generation&&valid())render('Adresse complète indisponible. Vérifiez et remplissez les champs manuellement.');}
+  }
+  input.addEventListener('input',()=>{clearTimeout(timer);generation++;suppressed=false;items=[];containerId='';savedQuery='';const value=input.value.trim();if(value.length<4){toggle(false);return;}timer=setTimeout(()=>void find(value),450);});
+  input.addEventListener('keydown',e=>{if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();clearTimeout(timer);generation++;toggle(false);return;}if(e.key==='Enter'){e.preventDefault();if(open&&active>=0)void select(active);else if(!suppressed&&input.value.trim().length>=4)void find(input.value.trim());return;}if(open&&items.length&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();const n=active<0?(e.key==='ArrowDown'?0:items.length-1):Math.min(items.length-1,Math.max(0,active+(e.key==='ArrowDown'?1:-1)));activate(n);}});
+  list.addEventListener('mousedown',e=>{if(e.target.closest('[data-index]'))e.preventDefault();});list.addEventListener('click',e=>{const x=e.target.closest('[data-index]');if(x&&list.contains(x))void select(Number(x.dataset.index));});
+  box.addEventListener('focusout',e=>{if(!box.contains(e.relatedTarget)){clearTimeout(timer);generation++;toggle(false);}});
+  input.addEventListener('focus',()=>{if(!suppressed&&items.length)render(`${items.length} suggestion(s)`);});
+ }
+ addressSearch.serial=0;
+ function attach(street,container,preferredProvince='24'){
   const initial=split(street.value);street.value=initial.street;street.setAttribute('autocomplete','street-address');
   const make=(tag,t,parent)=>{const e=document.createElement(tag);if(t)e.textContent=t;parent.append(e);return e;};
-  const provinceLabel=make('label','Province ou territoire',container),province=make('select','',provinceLabel);province.autocomplete='address-level1';province.add(new Option('Choisir…',''));for(const [code,label] of provinces)province.add(new Option(label,code));province.value=initial.code;
-  const cityLabel=make('label','Ville ou municipalité',container),city=make('input','',cityLabel);city.type='text';city.autocomplete='address-level2';city.maxLength=100;city.placeholder='Premières lettres de la ville';city.value=initial.city;
-  const data=make('datalist','',container);data.id='lkMunicipalityList'+(++attach.serial);city.setAttribute('list',data.id);
-  const status=make('small','',container);status.className='lk-wide lk-municipality-status';status.setAttribute('role','status');
-  let seq=0,rows=[];function render(){data.replaceChildren(...matches(rows,city.value).map(n=>new Option(n,n)));}
-  async function refresh(){const token=++seq;rows=[];render();city.disabled=!province.value;city.required=!!province.value;status.textContent=province.value?'Chargement des municipalités…':'Choisissez une province pour rechercher une municipalité.';if(!province.value)return;try{const list=await load(province.value);if(token!==seq||!container.isConnected)return;rows=list;render();status.textContent='Répertoire Statistique Canada (2025). Saisie manuelle possible.';}catch(e){if(token===seq&&container.isConnected)status.textContent='Répertoire temporairement indisponible. Saisissez la ville manuellement.';}}
-  province.addEventListener('change',()=>{city.value='';void refresh();});city.addEventListener('input',render);void refresh();
-  return {value:()=>compose(street.value,city.value,province.value)};
+  const provinceLabel=make('label','Province ou territoire',container),province=make('select','',provinceLabel);province.autocomplete='address-level1';province.add(new Option('Choisir…',''));for(const [code,label] of orderedProvinces(preferredProvince))province.add(new Option(label,code));province.value=initial.code;
+  const id='lkMunicipality'+(++attach.serial),wrap=make('div','',container);wrap.className='lk-municipality-field';
+  const cityLabel=make('label','Ville ou municipalité',wrap);cityLabel.htmlFor=id;
+  const city=make('input','',wrap);city.id=id;city.type='text';city.autocomplete='off';city.spellcheck=false;city.maxLength=100;city.placeholder='Premières lettres de la ville';city.value=initial.city;
+  city.setAttribute('role','combobox');city.setAttribute('aria-autocomplete','list');city.setAttribute('aria-expanded','false');city.setAttribute('aria-controls',id+'List');
+  const pop=make('div','',wrap);pop.className='lk-city-dropdown';pop.hidden=true;
+  const tally=make('div','',pop);tally.className='lk-city-tally';tally.setAttribute('aria-live','polite');
+  const list=make('div','',pop);list.id=id+'List';list.className='lk-city-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','Municipalités correspondantes');
+  const aptLabel=make('label','Appartement (facultatif)',container),apt=make('input','',aptLabel);apt.type='text';apt.maxLength=40;apt.autocomplete='off';apt.value=initial.apt;
+  const postalLabel=make('label','Code postal',container),postal=make('input','',postalLabel);postal.type='text';postal.maxLength=7;postal.autocomplete='off';postal.placeholder='A1A 1A1';postal.value=initial.postal;postal.setAttribute('inputmode','text');postal.setAttribute('autocapitalize','characters');
+  function setPostal(){postal.value=formatPostal(postal.value);postal.setCustomValidity(!postal.value||/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(postal.value)?'':'Le code postal doit respecter le format A1A 1A1.');}postal.addEventListener('input',setPostal);setPostal();
+  const status=make('small','',container);status.className='lk-wide lk-municipality-status';status.setAttribute('role','status');city.setAttribute('aria-describedby',id+'Status');status.id=id+'Status';
+  let seq=0,rows=[],filtered=[],active=-1,loading=false,failed=false,open=false;
+  function setOpen(value){open=!!value&&!city.disabled;pop.hidden=!open;city.setAttribute('aria-expanded',String(open));if(!open){active=-1;city.removeAttribute('aria-activedescendant');}}
+  function setActive(index,scroll=true){
+   if(active>=0){const previous=list.children[active];previous?.classList.remove('active');previous?.setAttribute('aria-selected','false');}
+   active=index;if(index<0||index>=filtered.length){active=-1;city.removeAttribute('aria-activedescendant');return;}
+   const option=list.children[index];option.classList.add('active');option.setAttribute('aria-selected','true');city.setAttribute('aria-activedescendant',option.id);if(scroll){const top=option.offsetTop,bottom=top+option.offsetHeight;if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=bottom-list.clientHeight;}
+  }
+  function render(){
+   active=-1;city.removeAttribute('aria-activedescendant');filtered=matches(rows,city.value);list.replaceChildren();list.scrollTop=0;
+   tally.textContent=loading?'Chargement des municipalités…':failed?'Recherche indisponible — saisie manuelle possible.':filtered.length?`${filtered.length} ${filtered.length===1?'résultat':'résultats'} sur ${rows.length}`:'Aucun résultat — saisie manuelle possible.';
+   if(!open||!filtered.length)return;
+   const fragment=document.createDocumentFragment();for(const [i,name] of filtered.entries()){const item=make('div',name,fragment);item.id=id+'Option'+i;item.className='lk-city-option';item.dataset.index=String(i);item.setAttribute('role','option');item.setAttribute('aria-selected','false');}list.append(fragment);
+  }
+  function choose(index){if(index<0||index>=filtered.length)return;city.value=filtered[index];setOpen(false);city.dispatchEvent(new Event('change',{bubbles:true}));city.focus({preventScroll:true});setOpen(false);}
+  async function refresh(){
+   const token=++seq;rows=[];failed=false;loading=!!province.value;city.disabled=!province.value;city.required=!!province.value;setOpen(document.activeElement===city);render();status.textContent=province.value?'Chargement des municipalités…':'Choisissez une province pour rechercher une municipalité.';if(!province.value)return;
+   try{const result=await load(province.value);if(token!==seq||!container.isConnected)return;rows=result;status.textContent=`${rows.length} noms disponibles — Statistique Canada (2025).`;}
+   catch(e){if(token!==seq||!container.isConnected)return;failed=true;status.textContent='Répertoire temporairement indisponible. Saisissez la ville manuellement.';}
+   finally{if(token===seq&&container.isConnected){loading=false;render();}}
+  }
+  province.addEventListener('change',()=>{city.value='';setOpen(false);void refresh();});
+  city.addEventListener('focus',()=>{setOpen(true);render();});city.addEventListener('click',()=>{if(!open){setOpen(true);render();}});
+  city.addEventListener('input',()=>{setOpen(true);render();});
+  city.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();setOpen(false);return;}
+   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open){setOpen(true);render();}if(!filtered.length)return;const step=e.key==='ArrowDown'?1:-1;const next=active<0?(step===1?0:filtered.length-1):Math.max(0,Math.min(filtered.length-1,active+step));setActive(next);return;}
+   if(e.key==='Enter'&&open&&filtered.length){e.preventDefault();if(active>=0)choose(active);else if(filtered.length===1)choose(0);else setOpen(false);}
+  });
+  // Empêche la perte de focus au clic sans bloquer le défilement tactile.
+  list.addEventListener('mousedown',e=>{if(e.target.closest('[data-index]'))e.preventDefault();});
+  list.addEventListener('click',e=>{const item=e.target.closest('[data-index]');if(item&&list.contains(item))choose(Number(item.dataset.index));});
+  wrap.addEventListener('focusout',e=>{if(!wrap.contains(e.relatedTarget))setOpen(false);});
+  addressSearch(street,container,a=>{if(!names.has(a.province)||!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(a.postal)||!a.street.trim()||!a.city.trim())return false;street.value=a.street;province.value=a.province;city.value=a.city;postal.value=a.postal;apt.value='';setPostal();setOpen(false);void refresh();street.dispatchEvent(new Event('change',{bubbles:true}));return true;});
+  void refresh();
+  return {value:()=>compose(street.value,city.value,province.value,postal.value,apt.value)};
  }
  attach.serial=0;
- return {provinces,load,normalize,matches,split,compose,attach};
+ return {provinces,orderedProvinces,load,normalize,matches,split,compose,formatPostal,attach};
 })();
 </script>
 <script>
