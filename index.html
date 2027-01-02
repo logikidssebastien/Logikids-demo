@@ -1003,6 +1003,7 @@ $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-pag
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
 // En absence de réponse vérifiable, on refuse l'accès aux modules liés à un compte.
 let roleAccess='demo', roleAccessRequest=0, roleAccessUser=null;
+let lkDelegatedBilling=false;
 let verifiedDaycareNames=[];
 let daycareLookupFailed=false;
 let daycareNameDisplay=''; // Profil de connexion; jamais une preuve d'autorisation.
@@ -1054,7 +1055,7 @@ const rolePages={
   educatrice:['roleAccueil','carteGarderies','accueil','enfants','presences','facturation','journal','menus','calendrier','contact','compte','sacSecure','presenceSecure'],
   parent:['roleAccueil','carteGarderies','compte','journalFamille','sacSecure','presenceSecure','facturation','contratsParent']
 };
-function roleAccessPermits(id){return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements','adminDashboard','adminCarteReseau','contrats','contratsParent','personnel'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
+function roleAccessPermits(id){if(roleAccess==='educatrice'&&id==='facturation')return lkDelegatedBilling;return roleAccess==='demo'?!['roleAccueil','sacSecure','journalFamille','presenceSecure','adminAbonnements','adminDashboard','adminCarteReseau','contrats','contratsParent','personnel'].includes(id):(rolePages[roleAccess]||rolePages.inconnu).includes(id);}
 const roleCards={
   superadmin:[['📊','Tableau de bord général','Suivre les inscriptions et le taux d’accès actifs configurés.','adminDashboard'],['🗺️','Carte du réseau','Consulter les garderies clientes par secteur.','adminCarteReseau'],['💳','Abonnements','Consulter et personnaliser les réglages des garderies.','adminAbonnements'],['🛡️','Sécurité','Votre statut est vérifié côté Supabase. Les dossiers privés des enfants ne sont pas accessibles ici.',null]],
   responsable:[['🟢','Présences et absences','Consulter et enregistrer les présences.','presenceSecure'],['🎒','Sac à dos intelligent','Envoyer et consulter les demandes de test.','sacSecure'],['🏠','Gestion de garderie','Accéder au tableau de bord existant, en mode démonstration.','accueil'],['💬','Messagerie privée','Ouvrir les conversations sécurisées.','compte'],['📄','Contrats','Configurer les tarifs, les horaires et les contrats de garde.','contrats'],['🧾','Facturation','Heures, parent payeur et factures.','facturation'],['👥','Personnel','Répertoire des employés et comptes rattachés.','personnel'],['👨‍👩‍👧','Parents','Dossiers et coordonnées des parents rattachés.','parents']],
@@ -1454,7 +1455,7 @@ function roleAccessUpdate(role, detail=''){
   $('roleTitle').textContent='🛡️ '+(names[role]||names.inconnu);
   $('roleTag').textContent=names[role]||names.inconnu;
   $('roleExplanation').textContent=(explanations[role]||'')+(detail?' '+detail:'');
-  const cartes=[...(roleCards[role]||[])].sort((a,b)=>a[1].localeCompare(b[1],document.documentElement.lang||'fr',{sensitivity:'base'}));
+  const cartes=[...(roleCards[role]||[])].filter(c=>role!=='educatrice'||!c[3]||roleAccessPermits(c[3])).sort((a,b)=>a[1].localeCompare(b[1],document.documentElement.lang||'fr',{sensitivity:'base'}));
   // Même composition pour chaque espace : accès clavier natif et notifications inchangés.
   $('roleCards').replaceChildren(...cartes.map(([icone,titre,description,page])=>{
     const permitted=page&&roleAccessPermits(page);
@@ -1494,6 +1495,7 @@ function roleAccessUpdate(role, detail=''){
 }
 $('roleCards').addEventListener('click',e=>{const b=e.target.closest('[data-role-target]');if(b)ouvrir(b.dataset.roleTarget);});
 async function roleAccessResolve(user){
+  lkDelegatedBilling=false;
   if(!user?.id){verifiedDaycareNames=[];daycareLookupFailed=false;roleAccessUser=null;roleAccessRequest++;roleAccessUpdate('demo');return;}
   if(!sb)return;
   const request=++roleAccessRequest;
@@ -1514,7 +1516,12 @@ async function roleAccessResolve(user){
     if(!superResult?.error&&superResult.data===true){roleAccessUpdate('superadmin');return;}
     const lesRoles=[...(membresResult?.error?[]:(membresResult.data||[])),...(legacyResult?.error?[]:(legacyResult.data||[]))].map(x=>String(x.role||'').toLowerCase());
     if(lesRoles.includes('responsable'))roleAccessUpdate('responsable');
-    else if(lesRoles.includes('educatrice')||lesRoles.includes('educator'))roleAccessUpdate('educatrice');
+    else if(lesRoles.includes('educatrice')||lesRoles.includes('educator')){
+      let delegation;try{delegation=await chatTimeout(sb.rpc('lk_mes_delegations'),10);}catch(e){delegation=null;}
+      if(request!==roleAccessRequest||chatUser?.id!==user.id)return;
+      lkDelegatedBilling=!delegation?.error&&Array.isArray(delegation?.data)&&delegation.data.some(d=>d.facturation===true);
+      roleAccessUpdate('educatrice');
+    }
     else if(lesRoles.includes('parent'))roleAccessUpdate('parent');
     else roleAccessUpdate('inconnu','L’accès Super-administrateur nécessite aussi la fonction de vérification SQL.');
   }catch(erreur){
