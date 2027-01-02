@@ -3759,12 +3759,16 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
  const sacCount=()=>stateCount(window.lkSacNotificationState);
  const msgCount=()=>stateCount(window.lkMessageNotificationState);
  const invoiceCount=()=>stateCount(window.lkInvoiceNotificationState);
+ const pointageCount=()=>stateCount(window.lkPointageNotificationState);
+ const openPointages=()=>{panel.hidden=true;bell.setAttribute("aria-expanded","false");ouvrir("presenceSecure");window.lkOpenPointageNotifications?.();};
  const openMessages=()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');void window.lkOpenUnreadMessages?.();};
  const openInvoices=()=>{if(!roleAccessPermits('facturation'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('facturation');window.lkSelectBillingTab?.('invoices');};
  function openAbsences(){if(!notificationKey()||!roleAccessPermits('presenceSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');requestAnimationFrame(()=>document.getElementById('lkAbsenceNotifications')?.scrollIntoView({block:'start'}));}
  function openSacAlerts(){if(roleAccess!=='parent'||!notificationKey()||!roleAccessPermits('sacSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('sacSecure');window.lkSelectSacTab?.('active');}
  function openApprovals(){if(!approvalCount()||!roleAccessPermits('presenceSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');window.lkOpenPresenceApprovals?.();}
  function paintOtherAlerts(){
+  if(pointageCount())option("Arrivées et départs — "+pointageCount()+" à consulter",openPointages);
+  if(window.lkPointageNotificationState?.key===notificationKey()&&window.lkPointageNotificationState?.error)option("Pointages : actualiser",openPointages);
   if(absenceCount())option('Absences — '+absenceCount()+' à consulter',openAbsences);
   if(sacCount())option('Sac à dos — '+sacCount()+' à confirmer',openSacAlerts);
   if(approvalCount())option('🔴 Présences — '+approvalCount()+' à approuver',openApprovals);
@@ -3932,11 +3936,11 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   }
   const directionCount=roleAccess==='responsable'&&key&&key===ctx()&&!error?placePending:0;
   const contractsCount=key&&key===ctx()?pendingContracts().length:0;
-  const bellCount=(roleAccess==='responsable'?directionCount:count+(parent?unreadDecisions().length:0))+contractsCount+approvalCount()+absenceCount()+sacCount()+msgCount()+invoiceCount();
-  const presenceCount=approvalCount()+absenceCount();
+  const bellCount=(roleAccess==='responsable'?directionCount:count+(parent?unreadDecisions().length:0))+contractsCount+approvalCount()+absenceCount()+sacCount()+msgCount()+invoiceCount()+pointageCount();
+  const presenceCount=approvalCount()+absenceCount()+pointageCount();
   document.querySelectorAll('[data-role-target="presenceSecure"],[data-page="presenceSecure"],[data-go="presenceSecure"].dashboard-tile').forEach(b=>{
    let x=b.querySelector('.lk-absence-badge');if(!x){x=document.createElement('span');x.className='lk-journal-badge lk-absence-badge';b.append(x);}
-   x.hidden=!presenceCount;x.textContent=presenceCount>99?'99+':String(presenceCount);x.setAttribute('aria-label',approvalCount()+' corrections à approuver et '+absenceCount()+' absences à consulter');
+   x.hidden=!presenceCount;x.textContent=presenceCount>99?'99+':String(presenceCount);x.setAttribute('aria-label',approvalCount()+' corrections à approuver et '+absenceCount()+' absences et '+pointageCount()+' pointages à consulter');
   });
   document.querySelectorAll('[data-role-target="inscriptions"],[data-page="inscriptions"],[data-go="inscriptions"].dashboard-tile').forEach(b=>{
    let x=b.querySelector('.lk-inscriptions-badge');if(!x){x=document.createElement('span');x.className='lk-journal-badge lk-inscriptions-badge';b.append(x);}
@@ -3956,6 +3960,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   add('approval',approvalCount(),approvalCount()===1?'correction à approuver':'corrections à approuver','presenceSecure',openApprovals);
   add('places',directionCount,directionCount===1?'inscription à traiter':'inscriptions à traiter','carteGarderies',openRequests);
   add('contract',contractsCount,roleAccess==='parent'?(contractsCount===1?'contrat à signer':'contrats à signer'):(contractsCount===1?'signature à consulter':'signatures à consulter'),roleAccess==='parent'?'contratsParent':'contrats',openContractNotifications);
+  add('pointage',pointageCount(),pointageCount()===1?'pointage à consulter':'pointages à consulter','presenceSecure',openPointages);
   add('absence',absenceCount(),absenceCount()===1?'absence à consulter':'absences à consulter','presenceSecure',openAbsences);
   add('journal',parent?(window.lkJournalUnread||0):0,(window.lkJournalUnread===1?'journal à consulter':'journaux à consulter'),'journalFamille',()=>{ouvrir('journalFamille');window.lkOpenPendingJournal?.();});
   add('meals',parent?(window.lkMealPending||0):0,'repas à confirmer','journalFamille',()=>{ouvrir('journalFamille');window.lkSelectParentJournalTab?.('meals');});
@@ -3967,7 +3972,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   document.querySelectorAll('[data-role-target="journalFamille"],[data-page="journalFamille"],[data-go="journalFamille"]').forEach(b=>{b.querySelectorAll('.lk-meal-badge').forEach(x=>x.remove());let x=b.querySelector('.lk-journal-badge');if(!x){x=document.createElement('span');x.className='lk-journal-badge';b.append(x);}x.hidden=!count;x.textContent=count>99?'99+':String(count);x.setAttribute('aria-label',count+' éléments à consulter ou confirmer');});
  };
  window.lkRefreshBell=refresh;window.lkRepaintBell=paint;
- bell.onclick=()=>{sync();panel.hidden=!panel.hidden;bell.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){const top=document.querySelector('.topbar');panel.style.setProperty('--lk-bell-top',Math.max(8,top.getBoundingClientRect().bottom+8)+'px');}paint();if(!panel.hidden){void refresh();window.lkExtraNotificationRefresh?.();}};
+ bell.onclick=()=>{sync();panel.hidden=!panel.hidden;bell.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden){const top=document.querySelector('.topbar');panel.style.setProperty('--lk-bell-top',Math.max(8,top.getBoundingClientRect().bottom+8)+'px');}paint();if(!panel.hidden){void refresh();window.lkExtraNotificationRefresh?.();window.lkPointageBadgeRefresh?.();}};
  document.addEventListener('click',e=>{if(!anchor.contains(e.target)){panel.hidden=true;bell.setAttribute('aria-expanded','false');}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){panel.hidden=true;bell.setAttribute('aria-expanded','false');bell.focus();}});
  new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
@@ -6716,7 +6721,7 @@ window.lkMunicipalites=(()=>{
   list.addEventListener('mousedown',e=>{if(e.target.closest('[data-index]'))e.preventDefault();});
   list.addEventListener('click',e=>{const item=e.target.closest('[data-index]');if(item&&list.contains(item))choose(Number(item.dataset.index));});
   wrap.addEventListener('focusout',e=>{if(!wrap.contains(e.relatedTarget))setOpen(false);});
-  addressSearch(street,container,a=>{if(!names.has(a.province)||!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(a.postal)||!a.street.trim()||!a.city.trim())return false;street.value=a.street;province.value=a.province;city.value=a.city;postal.value=a.postal;apt.value='';setPostal();setOpen(false);void refresh();street.dispatchEvent(new Event('change',{bubbles:true}));return true;});
+  if(window.lkAdresseCompleteActive===true)addressSearch(street,container,a=>{if(!names.has(a.province)||!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(a.postal)||!a.street.trim()||!a.city.trim())return false;street.value=a.street;province.value=a.province;city.value=a.city;postal.value=a.postal;apt.value='';setPostal();setOpen(false);void refresh();street.dispatchEvent(new Event('change',{bubbles:true}));return true;});
   void refresh();
   return {value:()=>compose(street.value,city.value,province.value,postal.value,apt.value)};
  }
@@ -7382,6 +7387,80 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
  new MutationObserver(()=>{if(key===account())paintThreadsOnly();}).observe($('threadList'),{childList:true});
  function paintThreadsOnly(){for(const b of document.querySelectorAll('#threadList [data-chat-thread]'))if(!b.querySelector('.lk-message-notification-badge')){const x=document.createElement('span'),count=threads.get(b.dataset.chatThread)||0;x.className='lk-journal-badge lk-message-notification-badge';x.hidden=!count;x.textContent=count>99?'99+':String(count);x.setAttribute('aria-label',count+' messages non confirmés');b.append(x);}}
  document.addEventListener('visibilitychange',()=>void refresh());window.addEventListener('focus',()=>void refresh());setInterval(()=>void refresh(),30000);void refresh();
+})();
+</script>
+<style>
+#lkPointageNotifications[hidden]{display:none!important}
+#lkPointageNotifications .lk-pointage-notice{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:8px 0;padding:10px;border:1px solid #dbe4ef;border-radius:9px;background:#fff}
+#lkPointageNotifications button{background:#173a6e;color:#fff;border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
+#lkPointageNotifications button:disabled{opacity:.6;cursor:wait}
+</style>
+<script>
+(()=>{
+ const root=$('lkPRows');if(!root)return;
+ const panel=document.createElement('section');panel.id='lkPointageNotifications';panel.className='item';panel.hidden=true;
+ const anchor=$('lkAbsenceNotifications')||root;anchor.before(panel);
+ const context=()=>sb&&chatUser?.id&&roleAccess==='parent'?chatUser.id+':parent':'';
+ const id=r=>String(r.pointage_id)+'|'+r.type;
+ let key='',epoch=0,revision=0,busy=false,working=false,rows=[],reads=new Set(),error=false,ready=false,stamp='',limit=15,showHistory=false;
+ const node=(tag,t,parent)=>{const el=document.createElement(tag);if(t)el.textContent=t;if(parent)parent.append(el);return el;};
+ const btn=(text,action,parent)=>{const b=node('button',text,parent);b.type='button';b.className='btn';b.onclick=action;return b;};
+ const pending=()=>rows.filter(r=>!reads.has(id(r)));
+ function publish(){window.lkPointageNotificationState={key,count:key&&ready?pending().length:0,error:key&&error};window.lkRepaintBell?.();}
+ function sync(){const k=context();if(k===key)return;key=k;epoch++;busy=false;working=false;rows=[];reads=new Set();error=false;ready=false;stamp='';limit=15;showHistory=false;panel.replaceChildren();panel.hidden=!key;publish();}
+ function format(t){return new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'}).format(new Date(t));}
+ function render(force=false){
+  if(!key||key!==context())return;
+  const next=JSON.stringify([rows,[...reads],ready,error,working,limit,showHistory]);
+  if(!force&&next===stamp)return;stamp=next;panel.replaceChildren();
+  node('h3','Arrivées et départs',panel);
+  if(error){node('p','Notifications indisponibles. Réessayez.',panel);btn('Actualiser',()=>void refresh(),panel);return;}
+  if(!ready){node('p','Chargement…',panel);return;}
+  const unread=pending();
+  node('p',unread.length?unread.length+' notification(s) à consulter.':'Aucune nouvelle notification de pointage.',panel);
+  if(rows.some(r=>reads.has(id(r))))btn(showHistory?'Masquer les notifications lues':'Voir les notifications lues',()=>{showHistory=!showHistory;limit=15;render(true);},panel);
+  const items=showHistory?rows:unread;
+  for(const r of items.slice(0,limit)){
+   const item=node('div','',panel);item.className='lk-pointage-notice';
+   const line=node('div','',item);const isArrival=r.type==='arrivee';
+   node('strong',(isArrival?'🟢 Arrivée — ':'🔴 Départ — ')+(r.prenom||'Enfant'),line);
+   node('div',format(r.heure),line);
+   if(reads.has(id(r)))node('span','✓ Lue',item);
+   else{const b=btn('Marquer comme lue',()=>void acknowledge(r),item);b.disabled=working;}
+  }
+  if(items.length>limit)btn('Afficher plus',()=>{limit+=15;render(true);},panel);
+ }
+ async function pages(make){const out=[];for(let i=0;;i+=500){const x=await chatTimeout(make().range(i,i+499),12);if(x.error)throw x.error;out.push(...(x.data||[]));if((x.data||[]).length<500)return out;}}
+ async function refresh(){
+  sync();if(!key||busy||working||document.visibilityState!=='visible')return;
+  const k=key,n=epoch,v=revision;busy=true;render();
+  try{
+   const [events,lues]=await Promise.all([
+    pages(()=>sb.from('lk_notifications_pointages').select('pointage_id,enfant_id,prenom,jour,type,heure').order('pointage_id').order('type')),
+    pages(()=>sb.from('lk_notifications_pointages_lues').select('pointage_id,type').eq('parent_id',chatUser.id).order('pointage_id').order('type'))
+   ]);
+   if(n!==epoch||context()!==k||working||v!==revision)return;
+   rows=events.sort((a,b)=>Date.parse(b.heure)-Date.parse(a.heure)||id(a).localeCompare(id(b)));
+   reads=new Set(lues.map(id));ready=true;error=false;
+  }catch{if(n===epoch&&context()===k&&v===revision&&!working){ready=false;rows=[];reads.clear();error=true;}}
+  finally{if(n===epoch&&context()===k){busy=false;render();publish();}}
+ }
+ async function acknowledge(r){
+  if(!ready||working||!key||context()!==key||!pending().some(x=>id(x)===id(r)))return;
+  const k=key,n=epoch;revision++;working=true;render(true);
+  try{
+   const x=await chatTimeout(sb.from('lk_notifications_pointages_lues').insert({pointage_id:r.pointage_id,type:r.type}),12);
+   if(n!==epoch||context()!==k)return;
+   if(x.error&&x.error.code!=='23505')throw x.error;
+   reads.add(id(r));publish();lkToast('Notification lue',true);
+  }catch{if(n===epoch&&context()===k)lkToast('Lecture non enregistrée. Réessayez.',false);}
+  finally{if(n===epoch&&context()===k){working=false;render(true);void refresh();}}
+ }
+ window.lkOpenPointageNotifications=()=>{sync();if(!key)return;showHistory=false;limit=15;render(true);void refresh();panel.scrollIntoView({block:'start',behavior:'smooth'});};
+ window.lkPointageBadgeRefresh=()=>void refresh();
+ new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ document.addEventListener('visibilitychange',()=>void refresh());window.addEventListener('focus',()=>void refresh());
+ setInterval(()=>void refresh(),10000);sync();void refresh();
 })();
 </script>
 </body></html>
