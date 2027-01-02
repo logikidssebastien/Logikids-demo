@@ -6576,6 +6576,54 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
 #lkStaffJobsDialog input{width:100%;margin:12px 0 6px}
 #lkStaffJobsDialog details{margin-top:14px}
 </style>
+<style>.lk-municipality-status{display:block;color:#526075;font-size:12px;margin:0 0 4px}</style>
+<script>
+/* Répertoire central des municipalités — source Statistique Canada, millésime 2025.
+   Seul le code public de province est envoyé au service. Le texte saisi reste local. */
+window.lkMunicipalites=(()=>{
+ const provinces=Object.freeze([['24','Québec'],['35','Ontario'],['13','Nouveau-Brunswick'],['12','Nouvelle-Écosse'],['11','Île-du-Prince-Édouard'],['10','Terre-Neuve-et-Labrador'],['46','Manitoba'],['47','Saskatchewan'],['48','Alberta'],['59','Colombie-Britannique'],['60','Yukon'],['61','Territoires du Nord-Ouest'],['62','Nunavut']]);
+ const names=new Map(provinces),cache=new Map();
+ const normalize=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('fr-CA').replace(/[\s’'‐‑–-]+/g,' ').trim();
+ const matches=(list,q)=>{const n=normalize(q);return list.filter(s=>normalize(s).startsWith(n)).slice(0,40);};
+ async function load(code){
+  if(!names.has(code))return [];
+  if(cache.has(code))return cache.get(code);
+  const job=(async()=>{
+   const records=new Map();const pageSize=500;
+   for(let offset=0;offset<10000;offset+=pageSize){
+    const url=new URL('https://geo.statcan.gc.ca/geo_wa/rest/services/2025/lsdr000a25s_f/MapServer/0/query');
+    url.search=new URLSearchParams({f:'json',where:"PRIDU = '"+code+"'",outFields:'SDRIDU,SDRNOM',returnGeometry:'false',orderByFields:'SDRIDU ASC',resultOffset:String(offset),resultRecordCount:String(pageSize)}).toString();
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);let data;
+    try{const res=await fetch(url.href,{credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});if(!res.ok)throw Error('Répertoire indisponible');data=await res.json();}finally{clearTimeout(timer);}
+    if(data.error||!Array.isArray(data.features))throw Error('Répertoire indisponible');
+    for(const {attributes:a} of data.features){if(typeof a?.SDRNOM!=='string'||typeof a.SDRIDU!=='string')throw Error('Réponse inattendue');if(a.SDRIDU.startsWith(code))records.set(a.SDRIDU,a.SDRNOM.trim());}
+    if(data.exceededTransferLimit!==true&&data.features.length<pageSize){if(!records.size)throw Error('Répertoire vide');return [...new Set(records.values())].filter(Boolean).sort((a,b)=>a.localeCompare(b,'fr-CA'));}
+    if(!data.features.length)throw Error('Pagination incomplète');
+   }throw Error('Pagination incomplète');
+  })();cache.set(code,job);try{return await job;}catch(e){if(cache.get(code)===job)cache.delete(code);throw e;}
+ }
+ function split(legacy){
+  const raw=String(legacy||'');const lines=raw.split('\n');const last=lines.at(-1)||'';
+  if(lines.length>1||!/[0-9]/.test(last)&&last.split(',').length===2){for(const [code,label] of provinces){const suffix=', '+label;if(last.endsWith(suffix)&&last.length>suffix.length)return {street:lines.slice(0,-1).join('\n'),city:last.slice(0,-suffix.length),code};}}
+  return {street:raw,city:'',code:''};
+ }
+ function compose(street,city,code){const base=street.trim(),local=city.trim(),province=names.get(code)||'';return [base,[local,province].filter(Boolean).join(', ')].filter(Boolean).join('\n');}
+ function attach(street,container){
+  const initial=split(street.value);street.value=initial.street;street.setAttribute('autocomplete','street-address');
+  const make=(tag,t,parent)=>{const e=document.createElement(tag);if(t)e.textContent=t;parent.append(e);return e;};
+  const provinceLabel=make('label','Province ou territoire',container),province=make('select','',provinceLabel);province.autocomplete='address-level1';province.add(new Option('Choisir…',''));for(const [code,label] of provinces)province.add(new Option(label,code));province.value=initial.code;
+  const cityLabel=make('label','Ville ou municipalité',container),city=make('input','',cityLabel);city.type='text';city.autocomplete='address-level2';city.maxLength=100;city.placeholder='Premières lettres de la ville';city.value=initial.city;
+  const data=make('datalist','',container);data.id='lkMunicipalityList'+(++attach.serial);city.setAttribute('list',data.id);
+  const status=make('small','',container);status.className='lk-wide lk-municipality-status';status.setAttribute('role','status');
+  let seq=0,rows=[];function render(){data.replaceChildren(...matches(rows,city.value).map(n=>new Option(n,n)));}
+  async function refresh(){const token=++seq;rows=[];render();city.disabled=!province.value;city.required=!!province.value;status.textContent=province.value?'Chargement des municipalités…':'Choisissez une province pour rechercher une municipalité.';if(!province.value)return;try{const list=await load(province.value);if(token!==seq||!container.isConnected)return;rows=list;render();status.textContent='Répertoire Statistique Canada (2025). Saisie manuelle possible.';}catch(e){if(token===seq&&container.isConnected)status.textContent='Répertoire temporairement indisponible. Saisissez la ville manuellement.';}}
+  province.addEventListener('change',()=>{city.value='';void refresh();});city.addEventListener('input',render);void refresh();
+  return {value:()=>compose(street.value,city.value,province.value)};
+ }
+ attach.serial=0;
+ return {provinces,load,normalize,matches,split,compose,attach};
+})();
+</script>
 <script>
 (()=>{
  const page=document.getElementById('personnel'),root=document.getElementById('lkPersonnelRoot');if(!page||!root)return;
@@ -6668,7 +6716,8 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    function field(key,title,type,required,max,wide=false){const lab=el('label',title,fields);if(wide)lab.className='lk-wide';const x=el(type==='textarea'?'textarea':'input',null,lab);if(type!=='textarea')x.type=type;x.required=required;if(max)x.maxLength=max;x.value=p?.[key]??'';controls[key]=x;return x;}
    field('prenom','Prénom','text',true,100);field('nom','Nom','text',true,100);field('courriel','Courriel professionnel','email',false,254);const phone=field('telephone','Téléphone','tel',false,12);phone.placeholder='418-555-0101';phone.inputMode='numeric';phone.autocomplete='tel-national';
    const formatPhone=v=>{const d=v.replace(/\D/g,'').slice(0,10);return [d.slice(0,3),d.slice(3,6),d.slice(6)].filter(Boolean).join('-');};phone.value=formatPhone(phone.value);phone.oninput=()=>{phone.value=formatPhone(phone.value);};
-   field('adresse','Adresse','textarea',false,400,true);
+   const address=field('adresse','Adresse (rue et numéro civique)','textarea',false,400,true);
+   const locality=window.lkMunicipalites.attach(address,fields);
    const postLabel=el('label','Poste',fields),postSelect=el('select',null,postLabel);postSelect.required=true;postSelect.add(new Option('Choisir un poste',''));for(const job of postes.filter(j=>j.actif))postSelect.add(new Option(job.nom,job.nom));
    if(p?.poste&&!Array.from(postSelect.options).some(o=>o.value===p.poste))postSelect.add(new Option(p.poste+' (ancien poste)',p.poste));postSelect.add(new Option('＋ Autre poste','__autre__'));postSelect.value=p?.poste||'';
    const customLabel=el('label','Préciser le nouveau poste',fields),custom=el('input',null,customLabel);custom.maxLength=100;customLabel.hidden=true;
@@ -6697,6 +6746,8 @@ body[data-access-role=educatrice] #accueil .dashboard-counters,body[data-access-
    const previousAccountChange=account.onchange;account.onchange=()=>{previousAccountChange();void readPermission();};state.onchange=drawPermission;
    const message=el('p','',f);message.setAttribute('role','status');const footer=el('div',null,f);footer.className='lk-fixed-form-actions';const save=el('button','Enregistrer',footer);save.type='submit';save.className='action';
    f.onsubmit=async e=>{e.preventDefault();if(!valid()||busy||photoBusy||gid!==garden.value||!f.reportValidity())return;const payload=Object.fromEntries(Object.entries(controls).map(([key,x])=>[key,x.value.trim()]));
+    payload.adresse=locality.value();
+    if(payload.adresse.length>400){message.textContent='L’adresse complète doit contenir au maximum 400 caractères.';address.focus();return;}
     if(payload.telephone&&payload.telephone.replace(/\D/g,'').length!==10){message.textContent='Le téléphone doit contenir 10 chiffres.';phone.focus();return;}
     payload.poste=postSelect.value==='__autre__'?custom.value.trim():postSelect.value;payload.poste_nouveau=postSelect.value==='__autre__';payload.photo_action=photoAction;if(photoAction==='remplacer')payload.photo=photoValue;
     payload.actif=state.value==='true';payload.compte_id=account.value||null;if(p?.actif&&!payload.actif&&!confirm('Rendre le dossier inactif et retirer ses délégations financières ?'))return;busy=true;save.disabled=true;
