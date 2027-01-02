@@ -6722,7 +6722,9 @@ window.lkMunicipalites=(()=>{
   list.addEventListener('mousedown',e=>{if(e.target.closest('[data-index]'))e.preventDefault();});
   list.addEventListener('click',e=>{const item=e.target.closest('[data-index]');if(item&&list.contains(item))choose(Number(item.dataset.index));});
   wrap.addEventListener('focusout',e=>{if(!wrap.contains(e.relatedTarget))setOpen(false);});
-  if(window.lkAdresseCompleteActive===true)addressSearch(street,container,a=>{if(!names.has(a.province)||!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(a.postal)||!a.street.trim()||!a.city.trim())return false;street.value=a.street;province.value=a.province;city.value=a.city;postal.value=a.postal;apt.value='';setPostal();setOpen(false);void refresh();street.dispatchEvent(new Event('change',{bubbles:true}));return true;});
+  const applyAddress=a=>{if(!names.has(a.province)||(a.postal&&!/^[A-Z]\d[A-Z] \d[A-Z]\d$/.test(a.postal))||!a.street.trim()||!a.city.trim())return false;street.value=a.street;province.value=a.province;city.value=a.city;postal.value=a.postal||'';apt.value=a.apt||'';setPostal();setOpen(false);void refresh();street.dispatchEvent(new Event('change',{bubbles:true}));return true;};
+  if(window.lkAdresseCompleteActive===true)addressSearch(street,container,applyAddress);
+  else window.lkNarAttach?.(street,container,()=>preferredProvince,names,applyAddress);
   void refresh();
   return {value:()=>compose(street.value,city.value,province.value,postal.value,apt.value)};
  }
@@ -7420,21 +7422,21 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
  const context=()=>sb&&chatUser?.id&&['parent','responsable'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
  const direction=()=>roleAccess==='responsable';
  const id=r=>String(r.pointage_id)+'|'+r.type+(direction()?'|'+r.parent_id:'');
- let key='',epoch=0,revision=0,busy=false,working=false,rows=[],reads=new Set(),error=false,ready=false,stamp='',limit=15,showHistory=false;
+ let key='',epoch=0,revision=0,busy=false,working=false,rows=[],reads=new Set(),masked=new Set(),error=false,ready=false,stamp='',limit=15,showHistory=false;
  const node=(tag,t,parent)=>{const el=document.createElement(tag);if(t)el.textContent=t;if(parent)parent.append(el);return el;};
  const btn=(text,action,parent)=>{const b=node('button',text,parent);b.type='button';b.className='action';b.onclick=action;return b;};
  const pending=()=>rows.filter(r=>!reads.has(id(r)));
  function publish(){window.lkPointageNotificationState={key,count:key&&ready?pending().length:0,error:!!(key&&error)};window.lkRepaintBell?.();}
- function sync(){const k=context();if(k===key)return;key=k;epoch++;revision++;busy=false;working=false;rows=[];reads=new Set();error=false;ready=false;stamp='';limit=15;showHistory=page.dataset.lkPresenceTab==='archives';panel.replaceChildren();panel.hidden=!key;publish();}
+ function sync(){const k=context();if(k===key)return;key=k;epoch++;revision++;busy=false;working=false;rows=[];reads=new Set();masked=new Set();error=false;ready=false;stamp='';limit=15;showHistory=page.dataset.lkPresenceTab==='archives';panel.replaceChildren();panel.hidden=!key;publish();}
  function format(t){const d=new Date(t);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'}).format(d):'—';}
  function render(force=false){
   if(!key||key!==context())return;
-  const next=JSON.stringify([rows,[...reads],ready,error,working,limit,showHistory]);
+  const next=JSON.stringify([rows,[...reads],[...masked],ready,error,working,limit,showHistory]);
   if(!force&&next===stamp)return;stamp=next;panel.replaceChildren();
   node('h3',direction()?(showHistory?'Confirmations de lecture archivées':'Confirmations de lecture des parents'):(showHistory?'Arrivées et départs archivés':'Arrivées et départs'),panel);
   if(error){node('p','Notifications indisponibles. Réessayez.',panel);btn('Actualiser',()=>void refresh(),panel);return;}
   if(!ready){node('p','Chargement…',panel);return;}
-  const items=showHistory?rows.filter(r=>reads.has(id(r))):pending();
+  const items=showHistory?rows.filter(r=>reads.has(id(r))&&!masked.has(id(r))):pending();
   if(!items.length){node('p',showHistory?'Aucune notification archivée.':'Aucune nouvelle notification.',panel);return;}
   for(const r of items.slice(0,limit)){
    const item=node('div','',panel);item.className='lk-pointage-notice';
@@ -7446,7 +7448,11 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
     node('div','Confirmée le '+format(r.lu_le),line);
     node('div','Journée du pointage : '+r.jour,line);
    }else node('div',format(r.heure),line);
-   if(reads.has(id(r))){const mark=node('span','✓ Lue',item);mark.className='lk-pointage-confirmed';}
+   if(reads.has(id(r))){
+    const actions=node('div','',item);actions.className='lk-pointage-archive-actions';
+    const mark=node('span','✓ Lue',actions);mark.className='lk-pointage-confirmed';
+    const del=btn('🗑',()=>void hideArchive(r),actions);del.className='lk-pointage-trash';del.title='Retirer cette notification de mes archives';del.setAttribute('aria-label',del.title);del.disabled=working;
+   }
    else{const b=btn(direction()?'Marquer comme lue':'Confirmer la lecture',()=>void acknowledge(r),item);b.disabled=working;}
   }
   if(items.length>limit)btn('Afficher plus',()=>{limit+=15;render(true);},panel);
@@ -7456,16 +7462,16 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
   sync();if(!key||busy||working||document.visibilityState!=='visible')return;
   const k=key,n=epoch,v=revision,staff=direction(),uid=chatUser.id;busy=true;render();
   try{
-   const [events,lues]=await Promise.all(staff?[
+   const [events,lues,masques]=await Promise.all([...(staff?[
     pages(()=>sb.from('lk_confirmations_pointages_direction').select('parent_id,pointage_id,type,lu_le,prenom,jour,nom_parent').order('pointage_id').order('type').order('parent_id')),
     pages(()=>sb.from('lk_confirmations_direction_lues').select('parent_id,pointage_id,type').eq('direction_id',uid).order('pointage_id').order('type').order('parent_id'))
    ]:[
     pages(()=>sb.from('lk_notifications_pointages').select('pointage_id,enfant_id,prenom,jour,type,heure').order('pointage_id').order('type')),
     pages(()=>sb.from('lk_notifications_pointages_lues').select('pointage_id,type').eq('parent_id',uid).order('pointage_id').order('type'))
-   ]);
+   ]),pages(()=>sb.from('lk_pointages_notifications_masquees').select('parent_id,pointage_id,type').eq('utilisateur_id',uid).order('pointage_id').order('type').order('parent_id'))]);
    if(n!==epoch||context()!==k||working||v!==revision)return;
    rows=events.sort((a,b)=>Date.parse(b.lu_le||b.heure)-Date.parse(a.lu_le||a.heure)||id(a).localeCompare(id(b)));
-   reads=new Set(lues.map(id));ready=true;error=false;
+   reads=new Set(lues.map(id));masked=new Set(masques.map(id));ready=true;error=false;
   }catch{if(n===epoch&&context()===k&&v===revision&&!working){ready=false;rows=[];reads.clear();error=true;}}
   finally{if(n===epoch&&context()===k){busy=false;render();publish();}}
  }
@@ -7480,6 +7486,19 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
    if(x.error&&x.error.code!=='23505')throw x.error;
    reads.add(id(r));publish();lkToast(staff?'Notification lue':'Lecture confirmée',true);
   }catch{if(n===epoch&&context()===k)lkToast('Lecture non enregistrée. Réessayez.',false);}
+  finally{if(n===epoch&&context()===k){working=false;render(true);void refresh();}}
+ }
+ async function hideArchive(r){
+  if(!ready||working||!key||context()!==key||!reads.has(id(r))||masked.has(id(r)))return;
+  if(!confirm('Retirer cette notification de vos archives personnelles ? Le pointage, la preuve de lecture et la facturation seront conservés.'))return;
+  const k=key,n=epoch,staff=direction(),uid=chatUser.id;revision++;working=true;render(true);
+  try{
+   const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==uid||n!==epoch||context()!==k)throw Error('Session modifiée');
+   const x=await chatTimeout(sb.from('lk_pointages_notifications_masquees').insert({parent_id:staff?r.parent_id:uid,pointage_id:r.pointage_id,type:r.type}),12);
+   if(n!==epoch||context()!==k)return;
+   if(x.error&&x.error.code!=='23505')throw x.error;
+   masked.add(id(r));lkToast('Notification retirée de vos archives',true);
+  }catch{if(n===epoch&&context()===k)lkToast('Suppression non enregistrée. Réessayez.',false);}
   finally{if(n===epoch&&context()===k){working=false;render(true);void refresh();}}
  }
  function selectTab(tab){
@@ -7501,4 +7520,88 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
 })();
 </script>
 
+<style>
+#lkPointageNotifications .lk-pointage-archive-actions{display:flex;align-items:center;gap:12px}
+#lkPointageNotifications button.lk-pointage-trash{background:#fff;color:#a8182a;border:1px solid #d7dce4;min-width:42px;min-height:40px;font-size:20px;padding:5px;line-height:1}
+#lkPointageNotifications button.lk-pointage-trash:hover{background:#fbeaec}
+</style>
+<style>
+.lk-nar-wrap{position:relative;grid-column:1/-1;margin-top:-5px;height:0;z-index:8}
+.lk-nar-wrap .lk-city-dropdown{top:0;left:0;right:0;max-height:260px;overflow:auto}
+.lk-nar-wrap .lk-city-option{cursor:pointer}
+.lk-nar-wrap .lk-city-option:focus,.lk-nar-wrap .lk-city-option.active{background:#e1eaf7;outline:2px solid #173a6e;outline-offset:-2px}
+</style>
+<script>
+(()=>{
+ let manifestPromise=null;
+ const cache=new Map();
+ const normalize=x=>String(x||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ const types=new Set(['rue','street','st','boulevard','boul','blvd','bd','avenue','av','ave','chemin','ch','road','rd','route','rte','drive','dr','place','pl','court','ct','crescent','cres','croissant','lane','ln','terrasse','terr','rang','roadway']);
+ async function manifest(){
+  if(!manifestPromise)manifestPromise=fetch(new URL('lk-adresses-index/manifest.json',document.baseURI),{credentials:'omit',referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw Error('Index absent');return r.json();}).then(m=>{if(m.complete!==true||m.buckets!==4096||Object.keys(m.provinces||{}).length!==13)throw Error('Index incomplet');return m;}).catch(e=>{manifestPromise=null;throw e;});
+  return manifestPromise;
+ }
+ async function bucket(n){
+  const m=await manifest(),id=String(n%m.buckets).padStart(4,'0');
+  if(cache.has(id))return cache.get(id);
+  const task=(async()=>{
+   const r=await fetch(new URL('lk-adresses-index/'+id+'.json.gz',document.baseURI),{credentials:'omit',referrerPolicy:'no-referrer'});
+   if(r.status===404)return [];if(!r.ok)throw Error('Index indisponible');
+   const buf=await r.arrayBuffer(),u=new Uint8Array(buf);
+   let text;
+   if(u[0]===31&&u[1]===139){if(typeof DecompressionStream==='undefined')throw Error('Navigateur incompatible');text=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text();}
+   else text=new TextDecoder().decode(buf);
+   const data=JSON.parse(text);if(!Array.isArray(data))throw Error('Index invalide');return data;
+  })().catch(e=>{cache.delete(id);throw e;});
+  cache.set(id,task);if(cache.size>10)cache.delete(cache.keys().next().value);return task;
+ }
+ function parse(s){const m=String(s||'').trim().match(/^(?:(\w+)\s*-\s*)?(\d{1,8})([a-zA-Z]?)\s+(.+)$/);if(!m)return null;
+  const tokens=normalize(m[4]).split(' ').filter(x=>x&&!types.has(x));if(!tokens.length)return null;
+  return {apt:m[1]||'',num:+m[2],suffix:m[3].toLowerCase(),tokens};
+ }
+ function matches(r,q){
+  if(!Array.isArray(r)||r.length!==7||r.some(x=>typeof x!=='string'))return false;
+  const v=r[0].match(/^(\d+)(.*)$/);if(!v||+v[1]!==q.num||q.suffix&&!v[2].toLowerCase().startsWith(q.suffix))return false;
+  if(q.apt&&normalize(r[5])!==normalize(q.apt))return false;
+  const tokens=normalize(r[1]+' '+r[2]+' '+r[6]).split(' ');return q.tokens.every(t=>tokens.some(w=>w.startsWith(t)));
+ }
+ window.lkNarAttach=(street,container,preferred,names,apply)=>{
+  if(!street||street.dataset.lkNarAttached)return;street.dataset.lkNarAttached='true';
+  const parent=street.closest('label');if(!parent||!parent.parentElement)return;
+  const wrap=document.createElement('div');wrap.className='lk-nar-wrap lk-wide';parent.after(wrap);
+  const pop=document.createElement('div');pop.className='lk-city-dropdown';pop.hidden=true;wrap.append(pop);
+  const status=document.createElement('div');status.className='lk-city-tally';status.setAttribute('role','status');pop.append(status);
+  const list=document.createElement('div');list.className='lk-city-list';list.id='lkNarResults'+(++window.lkNarAttach.serial);list.setAttribute('role','listbox');pop.append(list);
+  street.autocomplete='off';street.setAttribute('role','combobox');street.setAttribute('aria-autocomplete','list');street.setAttribute('aria-controls',list.id);street.setAttribute('aria-expanded','false');
+  let visible=[],active=-1,token=0,timer,selecting=false;
+  function close(){pop.hidden=true;active=-1;street.setAttribute('aria-expanded','false');street.removeAttribute('aria-activedescendant');}
+  function draw(items,message){
+   visible=items;active=-1;list.replaceChildren();status.textContent=message;pop.hidden=false;street.setAttribute('aria-expanded','true');street.removeAttribute('aria-activedescendant');
+   items.forEach((item,i)=>{const el=document.createElement('div');el.id=list.id+'-'+i;el.className='lk-city-option lk-address-option';el.setAttribute('role','option');el.setAttribute('aria-selected','false');
+    const a=document.createElement('strong');a.textContent=item.title;const b=document.createElement('small');b.textContent=item.detail;el.append(a,b);el.addEventListener('pointerdown',e=>e.preventDefault());el.onclick=()=>void choose(i);list.append(el);});
+  }
+  function choose(i){const it=visible[i];if(!it)return;
+   if(it.units&&it.units.length>1){draw(it.units.map(r=>({title:r[5]?'Appartement '+r[5]:'Sans appartement indiqué',detail:r[4]||'Code postal non disponible',r})), 'Choisissez un appartement, s’il y a lieu.');return;}
+   const r=it.r||it.units?.[0];if(!r)return;selecting=true;token++;clearTimeout(timer);
+   try{if(apply({street:r[0]+' '+r[1],city:r[2],province:r[3],postal:r[4],apt:r[5]}))close();}
+   finally{selecting=false;}
+  }
+  function activate(i){if(!visible.length)return;active=(i+visible.length)%visible.length;Array.from(list.children).forEach((x,n)=>{x.classList.toggle('active',n===active);x.setAttribute('aria-selected',String(n===active));});const e=list.children[active];if(e){street.setAttribute('aria-activedescendant',e.id);e.scrollIntoView({block:'nearest'});}}
+  async function search(t,q){
+   if(t!==token||!street.isConnected)return;draw([],'Recherche d’adresses…');
+   try{
+    const all=await bucket(q.num);if(t!==token||!street.isConnected||document.activeElement!==street)return;
+    const rows=all.filter(r=>matches(r,q)&&names.has(r[3]));rows.sort((a,b)=>Number(b[3]===preferred())-Number(a[3]===preferred())||a[2].localeCompare(b[2],'fr-CA')||a[1].localeCompare(b[1],'fr-CA')||a[5].localeCompare(b[5],'fr-CA',{numeric:true}));
+    const groups=new Map();for(const r of rows){const k=JSON.stringify(r.slice(0,4));if(!groups.has(k))groups.set(k,[]);const g=groups.get(k);if(!g.some(x=>x[4]===r[4]&&x[5]===r[5]))g.push(r);}
+    const items=Array.from(groups.values()).slice(0,25).map(units=>{const r=units[0];return {title:r[0]+' '+r[1],detail:r[2]+', '+names.get(r[3])+(units.length===1&&r[4]?' — '+r[4]:units.length>1?' — '+units.length+' choix':' — code postal non disponible'),units};});
+    draw(items,items.length?(groups.size>25?'Précisez la rue ou la ville.':'Choisissez la bonne adresse.'):'Aucune correspondance. Vous pouvez compléter manuellement.');
+   }catch{if(t===token&&street.isConnected&&document.activeElement===street)draw([],'Répertoire non installé ou indisponible. Saisie manuelle possible.');}
+  }
+  street.addEventListener('input',()=>{if(selecting)return;clearTimeout(timer);const t=++token,q=parse(street.value);if(!q){close();return;}timer=setTimeout(()=>void search(t,q),220);});
+  street.addEventListener('keydown',e=>{if(pop.hidden)return;if(e.key==='ArrowDown'){e.preventDefault();activate(active+1);}else if(e.key==='ArrowUp'){e.preventDefault();activate(active<0?visible.length-1:active-1);}else if(e.key==='Enter'&&active>=0){e.preventDefault();choose(active);}else if(e.key==='Escape'){e.preventDefault();token++;clearTimeout(timer);close();}});
+  street.addEventListener('blur',()=>{setTimeout(()=>{if(!wrap.contains(document.activeElement)&&document.activeElement!==street){token++;clearTimeout(timer);close();}},120);});
+ };
+ window.lkNarAttach.serial=0;
+})();
+</script>
 </body></html>
