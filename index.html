@@ -623,7 +623,7 @@ main h2{font-weight:850;color:#0b2d60;border-color:#d9a94c!important}
 #presenceSecure button:focus-visible,#presenceSecure select:focus-visible{outline:3px solid #c99b42;outline-offset:2px}
 @media(max-width:480px){#presenceSecure .lk-p-counts{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}#presenceSecure .lk-p-count{font-size:10px}#presenceSecure .lk-p-count strong{font-size:20px}#presenceSecure .lk-p-actions button{font-size:13px}#presenceSecure .lk-p-line{padding:5px 6px;gap:4px;grid-template-columns:minmax(0,1fr) minmax(83px,auto) 40px}}
 </style>
-<section id="presenceSecure" class="page"><h2>🟢 Présences et absences</h2><div class="card"><p class="hint">Module sécurisé en essai — utilisez uniquement des dossiers fictifs.</p><label for="lkPDate">Date</label><input id="lkPDate" type="date"><button type="button" class="action secondary" id="lkPRefresh">Actualiser</button><p id="lkPStatus" role="status"></p><div id="lkPRows"></div></div></section><section id="presences" class="page"><h2>🟢🔴 Suivi des présences</h2>
+<section id="presenceSecure" class="page" data-lk-presence-tab="daily"><h2>🟢 Présences et absences</h2><div class="lk-module-tabs lk-phase-tabs" id="lkPresenceTabs" role="group" aria-label="Sections de Présences et absences"><button type="button" class="lk-module-tab" data-presence-tab="daily" aria-pressed="true">🟢 Présences</button><button type="button" class="lk-module-tab" data-presence-tab="notifications" aria-pressed="false">🔔 Notifications <span class="lk-journal-badge" id="lkPresenceTabBadge" hidden></span></button><button type="button" class="lk-module-tab" data-presence-tab="archives" aria-pressed="false">📁 Archives</button></div><div class="card"><div id="lkPresenceDaily"><p class="hint">Module sécurisé en essai — utilisez uniquement des dossiers fictifs.</p><label for="lkPDate">Date</label><input id="lkPDate" type="date"><button type="button" class="action secondary" id="lkPRefresh">Actualiser</button><p id="lkPStatus" role="status"></p><div id="lkPRows"></div></div></div></section><section id="presences" class="page"><h2>🟢🔴 Suivi des présences</h2>
 <div class="hint"><strong>Démonstration locale, sans comptes sécurisés :</strong> les arrivées et départs sont enregistrés uniquement dans ce navigateur. Le statut ne se transmet pas encore aux familles sur un autre appareil. N'utilisez pas ce suivi pour surveiller de vrais enfants avant la mise en service sécurisée.</div>
 <div class="card"><h3>Présences — <span id="presenceDate"></span></h3><div class="presence-summaries" id="presenceSummary"></div><p class="muted">🟢 Présent = arrivé à la garderie · 🔴 Parti = départ confirmé · ⚪ Non arrivé = aucune arrivée confirmée ou statut corrigé par la garderie.</p><div id="presenceStaffList"></div></div>
 <div class="card"><h3>📋 Demandes de correction des parents</h3><p class="muted">Le parent peut demander une correction. Seule la garderie applique le changement de statut dans ce prototype.</p><div id="presenceRequestsStaff"></div></div>
@@ -997,7 +997,7 @@ $('menu').innerHTML=sections.map(([id,emoji,label])=>{
  const pictogramme=illustration?`<img class="nav-art" src="${illustration}" alt="" aria-hidden="true" decoding="async">`:`<span class="emoji" aria-hidden="true">${emoji}</span>`;
  return `<button class="key" type="button" data-page="${id}" aria-current="${id==='accueil'?'page':'false'}">${pictogramme}<span class="nav-label">${label}</span></button>`;
 }).join('');
-function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='compte'&&chatUser?.id)window.lkSelectAccountTab?.(roleAccess==='superadmin'?'account':'messages');if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure')void lkPresence.refresh();if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();if(id==='adminAbonnements')void lkAdminSubsRefresh();else lkAdminSubsClear();if(id==='adminDashboard'||id==='adminCarteReseau')void lkNetRefresh(id);else lkNetClear();window.scrollTo({top:0,behavior:'smooth'})}
+function ouvrir(id){if(id==='presences'&&['responsable','educatrice','parent'].includes(roleAccess))id='presenceSecure';if(id==='sac'&&['responsable','educatrice','parent'].includes(roleAccess))id='sacSecure';if(!$(id))return;if(!roleAccessPermits(id)){id='roleAccueil';if(!$(id))return;}document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));document.querySelectorAll('.key').forEach(b=>b.setAttribute('aria-current',b.dataset.page===id?'page':'false'));if(id==='parents'){afficherPortail();afficherFacturesParents();}if(id==='presences'||id==='parents'||id==='accueil')afficherPresences();if(id==='facturation')afficherFacturation();if(id==='compte'&&chatUser?.id)window.lkSelectAccountTab?.(roleAccess==='superadmin'?'account':'messages');if(id==='journalFamille')void afficherJournalFamilleProtege();if(id==='sacSecure')void lkSac.refresh();if(id==='presenceSecure'){window.lkSelectPresenceTab?.('daily');void lkPresence.refresh();}if(id==='carteGarderies')void lkCarte.refresh();if(id==='enfants')void window.lkChildrenSecureRefresh?.();if(id==='adminAbonnements')void lkAdminSubsRefresh();else lkAdminSubsClear();if(id==='adminDashboard'||id==='adminCarteReseau')void lkNetRefresh(id);else lkNetClear();window.scrollTo({top:0,behavior:'smooth'})}
 $('lkBrandHome').addEventListener('click',()=>{if(document.querySelector('dialog[open]'))return;ouvrir(chatUser?.id&&roleAccess!=='demo'?'roleAccueil':'accueil');});
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(b)ouvrir(b.dataset.page)});
 // Identification du rôle via les réponses vérifiées de Supabase, JAMAIS depuis le courriel.
@@ -2928,11 +2928,11 @@ const lkAbsenceBadge=(()=>{
  let key='',seq=0,busy=false,count=0;
  const hiddenNow=new Set();
  const context=()=>['responsable','educatrice','parent'].includes(roleAccess)&&chatUser?.id?chatUser.id+':'+roleAccess:'';
- const panel=document.createElement('div');panel.className='item';panel.id='lkAbsenceNotifications';$('lkPRows').after(panel);
+ const panel=document.createElement('div');panel.className='item';panel.id='lkAbsenceNotifications';$('lkPresenceDaily').after(panel);
  function paint(){window.lkAbsenceNotificationState={key,count:key?count:0};if(window.lkRepaintBell)window.lkRepaintBell();else window.lkPaintUnifiedBadge?.();}
  function sync(){const k=context();if(k!==key){key=k;seq++;busy=false;count=0;hiddenNow.clear();panel.replaceChildren();}panel.hidden=!key;paint();}
- function heading(t){const h=document.createElement('h3');h.textContent=t;panel.append(h);}
- async function refresh(){sync();if(!key||!sb||busy||document.visibilityState!=='visible')return;const n=seq,k=key;busy=true;try{const [a,l,c,m]=await Promise.all([sb.from('logikids_absences_secure').select('id,jour,cree_par,enfant_id,periode,motif').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id').eq('module','absences').eq('utilisateur_id',chatUser.id),sb.from('logikids_enfants_secure').select('id,prenom'),sb.from('logikids_notifications_masquees').select('evenement_id').eq('module','absences').eq('utilisateur_id',chatUser.id)]);if(n!==seq||k!==context())return;if(a.error||l.error||c.error||m.error)throw Error('Notifications indisponibles');const seen=new Set(l.data.map(x=>String(x.evenement_id)));const masked=new Set(m.data.map(x=>String(x.evenement_id)));const all=a.data.filter(x=>x.cree_par!==chatUser.id);const pending=all.filter(x=>!seen.has(String(x.id)));count=pending.length;paint();panel.replaceChildren();heading('Nouvelles notifications');if(!pending.length)panel.append('Aucune nouvelle notification.');function row(x,read){const d=document.createElement('div');d.className='item';if(read)d.dataset.absenceArchive=String(x.id);const t=document.createElement('p');t.textContent=(c.data.find(y=>y.id===x.enfant_id)?.prenom||'Enfant')+' — '+x.jour+' — '+x.periode;d.append(t);const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent=read?'Consulter':'Ouvrir la notification';detail.append(summary);const body=document.createElement('p');body.textContent=x.motif;detail.append(body);d.append(detail);if(!read){const btn=document.createElement('button');btn.className='action';btn.textContent='Marquer comme consultée';btn.hidden=true;detail.addEventListener('toggle',()=>{btn.hidden=!detail.open;});btn.onclick=async()=>{if(k!==context()||!detail.open)return;btn.disabled=true;const r=await sb.from('logikids_notifications_lues').insert({module:'absences',evenement_id:x.id});if(k!==context())return;if(r.error&&r.error.code!=='23505'){btn.disabled=false;lkToast('Consultation non enregistrée',false);return;}await refresh();};d.append(btn);}else{const del=document.createElement('button');del.type='button';del.className='action';del.textContent='🗑️ Supprimer';del.setAttribute('aria-label','Masquer cette notification archivée');del.onclick=async()=>{if(k!==context()||!confirm('Supprimer cette notification de vos archives personnelles ? La preuve de lecture sera conservée.'))return;del.disabled=true;try{const r=await sb.from('logikids_notifications_masquees').insert({module:'absences',evenement_id:x.id});if(k!==context())return;if(r.error&&r.error.code!=='23505')throw r.error;hiddenNow.add(String(x.id));d.remove();panel.querySelectorAll('[data-absence-archive]').forEach(el=>{if(el.dataset.absenceArchive===String(x.id))el.remove();});if(!panel.querySelector('[data-absence-archive]')){const empty=document.createElement('p');empty.textContent='Aucune notification archivée.';panel.append(empty);}lkToast('Notification supprimée de vos archives',true);}catch(e){if(k===context()){del.disabled=false;lkToast('Suppression impossible',false);}}};d.append(del);}panel.append(d);}pending.forEach(x=>row(x,false));heading('Archives des notifications');const archived=all.filter(x=>seen.has(String(x.id))&&!masked.has(String(x.id))&&!hiddenNow.has(String(x.id)));archived.forEach(x=>row(x,true));if(!archived.length)panel.append('Aucune notification archivée.');}catch(e){if(k===context()){panel.replaceChildren();panel.append('Notifications indisponibles.');}}finally{if(n===seq)busy=false;}}
+ function heading(t,target){const h=document.createElement('h3');h.textContent=t;target.append(h);}
+ async function refresh(){sync();if(!key||!sb||busy||document.visibilityState!=='visible')return;const n=seq,k=key;busy=true;try{const [a,l,c,m]=await Promise.all([sb.from('logikids_absences_secure').select('id,jour,cree_par,enfant_id,periode,motif').order('jour',{ascending:false}),sb.from('logikids_notifications_lues').select('evenement_id').eq('module','absences').eq('utilisateur_id',chatUser.id),sb.from('logikids_enfants_secure').select('id,prenom'),sb.from('logikids_notifications_masquees').select('evenement_id').eq('module','absences').eq('utilisateur_id',chatUser.id)]);if(n!==seq||k!==context())return;if(a.error||l.error||c.error||m.error)throw Error('Notifications indisponibles');const seen=new Set(l.data.map(x=>String(x.evenement_id)));const masked=new Set(m.data.map(x=>String(x.evenement_id)));const all=a.data.filter(x=>x.cree_par!==chatUser.id);const pending=all.filter(x=>!seen.has(String(x.id)));count=pending.length;paint();panel.replaceChildren();const incoming=document.createElement('div'),archive=document.createElement('div');incoming.dataset.presenceView='notifications';archive.dataset.presenceView='archives';panel.append(incoming,archive);heading('Absences',incoming);if(!pending.length)incoming.append('Aucune nouvelle notification d’absence.');function row(x,read){const d=document.createElement('div');d.className='item';if(read)d.dataset.absenceArchive=String(x.id);const t=document.createElement('p');t.textContent=(c.data.find(y=>y.id===x.enfant_id)?.prenom||'Enfant')+' — '+x.jour+' — '+x.periode;d.append(t);const detail=document.createElement('details');const summary=document.createElement('summary');summary.textContent=read?'Consulter':'Ouvrir la notification';detail.append(summary);const body=document.createElement('p');body.textContent=x.motif;detail.append(body);d.append(detail);if(!read){const btn=document.createElement('button');btn.className='action';btn.textContent='Marquer comme consultée';btn.hidden=true;detail.addEventListener('toggle',()=>{btn.hidden=!detail.open;});btn.onclick=async()=>{if(k!==context()||!detail.open)return;btn.disabled=true;const r=await sb.from('logikids_notifications_lues').insert({module:'absences',evenement_id:x.id});if(k!==context())return;if(r.error&&r.error.code!=='23505'){btn.disabled=false;lkToast('Consultation non enregistrée',false);return;}await refresh();};d.append(btn);}else{const del=document.createElement('button');del.type='button';del.className='action';del.textContent='🗑️ Supprimer';del.setAttribute('aria-label','Masquer cette notification archivée');del.onclick=async()=>{if(k!==context()||!confirm('Supprimer cette notification de vos archives personnelles ? La preuve de lecture sera conservée.'))return;del.disabled=true;try{const r=await sb.from('logikids_notifications_masquees').insert({module:'absences',evenement_id:x.id});if(k!==context())return;if(r.error&&r.error.code!=='23505')throw r.error;hiddenNow.add(String(x.id));d.remove();panel.querySelectorAll('[data-absence-archive]').forEach(el=>{if(el.dataset.absenceArchive===String(x.id))el.remove();});if(!panel.querySelector('[data-absence-archive]')){const empty=document.createElement('p');empty.textContent='Aucune notification d’absence archivée.';archive.append(empty);}lkToast('Notification supprimée de vos archives',true);}catch(e){if(k===context()){del.disabled=false;lkToast('Suppression impossible',false);}}};d.append(del);}(read?archive:incoming).append(d);}pending.forEach(x=>row(x,false));heading('Absences archivées',archive);const archived=all.filter(x=>seen.has(String(x.id))&&!masked.has(String(x.id))&&!hiddenNow.has(String(x.id)));archived.forEach(x=>row(x,true));if(!archived.length)archive.append('Aucune notification d’absence archivée.');}catch(e){if(k===context()){panel.replaceChildren();panel.append('Notifications indisponibles.');}}finally{if(n===seq)busy=false;}}
  new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(()=>{if(!$('presenceSecure').classList.contains('active'))void refresh();},15000);setTimeout(refresh,0);return {refresh};
 })();
 (()=>{
@@ -3763,11 +3763,11 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
  const openPointages=()=>{panel.hidden=true;bell.setAttribute("aria-expanded","false");ouvrir("presenceSecure");window.lkOpenPointageNotifications?.();};
  const openMessages=()=>{panel.hidden=true;bell.setAttribute('aria-expanded','false');void window.lkOpenUnreadMessages?.();};
  const openInvoices=()=>{if(!roleAccessPermits('facturation'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('facturation');window.lkSelectBillingTab?.('invoices');};
- function openAbsences(){if(!notificationKey()||!roleAccessPermits('presenceSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');requestAnimationFrame(()=>document.getElementById('lkAbsenceNotifications')?.scrollIntoView({block:'start'}));}
+ function openAbsences(){if(!notificationKey()||!roleAccessPermits('presenceSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');window.lkSelectPresenceTab?.('notifications');}
  function openSacAlerts(){if(roleAccess!=='parent'||!notificationKey()||!roleAccessPermits('sacSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('sacSecure');window.lkSelectSacTab?.('active');}
  function openApprovals(){if(!approvalCount()||!roleAccessPermits('presenceSecure'))return;panel.hidden=true;bell.setAttribute('aria-expanded','false');ouvrir('presenceSecure');window.lkOpenPresenceApprovals?.();}
  function paintOtherAlerts(){
-  if(pointageCount())option("Arrivées et départs — "+pointageCount()+" à consulter",openPointages);
+  if(pointageCount())option((roleAccess==='responsable'?'Confirmations de lecture — ':'Arrivées et départs — ')+pointageCount()+' à consulter',openPointages);
   if(window.lkPointageNotificationState?.key===notificationKey()&&window.lkPointageNotificationState?.error)option("Pointages : actualiser",openPointages);
   if(absenceCount())option('Absences — '+absenceCount()+' à consulter',openAbsences);
   if(sacCount())option('Sac à dos — '+sacCount()+' à confirmer',openSacAlerts);
@@ -3863,7 +3863,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
  }
  function paint(){
   if(!key||key!==ctx()){
-   window.lkPaintUnifiedBadge();if(!panel.hidden){panel.replaceChildren();element('h3','Notifications',panel);if(approvalCount()||absenceCount()||sacCount()||msgCount()||invoiceCount()||window.lkMessageNotificationState?.error||window.lkInvoiceNotificationState?.error)paintOtherAlerts();else element('p',roleAccess==='superadmin'?'Aucun flux administrateur configuré.':'Aucune notification affichée pour ce compte.',panel);}return;
+   window.lkPaintUnifiedBadge();if(!panel.hidden){panel.replaceChildren();element('h3','Notifications',panel);if(approvalCount()||absenceCount()||sacCount()||msgCount()||invoiceCount()||pointageCount()||window.lkPointageNotificationState?.error||window.lkMessageNotificationState?.error||window.lkInvoiceNotificationState?.error)paintOtherAlerts();else element('p',roleAccess==='superadmin'?'Aucun flux administrateur configuré.':'Aucune notification affichée pour ce compte.',panel);}return;
   }
   if(roleAccess==='responsable'){
    window.lkMealPending=0;window.lkPaintUnifiedBadge();
@@ -3938,6 +3938,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   const contractsCount=key&&key===ctx()?pendingContracts().length:0;
   const bellCount=(roleAccess==='responsable'?directionCount:count+(parent?unreadDecisions().length:0))+contractsCount+approvalCount()+absenceCount()+sacCount()+msgCount()+invoiceCount()+pointageCount();
   const presenceCount=approvalCount()+absenceCount()+pointageCount();
+  const presenceTabBadge=$('lkPresenceTabBadge');if(presenceTabBadge){presenceTabBadge.hidden=!presenceCount;presenceTabBadge.textContent=presenceCount>99?'99+':String(presenceCount);presenceTabBadge.setAttribute('aria-label',presenceCount+' notifications de présence');}
   document.querySelectorAll('[data-role-target="presenceSecure"],[data-page="presenceSecure"],[data-go="presenceSecure"].dashboard-tile').forEach(b=>{
    let x=b.querySelector('.lk-absence-badge');if(!x){x=document.createElement('span');x.className='lk-journal-badge lk-absence-badge';b.append(x);}
    x.hidden=!presenceCount;x.textContent=presenceCount>99?'99+':String(presenceCount);x.setAttribute('aria-label',approvalCount()+' corrections à approuver et '+absenceCount()+' absences et '+pointageCount()+' pointages à consulter');
@@ -3960,7 +3961,7 @@ setInterval(()=>{if(document.visibilityState==='visible')refresh();},10000);refr
   add('approval',approvalCount(),approvalCount()===1?'correction à approuver':'corrections à approuver','presenceSecure',openApprovals);
   add('places',directionCount,directionCount===1?'inscription à traiter':'inscriptions à traiter','carteGarderies',openRequests);
   add('contract',contractsCount,roleAccess==='parent'?(contractsCount===1?'contrat à signer':'contrats à signer'):(contractsCount===1?'signature à consulter':'signatures à consulter'),roleAccess==='parent'?'contratsParent':'contrats',openContractNotifications);
-  add('pointage',pointageCount(),pointageCount()===1?'pointage à consulter':'pointages à consulter','presenceSecure',openPointages);
+  add('pointage',pointageCount(),roleAccess==='responsable'?(pointageCount()===1?'confirmation de lecture':'confirmations de lecture'):(pointageCount()===1?'pointage à consulter':'pointages à consulter'),'presenceSecure',openPointages);
   add('absence',absenceCount(),absenceCount()===1?'absence à consulter':'absences à consulter','presenceSecure',openAbsences);
   add('journal',parent?(window.lkJournalUnread||0):0,(window.lkJournalUnread===1?'journal à consulter':'journaux à consulter'),'journalFamille',()=>{ouvrir('journalFamille');window.lkOpenPendingJournal?.();});
   add('meals',parent?(window.lkMealPending||0):0,'repas à confirmer','journalFamille',()=>{ouvrir('journalFamille');window.lkSelectParentJournalTab?.('meals');});
@@ -7015,7 +7016,7 @@ window.lkMunicipalites=(()=>{
   }catch(e){if(n===epoch&&key===context()){paint([]);if(roleAccess==='responsable'){block.hidden=false;body.replaceChildren();el('p','Approbations indisponibles. Actualisez pour réessayer.',body);}}}
   finally{if(n===epoch)busy=false;}
  }
- window.lkRefreshPresenceApprovals=refresh;window.lkOpenPresenceApprovals=()=>{block.hidden=false;block.open=true;block.scrollIntoView({block:'nearest'});void refresh();};
+ window.lkRefreshPresenceApprovals=refresh;window.lkOpenPresenceApprovals=()=>{window.lkSelectPresenceTab?.('notifications');block.hidden=false;block.open=true;void refresh();};
  new MutationObserver(refresh).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
  window.addEventListener('focus',refresh);document.addEventListener('visibilitychange',refresh);setInterval(refresh,10000);void refresh();
 })();
@@ -7395,72 +7396,109 @@ input[name="tel"]::selection{background:#e1e6ed;color:#536275}
 #lkPointageNotifications button{background:#173a6e;color:#fff;border:0;border-radius:7px;padding:7px 12px;cursor:pointer}
 #lkPointageNotifications button:disabled{opacity:.6;cursor:wait}
 </style>
+<style>
+#presenceSecure [data-presence-view="notifications"],#presenceSecure [data-presence-view="archives"]{margin-bottom:8px}
+#presenceSecure[data-lk-presence-tab="daily"] #lkAbsenceNotifications,
+#presenceSecure[data-lk-presence-tab="daily"] #lkPointageNotifications,
+#presenceSecure[data-lk-presence-tab="daily"] #lkPresenceApprovalPanel,
+#presenceSecure:not([data-lk-presence-tab="daily"]) #lkPresenceDaily,
+#presenceSecure[data-lk-presence-tab="archives"] #lkPresenceApprovalPanel,
+#presenceSecure[data-lk-presence-tab="notifications"] [data-presence-view="archives"],
+#presenceSecure[data-lk-presence-tab="archives"] [data-presence-view="notifications"]{display:none!important}
+#lkPresenceTabs .lk-journal-badge{flex:none;margin-left:0}
+#lkPointageNotifications .lk-pointage-notice{line-height:1.45}
+#lkPointageNotifications .lk-pointage-confirmed{color:#17663a;font-weight:750}
+</style>
 <script>
 (()=>{
- const root=$('lkPRows');if(!root)return;
+ const root=$('lkPRows'),page=$('presenceSecure'),tabs=$('lkPresenceTabs'),daily=$('lkPresenceDaily');
+ if(!root||!page||!tabs||!daily)return;
  const panel=document.createElement('section');panel.id='lkPointageNotifications';panel.className='item';panel.hidden=true;
- const anchor=$('lkAbsenceNotifications')||root;anchor.before(panel);
- const context=()=>sb&&chatUser?.id&&roleAccess==='parent'?chatUser.id+':parent':'';
- const id=r=>String(r.pointage_id)+'|'+r.type;
+ const anchor=$('lkAbsenceNotifications')||daily;anchor.before(panel);
+ // Keep correction approvals accessible from the Notifications tab.
+ const approvals=$('lkPresenceApprovalPanel');if(approvals)panel.before(approvals);
+ const context=()=>sb&&chatUser?.id&&['parent','responsable'].includes(roleAccess)?chatUser.id+':'+roleAccess:'';
+ const direction=()=>roleAccess==='responsable';
+ const id=r=>String(r.pointage_id)+'|'+r.type+(direction()?'|'+r.parent_id:'');
  let key='',epoch=0,revision=0,busy=false,working=false,rows=[],reads=new Set(),error=false,ready=false,stamp='',limit=15,showHistory=false;
  const node=(tag,t,parent)=>{const el=document.createElement(tag);if(t)el.textContent=t;if(parent)parent.append(el);return el;};
- const btn=(text,action,parent)=>{const b=node('button',text,parent);b.type='button';b.className='btn';b.onclick=action;return b;};
+ const btn=(text,action,parent)=>{const b=node('button',text,parent);b.type='button';b.className='action';b.onclick=action;return b;};
  const pending=()=>rows.filter(r=>!reads.has(id(r)));
- function publish(){window.lkPointageNotificationState={key,count:key&&ready?pending().length:0,error:key&&error};window.lkRepaintBell?.();}
- function sync(){const k=context();if(k===key)return;key=k;epoch++;busy=false;working=false;rows=[];reads=new Set();error=false;ready=false;stamp='';limit=15;showHistory=false;panel.replaceChildren();panel.hidden=!key;publish();}
- function format(t){return new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'}).format(new Date(t));}
+ function publish(){window.lkPointageNotificationState={key,count:key&&ready?pending().length:0,error:!!(key&&error)};window.lkRepaintBell?.();}
+ function sync(){const k=context();if(k===key)return;key=k;epoch++;revision++;busy=false;working=false;rows=[];reads=new Set();error=false;ready=false;stamp='';limit=15;showHistory=page.dataset.lkPresenceTab==='archives';panel.replaceChildren();panel.hidden=!key;publish();}
+ function format(t){const d=new Date(t);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('fr-CA',{timeZone:'America/Toronto',dateStyle:'medium',timeStyle:'short'}).format(d):'—';}
  function render(force=false){
   if(!key||key!==context())return;
   const next=JSON.stringify([rows,[...reads],ready,error,working,limit,showHistory]);
   if(!force&&next===stamp)return;stamp=next;panel.replaceChildren();
-  node('h3','Arrivées et départs',panel);
+  node('h3',direction()?(showHistory?'Confirmations de lecture archivées':'Confirmations de lecture des parents'):(showHistory?'Arrivées et départs archivés':'Arrivées et départs'),panel);
   if(error){node('p','Notifications indisponibles. Réessayez.',panel);btn('Actualiser',()=>void refresh(),panel);return;}
   if(!ready){node('p','Chargement…',panel);return;}
-  const unread=pending();
-  node('p',unread.length?unread.length+' notification(s) à consulter.':'Aucune nouvelle notification de pointage.',panel);
-  if(rows.some(r=>reads.has(id(r))))btn(showHistory?'Masquer les notifications lues':'Voir les notifications lues',()=>{showHistory=!showHistory;limit=15;render(true);},panel);
-  const items=showHistory?rows:unread;
+  const items=showHistory?rows.filter(r=>reads.has(id(r))):pending();
+  if(!items.length){node('p',showHistory?'Aucune notification archivée.':'Aucune nouvelle notification.',panel);return;}
   for(const r of items.slice(0,limit)){
    const item=node('div','',panel);item.className='lk-pointage-notice';
    const line=node('div','',item);const isArrival=r.type==='arrivee';
    node('strong',(isArrival?'🟢 Arrivée — ':'🔴 Départ — ')+(r.prenom||'Enfant'),line);
-   node('div',format(r.heure),line);
-   if(reads.has(id(r)))node('span','✓ Lue',item);
-   else{const b=btn('Marquer comme lue',()=>void acknowledge(r),item);b.disabled=working;}
+   if(direction()){
+    const parent=r.nom_parent?.trim()||'Parent rattaché';
+    const p=node('div','✓ Lecture confirmée par '+parent,line);p.className='lk-pointage-confirmed';
+    node('div','Confirmée le '+format(r.lu_le),line);
+    node('div','Journée du pointage : '+r.jour,line);
+   }else node('div',format(r.heure),line);
+   if(reads.has(id(r))){const mark=node('span','✓ Lue',item);mark.className='lk-pointage-confirmed';}
+   else{const b=btn(direction()?'Marquer comme lue':'Confirmer la lecture',()=>void acknowledge(r),item);b.disabled=working;}
   }
   if(items.length>limit)btn('Afficher plus',()=>{limit+=15;render(true);},panel);
  }
  async function pages(make){const out=[];for(let i=0;;i+=500){const x=await chatTimeout(make().range(i,i+499),12);if(x.error)throw x.error;out.push(...(x.data||[]));if((x.data||[]).length<500)return out;}}
  async function refresh(){
   sync();if(!key||busy||working||document.visibilityState!=='visible')return;
-  const k=key,n=epoch,v=revision;busy=true;render();
+  const k=key,n=epoch,v=revision,staff=direction(),uid=chatUser.id;busy=true;render();
   try{
-   const [events,lues]=await Promise.all([
+   const [events,lues]=await Promise.all(staff?[
+    pages(()=>sb.from('lk_confirmations_pointages_direction').select('parent_id,pointage_id,type,lu_le,prenom,jour,nom_parent').order('pointage_id').order('type').order('parent_id')),
+    pages(()=>sb.from('lk_confirmations_direction_lues').select('parent_id,pointage_id,type').eq('direction_id',uid).order('pointage_id').order('type').order('parent_id'))
+   ]:[
     pages(()=>sb.from('lk_notifications_pointages').select('pointage_id,enfant_id,prenom,jour,type,heure').order('pointage_id').order('type')),
-    pages(()=>sb.from('lk_notifications_pointages_lues').select('pointage_id,type').eq('parent_id',chatUser.id).order('pointage_id').order('type'))
+    pages(()=>sb.from('lk_notifications_pointages_lues').select('pointage_id,type').eq('parent_id',uid).order('pointage_id').order('type'))
    ]);
    if(n!==epoch||context()!==k||working||v!==revision)return;
-   rows=events.sort((a,b)=>Date.parse(b.heure)-Date.parse(a.heure)||id(a).localeCompare(id(b)));
+   rows=events.sort((a,b)=>Date.parse(b.lu_le||b.heure)-Date.parse(a.lu_le||a.heure)||id(a).localeCompare(id(b)));
    reads=new Set(lues.map(id));ready=true;error=false;
   }catch{if(n===epoch&&context()===k&&v===revision&&!working){ready=false;rows=[];reads.clear();error=true;}}
   finally{if(n===epoch&&context()===k){busy=false;render();publish();}}
  }
  async function acknowledge(r){
   if(!ready||working||!key||context()!==key||!pending().some(x=>id(x)===id(r)))return;
-  const k=key,n=epoch;revision++;working=true;render(true);
+  const k=key,n=epoch,staff=direction(),uid=chatUser.id;revision++;working=true;render(true);
   try{
-   const x=await chatTimeout(sb.from('lk_notifications_pointages_lues').insert({pointage_id:r.pointage_id,type:r.type}),12);
+   const auth=await sb.auth.getUser();if(auth.error||auth.data?.user?.id!==uid||n!==epoch||context()!==k)throw Error('Session modifiée');
+   const payload={pointage_id:r.pointage_id,type:r.type};if(staff)payload.parent_id=r.parent_id;
+   const x=await chatTimeout(sb.from(staff?'lk_confirmations_direction_lues':'lk_notifications_pointages_lues').insert(payload),12);
    if(n!==epoch||context()!==k)return;
    if(x.error&&x.error.code!=='23505')throw x.error;
-   reads.add(id(r));publish();lkToast('Notification lue',true);
+   reads.add(id(r));publish();lkToast(staff?'Notification lue':'Lecture confirmée',true);
   }catch{if(n===epoch&&context()===k)lkToast('Lecture non enregistrée. Réessayez.',false);}
   finally{if(n===epoch&&context()===k){working=false;render(true);void refresh();}}
  }
- window.lkOpenPointageNotifications=()=>{sync();if(!key)return;showHistory=false;limit=15;render(true);void refresh();panel.scrollIntoView({block:'start',behavior:'smooth'});};
+ function selectTab(tab){
+  if(!['daily','notifications','archives'].includes(tab))tab='daily';
+  page.dataset.lkPresenceTab=tab;
+  for(const b of tabs.querySelectorAll('[data-presence-tab]'))b.setAttribute('aria-pressed',String(b.dataset.presenceTab===tab));
+  sync();const next=tab==='archives';if(next!==showHistory){showHistory=next;limit=15;render(true);}
+  if(tab!=='daily'){void refresh();void lkAbsenceBadge.refresh();if(tab==='notifications')void window.lkRefreshPresenceApprovals?.();}
+ }
+ window.lkSelectPresenceTab=selectTab;
+ tabs.addEventListener('click',e=>{const b=e.target.closest('[data-presence-tab]');if(b)selectTab(b.dataset.presenceTab);});
+ window.lkOpenPointageNotifications=()=>{selectTab('notifications');};
  window.lkPointageBadgeRefresh=()=>void refresh();
- new MutationObserver(()=>{sync();void refresh();}).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
- document.addEventListener('visibilitychange',()=>void refresh());window.addEventListener('focus',()=>void refresh());
- setInterval(()=>void refresh(),10000);sync();void refresh();
+ let tabAccount='';
+ function accountChanged(){const active=chatUser?.id+':'+roleAccess;if(active!==tabAccount){tabAccount=active;selectTab('daily');}sync();void refresh();}
+ new MutationObserver(accountChanged).observe(document.body,{attributes:true,attributeFilter:['data-access-role']});
+ document.addEventListener('visibilitychange',()=>void refresh());window.addEventListener('focus',accountChanged);
+ setInterval(accountChanged,10000);accountChanged();window.lkPaintUnifiedBadge?.();
 })();
 </script>
+
 </body></html>
