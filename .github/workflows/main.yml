@@ -12,26 +12,61 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+
     steps:
       - name: Recuperer LOGIKIDS
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Preparer le site
-        uses: actions/upload-pages-artifact@v3
+      - name: Recuperer le repertoire en cache
+        id: cache
+        uses: actions/cache@v4
         with:
-          path: '.'
+          path: .lk-nar-cache
+          key: nar-202612-v1-${{ hashFiles('LOGIKIDS-construire-index-adresses.py') }}
 
+      - name: Construire le repertoire canadien
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --max-time 1800 'https://www150.statcan.gc.ca/n1/pub/46-26-0002/2022001/202612.zip' -o "$RUNNER_TEMP/nar.zip"
+          python3 LOGIKIDS-construire-index-adresses.py "$RUNNER_TEMP/nar.zip" .lk-nar-cache
+          rm "$RUNNER_TEMP/nar.zip"
+
+      - name: Preparer LOGIKIDS
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/site"
+          rm -rf "$RUNNER_TEMP/site/.github"
+          rm -f "$RUNNER_TEMP/site/LOGIKIDS-construire-index-adresses.py"
+          cp -a .lk-nar-cache "$RUNNER_TEMP/site/lk-adresses-index"
+          python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); assert m["complete"] and len(m["provinces"])==13' "$RUNNER_TEMP/site/lk-adresses-index/manifest.json"
+          size="$(du -sb "$RUNNER_TEMP/site" | cut -f1)"
+          test "$size" -lt 950000000
+
+      - name: Preparer le site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Publier le site
         id: deployment
         uses: actions/deploy-pages@v4
